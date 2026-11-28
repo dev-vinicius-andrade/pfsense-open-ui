@@ -12,7 +12,7 @@ export function NtpPanel({ panelId }: NtpPanelProps) {
   if (activeTab !== 'ntp') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <NtpTab />
     </Box>
   );

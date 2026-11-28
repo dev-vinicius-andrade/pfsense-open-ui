@@ -12,7 +12,7 @@ export function OpenVpnPanel({ panelId }: OpenVpnPanelProps) {
   if (activeTab !== 'openvpn') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <OpenVpnTab />
     </Box>
   );

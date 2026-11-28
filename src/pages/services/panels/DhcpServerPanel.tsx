@@ -12,7 +12,7 @@ export function DhcpServerPanel({ panelId }: DhcpServerPanelProps) {
   if (activeTab !== 'dhcp') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <DhcpServerTab />
     </Box>
   );

@@ -12,7 +12,7 @@ export function PackagesPanel({ panelId }: PackagesPanelProps) {
   if (activeTab !== 'packages') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <PackagesTab />
     </Box>
   );

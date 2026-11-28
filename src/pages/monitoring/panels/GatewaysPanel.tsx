@@ -12,7 +12,7 @@ export function GatewaysPanel({ panelId }: GatewaysPanelProps) {
   if (activeTab !== 'gateways') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <GatewaysPage />
     </Box>
   );

@@ -12,7 +12,7 @@ export function TrafficGraphsPanel({ panelId }: TrafficGraphsPanelProps) {
   if (activeTab !== 'traffic') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <TrafficGraphsPage />
     </Box>
   );

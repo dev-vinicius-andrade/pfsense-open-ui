@@ -12,7 +12,7 @@ export function CronJobsPanel({ panelId }: CronJobsPanelProps) {
   if (activeTab !== 'cron') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <CronJobsTab />
     </Box>
   );

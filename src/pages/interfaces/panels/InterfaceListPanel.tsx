@@ -63,7 +63,7 @@ export function InterfaceListPanel({ panelId }: InterfaceListPanelProps) {
 
   if (isLoading) {
     return (
-      <Paper sx={{ p: 2 }} data-panel-id={panelId}>
+      <Paper sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
         <Grid container spacing={3}>
           {[1, 2, 3, 4].map((i) => (
             <Grid size={{ xs: 12, sm: 6, md: 3 }} key={i}>
@@ -83,7 +83,7 @@ export function InterfaceListPanel({ panelId }: InterfaceListPanelProps) {
 
   if (error) {
     return (
-      <Paper sx={{ p: 4, textAlign: 'center' }} data-panel-id={panelId}>
+      <Paper sx={{ p: 4, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
         <Alert severity="error" action={<Button size="small" onClick={() => void refetch()}>Retry</Button>}>
           Failed to load interfaces. Please try again.
         </Alert>

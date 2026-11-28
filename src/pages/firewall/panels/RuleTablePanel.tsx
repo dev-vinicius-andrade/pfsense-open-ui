@@ -303,32 +303,38 @@ export function RuleTablePanel({ panelId }: RuleTablePanelProps) {
 
   if (isLoading) {
     return (
-      <Paper sx={{ p: 2 }} data-panel-id={panelId}>
-        {[...Array(5)].map((_, i) => (
-          <Skeleton key={i} height={48} sx={{ mb: 1 }} />
-        ))}
+      <Paper sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
+        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
+          {[...Array(5)].map((_, i) => (
+            <Skeleton key={i} height={48} sx={{ mb: 1, width: '100%' }} />
+          ))}
+        </Box>
       </Paper>
     );
   }
 
   if (isError) {
     return (
-      <Paper sx={{ p: 4, textAlign: 'center' }} data-panel-id={panelId}>
-        <Typography color="error" sx={{ mb: 2 }}>
-          Failed to load firewall rules:{' '}
-          {error instanceof Error ? error.message : 'Unknown error'}
-        </Typography>
-        <Button variant="outlined" onClick={() => refetch()}>
-          Retry
-        </Button>
+      <Paper sx={{ p: 4, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
+        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
+          <Typography color="error" sx={{ mb: 2 }}>
+            Failed to load firewall rules:{' '}
+            {error instanceof Error ? error.message : 'Unknown error'}
+          </Typography>
+          <Button variant="outlined" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </Box>
       </Paper>
     );
   }
 
   if (filteredRules.length === 0) {
     return (
-      <Paper data-panel-id={panelId}>
-        <EmptyState message="No firewall rules configured for this interface. Add a rule to get started." />
+      <Paper sx={{ height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
+        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <EmptyState message="No firewall rules configured for this interface. Add a rule to get started." />
+        </Box>
       </Paper>
     );
   }

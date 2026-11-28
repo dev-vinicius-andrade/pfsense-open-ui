@@ -50,28 +50,32 @@ export function ArpTablePanel({ panelId }: ArpTablePanelProps) {
 
   if (isLoading) {
     return (
-      <Paper sx={{ p: 3 }} data-panel-id={panelId}>
-        <Skeleton height={48} sx={{ mb: 2 }} />
-        <Skeleton height={300} />
+      <Paper sx={{ p: 3, height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
+        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
+          <Skeleton height={48} sx={{ mb: 2, width: '100%' }} />
+          <Skeleton height={300} sx={{ width: '100%' }} />
+        </Box>
       </Paper>
     );
   }
 
   if (isError) {
     return (
-      <Paper sx={{ p: 4, textAlign: 'center' }} data-panel-id={panelId}>
-        <Typography color="error" sx={{ mb: 2 }}>
-          Failed to load ARP table.
-        </Typography>
-        <Button variant="outlined" onClick={() => refetch()}>
-          Retry
-        </Button>
+      <Paper sx={{ p: 4, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
+        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
+          <Typography color="error" sx={{ mb: 2 }}>
+            Failed to load ARP table.
+          </Typography>
+          <Button variant="outlined" onClick={() => refetch()}>
+            Retry
+          </Button>
+        </Box>
       </Paper>
     );
   }
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* Search */}
       <Paper sx={{ p: 2, mb: 3 }}>
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>

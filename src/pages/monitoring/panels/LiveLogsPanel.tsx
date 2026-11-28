@@ -12,7 +12,7 @@ export function LiveLogsPanel({ panelId }: LiveLogsPanelProps) {
   if (activeTab !== 'logs') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <LiveLogsPage />
     </Box>
   );

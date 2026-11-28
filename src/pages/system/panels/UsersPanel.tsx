@@ -12,7 +12,7 @@ export function UsersPanel({ panelId }: UsersPanelProps) {
   if (activeTab !== 'users') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <UsersTab />
     </Box>
   );

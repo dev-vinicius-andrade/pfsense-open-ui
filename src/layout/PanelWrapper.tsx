@@ -465,7 +465,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
         </Box>
 
         {/* Panel Content */}
-        <Box sx={{ flexGrow: 1, overflow: 'auto', position: 'relative' }}>
+        <Box sx={{ flexGrow: 1, overflow: 'auto', position: 'relative', display: 'flex', flexDirection: 'column' }}>
           {/* Edit mode overlay to disable interactions while dragging */}
           {isEditMode && (
             <Box
@@ -477,9 +477,11 @@ export const PanelWrapper = React.memo(function PanelWrapper({
               }}
             />
           )}
-          <Suspense fallback={<PanelSkeletonFallback />}>
-            <PanelComponent panelId={definition.id} />
-          </Suspense>
+          <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+            <Suspense fallback={<PanelSkeletonFallback />}>
+              <PanelComponent panelId={definition.id} />
+            </Suspense>
+          </Box>
         </Box>
       </Paper>
 

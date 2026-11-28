@@ -12,7 +12,7 @@ export function IpsecPanel({ panelId }: IpsecPanelProps) {
   if (activeTab !== 'ipsec') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <IpsecTab />
     </Box>
   );

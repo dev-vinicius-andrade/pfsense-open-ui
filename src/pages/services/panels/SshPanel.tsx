@@ -12,7 +12,7 @@ export function SshPanel({ panelId }: SshPanelProps) {
   if (activeTab !== 'ssh') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <SshTab />
     </Box>
   );

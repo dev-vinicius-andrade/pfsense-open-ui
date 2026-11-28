@@ -12,7 +12,7 @@ export function DnsForwarderPanel({ panelId }: DnsForwarderPanelProps) {
   if (activeTab !== 'dns-forwarder') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <DnsForwarderTab />
     </Box>
   );

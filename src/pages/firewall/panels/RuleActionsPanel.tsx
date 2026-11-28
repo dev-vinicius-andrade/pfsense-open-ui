@@ -31,7 +31,7 @@ export function RuleActionsPanel({ panelId }: RuleActionsPanelProps) {
  };
 
  return (
- <Box data-panel-id={panelId} sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+ <Box data-panel-id={panelId} sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
  <PendingChangesBanner
  hasChanges={hasPendingChanges}
  onApply={() => applyChanges.mutate()}

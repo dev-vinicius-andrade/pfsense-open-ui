@@ -32,7 +32,7 @@ export function SystemTabsPanel({ panelId }: SystemTabsPanelProps) {
   const tabs = useMemo(() => [...SYSTEM_TABS], []);
 
   return (
-    <Paper sx={{ overflow: 'hidden' }} data-panel-id={panelId}>
+    <Paper sx={{ overflow: 'hidden', height: '100%' }} data-panel-id={panelId}>
       <ConfigurableTabs
         tabs={tabs}
         activeTab={activeTab}

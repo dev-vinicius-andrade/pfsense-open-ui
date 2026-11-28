@@ -12,7 +12,7 @@ export function FirmwarePanel({ panelId }: FirmwarePanelProps) {
   if (activeTab !== 'firmware') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <FirmwareTab />
     </Box>
   );

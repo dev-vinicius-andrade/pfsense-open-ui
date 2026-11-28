@@ -102,7 +102,7 @@ export function InterfaceTabsPanel({ panelId }: InterfaceTabsPanelProps) {
 
  if (isLoading) {
  return (
- <Paper sx={{ p: 1, display: 'flex', gap: 1 }} data-panel-id={panelId}>
+ <Paper sx={{ p: 1, display: 'flex', gap: 1, height: '100%', alignItems: 'center' }} data-panel-id={panelId}>
  {[...Array(4)].map((_, i) => (
  <Skeleton key={i} width={80} height={36} />
  ))}
@@ -111,7 +111,7 @@ export function InterfaceTabsPanel({ panelId }: InterfaceTabsPanelProps) {
  }
 
  return (
- <Paper sx={{ overflow: 'hidden' }} data-panel-id={panelId}>
+ <Paper sx={{ overflow: 'hidden', height: '100%' }} data-panel-id={panelId}>
  <ConfigurableTabs
  tabs={tabs}
  activeTab={activeTabKey}

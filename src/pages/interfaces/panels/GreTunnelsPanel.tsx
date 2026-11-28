@@ -41,18 +41,22 @@ export function GreTunnelsPanel({ panelId }: GreTunnelsPanelProps) {
 
   if (isLoading) {
     return (
-      <Paper sx={{ p: 2 }} data-panel-id={panelId}>
-        <Skeleton variant="rounded" height={200} />
+      <Paper sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
+        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Skeleton variant="rounded" height={200} sx={{ width: '100%' }} />
+        </Box>
       </Paper>
     );
   }
 
   if (error) {
     return (
-      <Paper sx={{ p: 4, textAlign: 'center' }} data-panel-id={panelId}>
-        <Alert severity="error" action={<Button size="small" onClick={() => void refetch()}>Retry</Button>}>
-          Failed to load GRE tunnels.
-        </Alert>
+      <Paper sx={{ p: 4, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
+        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <Alert severity="error" action={<Button size="small" onClick={() => void refetch()}>Retry</Button>}>
+            Failed to load GRE tunnels.
+          </Alert>
+        </Box>
       </Paper>
     );
   }

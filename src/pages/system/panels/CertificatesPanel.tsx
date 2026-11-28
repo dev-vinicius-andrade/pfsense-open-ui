@@ -12,7 +12,7 @@ export function CertificatesPanel({ panelId }: CertificatesPanelProps) {
   if (activeTab !== 'certificates') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <CertificatesTab />
     </Box>
   );

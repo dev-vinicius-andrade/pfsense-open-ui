@@ -12,7 +12,7 @@ export function TunablesPanel({ panelId }: TunablesPanelProps) {
   if (activeTab !== 'tunables') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <TunablesTab />
     </Box>
   );

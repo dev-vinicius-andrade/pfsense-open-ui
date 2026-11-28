@@ -12,7 +12,7 @@ export function DnsResolverPanel({ panelId }: DnsResolverPanelProps) {
   if (activeTab !== 'dns-resolver') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <DnsResolverTab />
     </Box>
   );

@@ -12,7 +12,7 @@ export function DiagnosticsPanel({ panelId }: DiagnosticsPanelProps) {
   if (activeTab !== 'diagnostics') return null;
 
   return (
-    <Box data-panel-id={panelId}>
+    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       <DiagnosticsTab />
     </Box>
   );

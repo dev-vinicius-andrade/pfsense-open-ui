@@ -39,7 +39,7 @@ export function VlansPanel({ panelId }: VlansPanelProps) {
 
   if (isLoading) {
     return (
-      <Paper sx={{ p: 2 }} data-panel-id={panelId}>
+      <Paper sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
         <Skeleton variant="rounded" height={200} />
       </Paper>
     );
@@ -47,7 +47,7 @@ export function VlansPanel({ panelId }: VlansPanelProps) {
 
   if (error) {
     return (
-      <Paper sx={{ p: 4, textAlign: 'center' }} data-panel-id={panelId}>
+      <Paper sx={{ p: 4, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
         <Alert severity="error" action={<Button size="small" onClick={() => void refetch()}>Retry</Button>}>
           Failed to load VLANs.
         </Alert>
