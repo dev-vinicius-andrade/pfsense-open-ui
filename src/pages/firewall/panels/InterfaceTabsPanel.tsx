@@ -120,7 +120,7 @@ export function InterfaceTabsPanel({ panelId }: InterfaceTabsPanelProps) {
  ariaLabel="Firewall rules by interface"
  >
  {/* Content area intentionally empty — tabs are navigation only in this panel */}
- <></>
+ {null}
  </ConfigurableTabs>
  </Paper>
  );

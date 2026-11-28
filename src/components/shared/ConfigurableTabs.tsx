@@ -57,6 +57,7 @@ export function ConfigurableTabs({
 
  const vertical = isVertical(tabOrientation);
  const flexDirection = getContainerFlexDirection(tabOrientation);
+ const hasChildren = children != null;
 
  const handleChange = useMemo(
  () => (_event: React.SyntheticEvent, newValue: string) => {
@@ -68,10 +69,10 @@ export function ConfigurableTabs({
  const tabsSx = useMemo<SxProps<Theme>>(() => {
  if (vertical) {
  return {
- width: VERTICAL_TAB_WIDTH,
+ width: hasChildren ? VERTICAL_TAB_WIDTH : '100%',
  flexShrink: 0,
- borderRight: tabOrientation === 'left' ? 1 : 'none',
- borderLeft: tabOrientation === 'right' ? 1 : 'none',
+ borderRight: hasChildren && tabOrientation === 'left' ? 1 : 'none',
+ borderLeft: hasChildren && tabOrientation === 'right' ? 1 : 'none',
  borderColor: 'divider',
  '& .MuiTabs-flexContainer': {
  flexDirection: 'column',
