@@ -111,6 +111,7 @@ export function ConfigurableTabs({
  sx={{
  display: 'flex',
  flexDirection,
+ height: '100%',
  transition: 'flex-direction 0.3s ease',
  }}
  >
