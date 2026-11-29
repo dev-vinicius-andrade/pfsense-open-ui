@@ -1,0 +1,36 @@
+# pfSense UI Development Environment
+# Usage: docker compose up -d pfsense && VITE_DEV_PROXY_TARGET=http://localhost:8443 npm run dev
+services:
+  pfsense:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile
+    container_name: pfsense-dev
+    privileged: true
+    ports:
+      - "8443:443"   # HTTPS (REST API + webConfigurator)
+      - "8080:80"    # HTTP redirect
+    volumes:
+      - pfsense-config:/cf/conf
+      - ./docker/pfsense-init.sh:/usr/local/etc/rc.d/99-restapi-init.sh:ro
+    networks:
+      pfsense-net:
+        ipv4_address: 172.20.0.2
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-sk", "https://localhost/api/v2/status/system"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+
+volumes:
+  pfsense-config:
+    driver: local
+
+networks:
+  pfsense-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
