@@ -1,6 +1,7 @@
 import axios from 'axios';
 import type { AxiosInstance, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore } from '@/auth/authStore';
+import { getAuthToken } from '@/auth/authTokenRef';
 import type { ApiError } from './types';
 import { IS_DEMO, mockFetch } from '@/mocks/mockClient';
 
@@ -12,7 +13,25 @@ const apiClient: AxiosInstance = axios.create({
 });
 
 apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
-  const token = useAuthStore.getState().token;
+  // Read token from module-level variable first (set synchronously on login),
+  // then fall back to Zustand store and sessionStorage for page-reload hydration.
+  // This eliminates the race condition where dashboard queries fire before
+  // Zustand's persist middleware has flushed the token after setToken().
+  let token = getAuthToken();
+  if (!token) {
+    token = useAuthStore.getState().token;
+  }
+  if (!token) {
+    try {
+      const stored = sessionStorage.getItem('pfsense-auth');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        token = parsed?.state?.token ?? null;
+      }
+    } catch {
+      // sessionStorage unavailable or corrupt
+    }
+  }
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -27,7 +46,16 @@ apiClient.interceptors.response.use(
 
     if (status === 401) {
       useAuthStore.getState().logout();
-      window.location.href = '/login';
+      // Use React Router navigation instead of full page reload to preserve
+      // in-memory state during redirect. window.location.href wipes sessionStorage
+      // hydration and causes dashboard queries to re-fire with null token.
+      // We import dynamically to avoid circular dependency with router.
+      import('@/router/router').then(({ router }) => {
+        router.navigate('/login', { replace: true });
+      }).catch(() => {
+        // Fallback if dynamic import fails
+        window.location.href = '/login';
+      });
     } else if (status === 403) {
       console.error('Permission denied:', data?.message);
     } else if (!error.response) {
