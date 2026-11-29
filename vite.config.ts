@@ -13,6 +13,9 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  optimizeDeps: {
+    include: ['@mui/icons-material'],
+  },
   server: {
     allowedHosts: true,
     proxy: {
