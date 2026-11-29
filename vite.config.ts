@@ -14,6 +14,7 @@ export default defineConfig({
     },
   },
   server: {
+    allowedHosts: true,
     proxy: {
       '/api/v2': {
         target: process.env.VITE_DEV_PROXY_TARGET || 'https://192.168.1.1',
