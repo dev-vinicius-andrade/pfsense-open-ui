@@ -51,14 +51,21 @@ function clampDimension(value: number, min?: number, max?: number): number {
   return result;
 }
 
-function computeCanvasMinHeight(panels: ResolvedPanel[]): number {
+function computeCanvasDimensions(panels: ResolvedPanel[], containerWidth: number): { minHeight: number; minWidth: number } {
   let maxBottom = 0;
+  let maxRight = 0;
   for (const p of panels) {
     if (!p.layout.visible) continue;
     const bottom = p.layout.y + p.layout.height;
     if (bottom > maxBottom) maxBottom = bottom;
+    const w = typeof p.layout.width === 'string' ? containerWidth : p.layout.width;
+    const right = p.layout.x + w;
+    if (right > maxRight) maxRight = right;
   }
-  return maxBottom + CANVAS_PADDING_BOTTOM;
+  return {
+    minHeight: maxBottom + CANVAS_PADDING_BOTTOM,
+    minWidth: Math.max(maxRight + CANVAS_PADDING_BOTTOM, containerWidth),
+  };
 }
 
 export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
@@ -324,7 +331,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
     );
   }
 
-  const minHeight = computeCanvasMinHeight(visiblePanels);
+  const { minHeight, minWidth } = computeCanvasDimensions(visiblePanels, containerWidth);
 
   return (
     <Box
@@ -332,11 +339,12 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
         position: 'relative',
         width: '100%',
         minHeight,
+        minWidth,
       }}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
     >
-      <GridOverlay snapGridSize={snapGridSize} />
+      <GridOverlay snapGridSize={snapGridSize} canvasWidth={minWidth} canvasHeight={minHeight} />
 
       {visiblePanels.map(({ definition, layout }) => {
         const pos = getEffectivePosition({ definition, layout });
