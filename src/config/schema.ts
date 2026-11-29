@@ -91,6 +91,24 @@ const dashboardSchema = z.object({
   customWidgets: z.array(customWidgetSchema).optional(),
 });
 
+const panelLayoutSchema = z.object({
+  id: z.string(),
+  x: z.number(),
+  y: z.number(),
+  width: z.union([z.number(), z.string()]),
+  height: z.number(),
+  visible: z.boolean().default(true),
+});
+
+const pageLayoutSchema = z.object({
+  pageId: z.string(),
+  version: z.number().default(2),
+  canvasWidth: z.number().default(1200),
+  canvasHeight: z.number().default(800),
+  snapGridSize: z.number().default(16),
+  panels: z.array(panelLayoutSchema),
+});
+
 const defaultsSchema = z.object({
   landingPage: z.string().default('/dashboard'),
 });
@@ -101,6 +119,7 @@ export const configSchema = z.object({
   menu: menuSchema.default(() => ({})),
   dashboard: dashboardSchema.default(() => ({})),
   defaults: defaultsSchema.default(() => ({ landingPage: '/dashboard' })),
+  layouts: z.record(z.string(), pageLayoutSchema).optional(),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

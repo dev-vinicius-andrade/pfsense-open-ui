@@ -1,3 +1,7 @@
+/**
+ * @deprecated Use LayoutBuilder panel system instead. This file is retained for backward compatibility during migration. Will be removed in a future release.
+ */
+
 import { memo } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';

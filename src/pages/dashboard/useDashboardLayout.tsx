@@ -1,3 +1,7 @@
+/**
+ * @deprecated Use LayoutBuilder panel system instead. This file is retained for backward compatibility during migration. Will be removed in a future release.
+ */
+
 import { useMemo } from 'react';
 import { useConfigStore } from '@/stores/configStore';
 import { WIDGET_REGISTRY, type WidgetCategory } from './widgetRegistry';

@@ -44,11 +44,12 @@ export const CanvasLayoutRenderer = React.memo(function CanvasLayoutRenderer({
   containerWidth,
 }: CanvasLayoutRendererProps) {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const visiblePanels = resolvedPanels.filter((p) => p.layout.visible);
 
   if (isMobile || containerWidth < MOBILE_BREAKPOINT) {
+    const sortedPanels = [...visiblePanels].sort((a, b) => a.layout.y - b.layout.y);
     return (
       <Box
         sx={{
@@ -60,7 +61,7 @@ export const CanvasLayoutRenderer = React.memo(function CanvasLayoutRenderer({
           width: '100%',
         }}
       >
-        {visiblePanels.map(({ definition, layout }) => (
+        {sortedPanels.map(({ definition, layout }) => (
           <Box key={definition.id} sx={{ width: '100%' }}>
             <PanelWrapper definition={definition} layout={layout} isEditMode={isEditMode} />
           </Box>

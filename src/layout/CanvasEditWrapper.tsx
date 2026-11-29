@@ -75,7 +75,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
   containerWidth,
 }: CanvasEditWrapperProps) {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const [selectedPanelId, setSelectedPanelId] = useState<string | null>(null);
   const [draggingPanelId, setDraggingPanelId] = useState<string | null>(null);
@@ -306,6 +306,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
   const maxZIndex = Math.max(0, ...visiblePanels.map((p) => p.layout.zIndex ?? 0));
 
   if (isMobile || containerWidth < MOBILE_BREAKPOINT) {
+    const sortedPanels = [...visiblePanels].sort((a, b) => a.layout.y - b.layout.y);
     return (
       <Box
         sx={{
@@ -317,7 +318,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
           width: '100%',
         }}
       >
-        {visiblePanels.map(({ definition, layout }) => (
+        {sortedPanels.map(({ definition, layout }) => (
           <Box key={definition.id} sx={{ width: '100%' }}>
             <PanelWrapper
               definition={definition}

@@ -1,6 +1,7 @@
 import type { PageLayout, PanelDefinition } from './types';
 import { runMigrations } from './migrations';
 import { computeDefaultLayout } from './defaultLayouts';
+import { useConfigStore } from '@/stores/configStore';
 
 const STORAGE_PREFIX = 'pfsense-layout-';
 
@@ -12,6 +13,11 @@ export function loadPageLayout(pageId: string, panels: PanelDefinition[]): PageL
   try {
     const raw = localStorage.getItem(getStorageKey(pageId));
     if (!raw) {
+      // Fallback chain: localStorage → TOML config → hardcoded defaults
+      const tomlLayout = useConfigStore.getState().config.layouts?.[pageId];
+      if (tomlLayout) {
+        return tomlLayout as unknown as PageLayout;
+      }
       return computeDefaultLayout(pageId, panels);
     }
 

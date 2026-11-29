@@ -87,3 +87,21 @@ preset = "relaxed"
 [defaults]
 # Page to show after login
 landingPage = "/dashboard"
+
+# [layouts]
+# Organization-wide default panel layouts. Override per-page.
+# See docs for schema reference.
+#
+# [layouts.dashboard]
+# pageId = "dashboard"
+# version = 2
+# canvasWidth = 1200
+# canvasHeight = 800
+# snapGridSize = 16
+# [[layouts.dashboard.panels]]
+# id = "system-stats"
+# x = 0
+# y = 0
+# width = 6
+# height = 4
+# visible = true

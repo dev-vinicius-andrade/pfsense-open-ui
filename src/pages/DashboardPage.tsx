@@ -1,251 +1,107 @@
-import { useState, useCallback, useMemo } from 'react';
-import {
-  DndContext,
-  PointerSensor,
-  KeyboardSensor,
-  useSensor,
-  useSensors,
-  DragOverlay,
-  closestCenter,
-} from '@dnd-kit/core';
-import {
-  SortableContext,
-  rectSortingStrategy,
-  arrayMove,
-  sortableKeyboardCoordinates,
-} from '@dnd-kit/sortable';
-import { Box, Typography, Button, Alert } from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
-import CheckIcon from '@mui/icons-material/Check';
+import { useEffect } from 'react';
+import { Box } from '@mui/material';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { useVisibleWidgets, saveDashboardLayout } from './dashboard/useDashboardLayout';
-import { DraggableWidget } from './dashboard/DraggableWidget';
-import type { ResolvedWidget } from './dashboard/useDashboardLayout';
-import type { DragEndEvent } from '@dnd-kit/core';
+import { LayoutBuilder } from '@/layout/LayoutBuilder';
+import type { PageLayout, PanelLayout } from '@/layout/types';
+import { DASHBOARD_PANELS } from './dashboard/panels';
 
-const CATEGORY_LABELS: Record<string, string> = {
-  system: 'System',
-  network: 'Network',
-  services: 'Services',
-  security: 'Security',
-  custom: 'Custom Widgets',
-};
+// Side-effect import: registers dashboard panels on module load
+import './dashboard/panels';
 
-function WidgetContent({ widget }: { widget: ResolvedWidget }) {
-  const Component = widget.component;
-  return <Component />;
-}
+const OLD_STORAGE_KEY = 'pfsense-dashboard-layout';
+const NEW_STORAGE_KEY = 'pfsense-layout-dashboard';
 
-interface FlatItem {
-  type: 'widget' | 'divider';
+interface OldStoredEntry {
   id: string;
-  widget?: ResolvedWidget;
-  category?: string;
-  label?: string;
+  order: number;
+  visible: boolean;
 }
 
-function buildFlatItems(widgets: ResolvedWidget[]): FlatItem[] {
-  const items: FlatItem[] = [];
-  let lastCategory: string | null = null;
+/**
+ * One-time migration from the legacy sessionStorage-based widget layout
+ * to the new localStorage-based PageLayout format used by LayoutBuilder.
+ */
+function migrateDashboardLayout(): void {
+  try {
+    const oldRaw = sessionStorage.getItem(OLD_STORAGE_KEY);
+    if (!oldRaw) return;
 
-  for (const widget of widgets) {
-    if (widget.category !== lastCategory) {
-      items.push({
-        type: 'divider',
-        id: `divider-${widget.category}`,
-        category: widget.category,
-        label: CATEGORY_LABELS[widget.category] ?? widget.category,
-      });
-      lastCategory = widget.category;
+    const newExists = localStorage.getItem(NEW_STORAGE_KEY) !== null;
+    if (newExists) {
+      // New layout already exists; just clean up the old key
+      sessionStorage.removeItem(OLD_STORAGE_KEY);
+      return;
     }
-    items.push({
-      type: 'widget',
-      id: widget.id,
-      widget,
-    });
-  }
 
-  return items;
+    const entries: OldStoredEntry[] = JSON.parse(oldRaw);
+    if (!Array.isArray(entries)) {
+      sessionStorage.removeItem(OLD_STORAGE_KEY);
+      return;
+    }
+
+    // Build a map of old widget id → visibility/order
+    const oldMap = new Map<string, OldStoredEntry>();
+    for (const entry of entries) {
+      if (typeof entry.id === 'string') {
+        oldMap.set(entry.id, entry);
+      }
+    }
+
+    // Map old widget IDs to new panel IDs (they match in this case)
+    // and build the new PageLayout preserving visibility and relative order
+    const sortedEntries = [...entries].sort((a, b) => a.order - b.order);
+
+    const panels: PanelLayout[] = [];
+    let yOffset = 0;
+    const ROW_HEIGHT = 320;
+    const ROW_GAP = 16;
+
+    for (const entry of sortedEntries) {
+      const panelDef = DASHBOARD_PANELS.find((p) => p.id === entry.id);
+      if (!panelDef) continue;
+
+      panels.push({
+        id: entry.id,
+        x: 0,
+        y: yOffset,
+        width: panelDef.defaultLayout.width,
+        height: panelDef.defaultLayout.height,
+        visible: entry.visible,
+      });
+
+      yOffset += ROW_HEIGHT + ROW_GAP;
+    }
+
+    // Only write if we mapped at least one panel
+    if (panels.length > 0) {
+      const newLayout: PageLayout = {
+        pageId: 'dashboard',
+        version: 2,
+        canvasWidth: 1200,
+        canvasHeight: yOffset,
+        snapGridSize: 16,
+        panels,
+        updatedAt: Date.now(),
+      };
+
+      localStorage.setItem(NEW_STORAGE_KEY, JSON.stringify(newLayout));
+    }
+
+    sessionStorage.removeItem(OLD_STORAGE_KEY);
+  } catch {
+    // Migration is best-effort; failures are non-fatal
+  }
 }
 
 export function DashboardPage() {
-  const visibleWidgets = useVisibleWidgets();
-  const [isEditMode, setIsEditMode] = useState(false);
-  const [activeId, setActiveId] = useState<string | null>(null);
-
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
-  );
-
-  const flatItems = useMemo(() => buildFlatItems(visibleWidgets), [visibleWidgets]);
-  const sortableIds = useMemo(
-    () => flatItems.filter((item) => item.type === 'widget').map((item) => item.id),
-    [flatItems],
-  );
-
-  const handleDragStart = useCallback((event: { active: { id: string | number } }) => {
-    setActiveId(String(event.active.id));
+  useEffect(() => {
+    migrateDashboardLayout();
   }, []);
-
-  const handleDragEnd = useCallback(
-    (event: DragEndEvent) => {
-      setActiveId(null);
-      const { active, over } = event;
-      if (!over || active.id === over.id) return;
-
-      const oldIndex = sortableIds.indexOf(String(active.id));
-      const newIndex = sortableIds.indexOf(String(over.id));
-      if (oldIndex === -1 || newIndex === -1) return;
-
-      const reordered = arrayMove(sortableIds, oldIndex, newIndex);
-      const updatedWidgets = reordered.map((id, index) => {
-        const widget = visibleWidgets.find((w) => w.id === id);
-        if (!widget) return null;
-        return { ...widget, order: index };
-      }).filter((w): w is ResolvedWidget => w !== null);
-
-      saveDashboardLayout(updatedWidgets);
-    },
-    [sortableIds, visibleWidgets],
-  );
-
-  const handleDragCancel = useCallback(() => {
-    setActiveId(null);
-  }, []);
-
-  const toggleEditMode = useCallback(() => {
-    setIsEditMode((prev) => !prev);
-    setActiveId(null);
-  }, []);
-
-  const activeWidget = activeId
-    ? visibleWidgets.find((w) => w.id === activeId)
-    : null;
-
-  const headerActions = (
-    <Button
-      variant={isEditMode ? 'contained' : 'outlined'}
-      startIcon={isEditMode ? <CheckIcon /> : <EditIcon />}
-      onClick={toggleEditMode}
-      size="small"
-    >
-      {isEditMode ? 'Done' : 'Edit Layout'}
-    </Button>
-  );
 
   return (
     <Box>
-      <PageHeader title="Dashboard" actions={headerActions} />
-
-      {isEditMode && (
-        <Alert severity="info" sx={{ mb: 2 }} onClose={toggleEditMode}>
-          Drag widgets to rearrange your dashboard. Click Done when finished.
-        </Alert>
-      )}
-
-      {isEditMode ? (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={handleDragStart}
-          onDragEnd={handleDragEnd}
-          onDragCancel={handleDragCancel}
-        >
-          <SortableContext items={sortableIds} strategy={rectSortingStrategy}>
-            {flatItems.map((item) => {
-              if (item.type === 'divider') {
-                return (
-                  <Typography
-                    key={item.id}
-                    variant="overline"
-                    sx={{
-                      display: 'block',
-                      fontSize: 12,
-                      fontWeight: 600,
-                      letterSpacing: 1.5,
-                      color: 'text.secondary',
-                      mb: 1.5,
-                      mt: 3,
-                    }}
-                  >
-                    {item.label}
-                  </Typography>
-                );
-              }
-
-              const widget = item.widget!;
-              return (
-                <DraggableWidget
-                  key={widget.id}
-                  id={widget.id}
-                  title={widget.title}
-                  isEditMode={true}
-                >
-                  <WidgetContent widget={widget} />
-                </DraggableWidget>
-              );
-            })}
-          </SortableContext>
-
-          <DragOverlay dropAnimation={null}>
-            {activeWidget ? (
-              <Box
-                sx={{
-                  opacity: 0.7,
-                  boxShadow: 8,
-                  borderRadius: 1,
-                  bgcolor: 'background.paper',
-                  p: 2,
-                  minWidth: 300,
-                }}
-              >
-                <Typography variant="subtitle2" color="text.secondary">
-                  {activeWidget.title}
-                </Typography>
-              </Box>
-            ) : null}
-          </DragOverlay>
-        </DndContext>
-      ) : (
-        flatItems.map((item) => {
-          if (item.type === 'divider') {
-            return (
-              <Typography
-                key={item.id}
-                variant="overline"
-                sx={{
-                  display: 'block',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  letterSpacing: 1.5,
-                  color: 'text.secondary',
-                  mb: 1.5,
-                  mt: item.category === 'system' ? 0 : 4,
-                }}
-              >
-                {item.label}
-              </Typography>
-            );
-          }
-
-          const widget = item.widget!;
-          return (
-            <DraggableWidget
-              key={widget.id}
-              id={widget.id}
-              title={widget.title}
-              isEditMode={false}
-            >
-              <WidgetContent widget={widget} />
-            </DraggableWidget>
-          );
-        })
-      )}
-
-      {visibleWidgets.length === 0 && (
-        <Typography color="text.secondary">No widgets configured.</Typography>
-      )}
+      <PageHeader title="Dashboard" />
+      <LayoutBuilder pageId="dashboard" />
     </Box>
   );
 }
