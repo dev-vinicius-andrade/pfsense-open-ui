@@ -3,17 +3,19 @@ import { UsersTab } from '../UsersTab';
 import { useSystemContext } from '../SystemContext';
 
 interface UsersPanelProps {
-  panelId: string;
+ panelId: string;
 }
 
 export function UsersPanel({ panelId }: UsersPanelProps) {
-  const { activeTab } = useSystemContext();
+ const { activeTab } = useSystemContext();
 
-  if (activeTab !== 'users') return null;
+ if (activeTab !== 'users') {
+ return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+ }
 
-  return (
-    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <UsersTab />
-    </Box>
-  );
+ return (
+ <Box data-panel-id={panelId} sx={{ height: '100%' }}>
+ <UsersTab />
+ </Box>
+ );
 }

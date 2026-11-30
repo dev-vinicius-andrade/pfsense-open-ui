@@ -9,7 +9,9 @@ interface GeneralSetupPanelProps {
 export function GeneralSetupPanel({ panelId }: GeneralSetupPanelProps) {
   const { activeTab } = useSystemContext();
 
-  if (activeTab !== 'general') return null;
+  if (activeTab !== 'general') {
+    return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+  }
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>

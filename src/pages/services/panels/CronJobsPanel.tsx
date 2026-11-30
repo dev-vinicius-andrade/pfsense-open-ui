@@ -9,7 +9,9 @@ interface CronJobsPanelProps {
 export function CronJobsPanel({ panelId }: CronJobsPanelProps) {
   const { activeTab } = useServicesContext();
 
-  if (activeTab !== 'cron') return null;
+  if (activeTab !== 'cron') {
+    return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+  }
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>

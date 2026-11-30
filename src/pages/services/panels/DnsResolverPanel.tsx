@@ -9,7 +9,9 @@ interface DnsResolverPanelProps {
 export function DnsResolverPanel({ panelId }: DnsResolverPanelProps) {
   const { activeTab } = useServicesContext();
 
-  if (activeTab !== 'dns-resolver') return null;
+  if (activeTab !== 'dns-resolver') {
+    return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+  }
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>

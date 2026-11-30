@@ -9,7 +9,9 @@ interface PackagesPanelProps {
 export function PackagesPanel({ panelId }: PackagesPanelProps) {
   const { activeTab } = useSystemContext();
 
-  if (activeTab !== 'packages') return null;
+  if (activeTab !== 'packages') {
+    return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+  }
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>

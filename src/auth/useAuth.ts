@@ -10,9 +10,8 @@ export function useAuth() {
   const login = useCallback(
     async (username: string, password: string) => {
       const response = await apiLogin(username, password);
-      // apiLogin returns ApiResponse<AuthTokenResponse>, so the actual token
-      // is at response.data.token, not response.token directly.
-      const token = response.data?.token ?? (response as any).token;
+      // apiLogin returns AuthTokenResponse directly (post() unwraps ApiResponse).
+      const token = response.token;
       const userInfo: UserInfo = { username, privileges: [] };
 
       // Write token to window global SYNCHRONOUSLY before anything else.

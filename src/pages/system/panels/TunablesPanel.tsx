@@ -9,7 +9,9 @@ interface TunablesPanelProps {
 export function TunablesPanel({ panelId }: TunablesPanelProps) {
   const { activeTab } = useSystemContext();
 
-  if (activeTab !== 'tunables') return null;
+  if (activeTab !== 'tunables') {
+    return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+  }
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
