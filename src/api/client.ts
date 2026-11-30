@@ -68,7 +68,9 @@ apiClient.interceptors.response.use(
 
 /**
  * In demo mode, all API helpers bypass Axios entirely and return mock data.
- * This allows the app to render on GitHub Pages without a live pfSense backend.
+ * mockClient returns ApiResponse<T> shape ({ status, data }) matching what
+ * Axios's response.data returns, so API modules can unwrap .data identically
+ * in both demo and live modes.
  */
 
 export async function get<T>(url: string, _config?: AxiosRequestConfig): Promise<T> {
