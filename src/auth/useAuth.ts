@@ -10,14 +10,16 @@ export function useAuth() {
   const login = useCallback(
     async (username: string, password: string) => {
       const response = await apiLogin(username, password);
-      // apiLogin returns AuthTokenResponse directly (post() unwraps ApiResponse).
-      const token = response.token;
+      // The mock API returns { status, data: { token, expires_in } } wrapped in
+      // ApiResponse, and post() unwraps Axios response.data leaving the API wrapper.
+      // Handle both shapes: direct AuthTokenResponse and wrapped ApiResponse.
+      const token =
+        (response as any).data?.token ??
+        (response as any).token ??
+        null;
       const userInfo: UserInfo = { username, privileges: [] };
 
       // Write token to window global SYNCHRONOUSLY before anything else.
-      // This is what the Axios interceptor reads via getAuthToken(), guaranteeing
-      // the token is available for all subsequent requests in the same microtask.
-      // window is immune to Vite ESM module boundary issues.
       setAuthToken(token);
 
       // Also update the Zustand store (for UI reactivity and persist).

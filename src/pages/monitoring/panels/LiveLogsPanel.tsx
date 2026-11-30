@@ -3,17 +3,19 @@ import { LiveLogsPage } from '../LiveLogsPage';
 import { useMonitoringContext } from '../MonitoringContext';
 
 interface LiveLogsPanelProps {
-  panelId: string;
+ panelId: string;
 }
 
 export function LiveLogsPanel({ panelId }: LiveLogsPanelProps) {
-  const { activeTab } = useMonitoringContext();
+ const { activeTab } = useMonitoringContext();
 
-  if (activeTab !== 'logs') return null;
+ if (activeTab !== 'logs') {
+ return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+ }
 
-  return (
-    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <LiveLogsPage />
-    </Box>
-  );
+ return (
+ <Box data-panel-id={panelId} sx={{ height: '100%' }}>
+ <LiveLogsPage />
+ </Box>
+ );
 }

@@ -9,7 +9,9 @@ interface IpsecPanelProps {
 export function IpsecPanel({ panelId }: IpsecPanelProps) {
   const { activeTab } = useVpnContext();
 
-  if (activeTab !== 'ipsec') return null;
+  if (activeTab !== 'ipsec') {
+    return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+  }
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>

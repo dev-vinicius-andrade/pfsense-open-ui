@@ -3,17 +3,19 @@ import { GatewaysPage } from '../GatewaysPage';
 import { useMonitoringContext } from '../MonitoringContext';
 
 interface GatewaysPanelProps {
-  panelId: string;
+ panelId: string;
 }
 
 export function GatewaysPanel({ panelId }: GatewaysPanelProps) {
-  const { activeTab } = useMonitoringContext();
+ const { activeTab } = useMonitoringContext();
 
-  if (activeTab !== 'gateways') return null;
+ if (activeTab !== 'gateways') {
+ return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+ }
 
-  return (
-    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <GatewaysPage />
-    </Box>
-  );
+ return (
+ <Box data-panel-id={panelId} sx={{ height: '100%' }}>
+ <GatewaysPage />
+ </Box>
+ );
 }

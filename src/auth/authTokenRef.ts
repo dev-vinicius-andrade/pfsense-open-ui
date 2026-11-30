@@ -9,15 +9,15 @@
  */
 
 declare global {
- interface Window {
- __pfsenseAuthToken: string | null;
- }
+  interface Window {
+    __pfsenseAuthToken: string | null;
+  }
 }
 
 export function setAuthToken(token: string | null): void {
- window.__pfsenseAuthToken = token;
+  window.__pfsenseAuthToken = token;
 }
 
 export function getAuthToken(): string | null {
- return window.__pfsenseAuthToken ?? null;
+  return window.__pfsenseAuthToken ?? null;
 }

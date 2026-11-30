@@ -9,7 +9,9 @@ interface TrafficGraphsPanelProps {
 export function TrafficGraphsPanel({ panelId }: TrafficGraphsPanelProps) {
   const { activeTab } = useMonitoringContext();
 
-  if (activeTab !== 'traffic') return null;
+  if (activeTab !== 'traffic') {
+    return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+  }
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
