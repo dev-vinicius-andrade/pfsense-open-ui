@@ -16,8 +16,8 @@ const OneToOneNatPanel = lazy(() =>
 // Panels arranged vertically: port-forwards, outbound-nat, one-to-one-nat
 const FULL_WIDTH = '100%';
 const ROW_HEIGHT = 480;
-const ROW_GAP = 16;
-
+// Only the first panel is visible by default; others are hidden.
+// Users toggle visibility via edit mode for tab-like behavior.
 export const NAT_PANELS: PanelDefinition[] = [
   {
     id: 'port-forwards',
@@ -34,7 +34,7 @@ export const NAT_PANELS: PanelDefinition[] = [
     title: 'Outbound NAT',
     description: 'Outbound NAT mappings and mode configuration',
     component: OutboundNatPanel,
-    defaultLayout: { x: 0, y: ROW_HEIGHT + ROW_GAP, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
@@ -44,7 +44,7 @@ export const NAT_PANELS: PanelDefinition[] = [
     title: '1:1 NAT',
     description: 'One-to-one NAT mappings',
     component: OneToOneNatPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + ROW_GAP) * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'primary',
     minWidth: 300,
     minHeight: 200,

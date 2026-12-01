@@ -28,6 +28,7 @@ import {
   Select,
   Slider,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -51,6 +52,9 @@ import {
   getDataSourceById,
 } from '@/pages/dashboard/dataSourceRegistry';
 import { getDisplayComponent } from '@/pages/dashboard/displayTypes/index';
+import { ComponentDesigner } from '@/designer/ComponentDesigner';
+import { TemplateGallery } from '@/designer/TemplateGallery';
+import type { CustomPanelTemplate } from '@/designer/types';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -175,6 +179,37 @@ const templateFormSchema = z.object({
 
 function generateId(): string {
   return `custom-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Convert a stored TemplateWidget back to a CustomPanelTemplate for editing */
+function widgetToTemplate(widget: TemplateWidget): CustomPanelTemplate {
+  const designerWidget = widget as TemplateWidget & {
+    bindings?: Record<string, string>;
+    designerMeta?: CustomPanelTemplate['designerMeta'];
+  };
+
+  return {
+    id: widget.id,
+    title: widget.title,
+    description: widget.description,
+    html: widget.template,
+    css: widget.css ?? '',
+    bindings: designerWidget.bindings ?? {},
+    bindingDetails: Object.entries(designerWidget.bindings ?? {}).map(
+      ([variableName, jsonPath]) => ({
+        variableName,
+        jsonPath,
+        dataSourceId: '',
+      }),
+    ),
+    designerMeta: designerWidget.designerMeta ?? {
+      version: 1,
+      dataSources: [],
+      cssVariables: {},
+    },
+    refreshInterval: widget.refreshInterval,
+    accentColor: widget.accentColor,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -352,8 +387,6 @@ function ConfigWidgetForm({ initialValues, onSave, onCancel }: ConfigWidgetFormP
 
   const watchedDisplayType = watch('displayType');
   const watchedDataSource = watch('dataSource');
-  const watchedAccentColor = watch('accentColor');
-  const watchedThresholds = watch('thresholds');
   const watchedFieldMappings = watch('fieldMappings');
 
   const selectedDataSource = useMemo(
@@ -675,27 +708,14 @@ function ConfigWidgetForm({ initialValues, onSave, onCancel }: ConfigWidgetFormP
               minHeight: 300,
               display: 'flex',
               flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
               bgcolor: 'action.hover',
             }}
           >
-            <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 2, alignSelf: 'flex-start' }}>
+            <Typography variant="subtitle2" color="text.secondary" sx={{ mb: 2 }}>
               Live Preview
             </Typography>
-            <Box sx={{ width: '100%', maxWidth: 320 }}>
-              <DisplayComponent
-                data={previewData}
-                fieldMapping={Object.fromEntries(
-                  watchedFieldMappings
-                    .filter((fm) => fm.apiField && fm.displayField)
-                    .map((fm) => [fm.displayField, fm.apiField]),
-                )}
-                thresholds={watchedThresholds
-                  .filter((t) => t.color)
-                  .map((t) => ({ value: t.value, color: t.color, label: t.label || undefined }))}
-                colorAccent={watchedAccentColor}
-              />
+            <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <DisplayComponent data={previewData} config={{}} />
             </Box>
           </Paper>
         </Grid>
@@ -714,7 +734,7 @@ function ConfigWidgetForm({ initialValues, onSave, onCancel }: ConfigWidgetFormP
 }
 
 // ---------------------------------------------------------------------------
-// Sub-component: Template Widget Form
+// Sub-component: Raw Template Widget Form (advanced fallback)
 // ---------------------------------------------------------------------------
 
 interface TemplateWidgetFormProps {
@@ -742,6 +762,23 @@ function TemplateWidgetForm({ initialValues, onSave, onCancel }: TemplateWidgetF
   const watchedCss = watch('css');
   const watchedApiEndpoints = watch('apiEndpoints');
 
+  const availableEndpoints = useMemo(() => {
+    return Array.from(DATA_SOURCE_REGISTRY.values()).map((ds) => ({
+      id: ds.id,
+      label: ds.label,
+    }));
+  }, []);
+
+  const previewSrcDoc = useMemo(() => {
+    const resolvedHtml = watchedTemplate.replace(/\{\{(\w+)\}\}/g, (_, varName) => {
+      const value = MOCK_PREVIEW_DATA[varName];
+      if (value === undefined || value === null) return '';
+      if (typeof value === 'object') return JSON.stringify(value);
+      return String(value);
+    });
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>* { box-sizing: border-box; margin: 0; padding: 0; } body { font-family: sans-serif; padding: 16px; color: #333; } ${watchedCss}</style></head><body>${resolvedHtml}</body></html>`;
+  }, [watchedTemplate, watchedCss]);
+
   const onSubmit = useCallback(
     (data: TemplateFormValues) => {
       onSave(data);
@@ -749,41 +786,9 @@ function TemplateWidgetForm({ initialValues, onSave, onCancel }: TemplateWidgetF
     [onSave],
   );
 
-  // Build preview srcdoc
-  const previewSrcDoc = useMemo(() => {
-    const endpointLabels = watchedApiEndpoints
-      .map((ep) => getDataSourceById(ep)?.label ?? ep)
-      .join(', ');
-
-    return `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
- body { font-family: system-ui, sans-serif; padding: 12px; margin: 0; }
- ${watchedCss}
-</style>
-</head>
-<body>
-${watchedTemplate || '<p style="color:#999">Enter template HTML above...</p>'}
-<script>
- // Simulated data context
- window.__WIDGET_DATA__ = ${JSON.stringify(MOCK_PREVIEW_DATA)};
- window.__ENDPOINTS__ = ${JSON.stringify(endpointLabels)};
-</script>
-</body>
-</html>`;
-  }, [watchedTemplate, watchedCss, watchedApiEndpoints]);
-
-  const availableEndpoints = useMemo(
-    () => DATA_SOURCE_REGISTRY.map((ds) => ({ id: ds.id, label: ds.label })),
-    [],
-  );
-
   return (
     <form onSubmit={handleSubmit(onSubmit)}>
       <Grid container spacing={3}>
-        {/* Left column: form fields */}
         <Grid size={{ xs: 12, md: 7 }}>
           <Stack spacing={2.5}>
             <Controller
@@ -908,13 +913,6 @@ ${watchedTemplate || '<p style="color:#999">Enter template HTML above...</p>'}
                 </Alert>
               )}
             </Box>
-
-            <Box>
-              <Typography variant="subtitle2" gutterBottom>Refresh Interval</Typography>
-              <Typography variant="caption" color="text.secondary">
-                Template widgets use a default 30s refresh interval. Configure per-endpoint in the template code.
-              </Typography>
-            </Box>
           </Stack>
         </Grid>
 
@@ -972,21 +970,29 @@ export function WidgetBuilderTab() {
   const addCustomWidget = useConfigStore((s) => s.addCustomWidget);
   const updateCustomWidget = useConfigStore((s) => s.updateCustomWidget);
   const removeCustomWidget = useConfigStore((s) => s.removeCustomWidget);
+  const saveTemplateAsWidget = useConfigStore((s) => s.saveTemplateAsWidget);
   const { enqueueSnackbar } = useSnackbar();
 
   const [view, setView] = useState<'list' | 'create' | 'edit'>('list');
   const [editingWidget, setEditingWidget] = useState<CustomWidget | null>(null);
   const [selectedType, setSelectedType] = useState<WidgetType>('config');
+  const [useVisualDesigner, setUseVisualDesigner] = useState(true);
 
   const handleAdd = useCallback(() => {
     setEditingWidget(null);
     setSelectedType('config');
+    setUseVisualDesigner(true);
     setView('create');
   }, []);
 
   const handleEdit = useCallback((widget: CustomWidget) => {
     setEditingWidget(widget);
     setSelectedType(widget.type);
+    // Auto-enable visual designer for template widgets that have designer metadata
+    if (widget.type === 'template') {
+      const tw = widget as TemplateWidget & { designerMeta?: unknown };
+      setUseVisualDesigner(!!tw.designerMeta);
+    }
     setView('edit');
   }, []);
 
@@ -1045,7 +1051,7 @@ export function WidgetBuilderTab() {
     [editingWidget, addCustomWidget, updateCustomWidget, enqueueSnackbar, handleCancel],
   );
 
-  const handleSaveTemplate = useCallback(
+  const handleSaveTemplateRaw = useCallback(
     (values: TemplateFormValues) => {
       const widget: TemplateWidget = {
         id: editingWidget?.id ?? generateId(),
@@ -1071,25 +1077,139 @@ export function WidgetBuilderTab() {
     [editingWidget, addCustomWidget, updateCustomWidget, enqueueSnackbar, handleCancel],
   );
 
+  const handleSaveDesignerTemplate = useCallback(
+    (template: CustomPanelTemplate) => {
+      saveTemplateAsWidget(template);
+      enqueueSnackbar(
+        editingWidget ? 'Template updated' : 'Template created',
+        { variant: 'success' },
+      );
+      handleCancel();
+    },
+    [editingWidget, saveTemplateAsWidget, enqueueSnackbar, handleCancel],
+  );
+
+  const handleGalleryLoad = useCallback(
+    (template: CustomPanelTemplate) => {
+      // Convert template back to a TemplateWidget for editing
+      const widget: TemplateWidget = {
+        id: template.id,
+        type: 'template',
+        title: template.title,
+        description: template.description,
+        template: template.html,
+        css: template.css || undefined,
+        refreshInterval: template.refreshInterval,
+        accentColor: template.accentColor,
+        apiEndpoints: template.designerMeta.dataSources.length > 0
+          ? template.designerMeta.dataSources
+          : undefined,
+        bindings: Object.keys(template.bindings).length > 0
+          ? template.bindings
+          : undefined,
+        designerMeta: template.designerMeta,
+      };
+      setEditingWidget(widget);
+      setSelectedType('template');
+      setUseVisualDesigner(true);
+      setView('edit');
+    },
+    [],
+  );
+
+  const handleGalleryDuplicate = useCallback(
+    (template: CustomPanelTemplate) => {
+      const duplicated: CustomPanelTemplate = {
+        ...template,
+        id: generateId(),
+        title: `${template.title} (Copy)`,
+        designerMeta: {
+          ...template.designerMeta,
+          lastEdited: new Date().toISOString(),
+        },
+      };
+      saveTemplateAsWidget(duplicated);
+      enqueueSnackbar('Template duplicated', { variant: 'success' });
+    },
+    [saveTemplateAsWidget, enqueueSnackbar],
+  );
+
+  const handleGalleryDelete = useCallback(
+    (id: string) => {
+      removeCustomWidget(id);
+      enqueueSnackbar('Template deleted', { variant: 'success' });
+    },
+    [removeCustomWidget, enqueueSnackbar],
+  );
+
   // --- Render ---
 
   if (view === 'list') {
     return (
-      <WidgetListView
-        widgets={customWidgets}
-        onAdd={handleAdd}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-      />
+      <Box>
+        <WidgetListView
+          widgets={customWidgets}
+          onAdd={handleAdd}
+          onEdit={handleEdit}
+          onDelete={handleDelete}
+        />
+        <Divider sx={{ my: 4 }} />
+        <TemplateGallery
+          onLoad={handleGalleryLoad}
+          onDuplicate={handleGalleryDuplicate}
+          onDelete={handleGalleryDelete}
+        />
+      </Box>
     );
   }
 
-  // Create or Edit mode
+  // Visual designer mode for template widgets
+  if (selectedType === 'template' && useVisualDesigner) {
+    const initialTemplate =
+      editingWidget?.type === 'template' ? widgetToTemplate(editingWidget) : undefined;
+
+    return (
+      <Box>
+        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+          <Typography variant="h6">
+            {view === 'edit' ? 'Edit Template' : 'Create New Template'}
+          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="body2" color="text.secondary">Raw HTML/CSS Editor</Typography>
+            <Switch
+              checked={!useVisualDesigner}
+              onChange={() => setUseVisualDesigner((prev) => !prev)}
+              size="small"
+            />
+          </Box>
+        </Box>
+        <ComponentDesigner
+          initialTemplate={initialTemplate}
+          onSave={handleSaveDesignerTemplate}
+          onCancel={handleCancel}
+        />
+      </Box>
+    );
+  }
+
+  // Create or Edit mode (config widgets or raw template editing)
   return (
     <Box>
-      <Typography variant="h6" gutterBottom>
-        {view === 'edit' ? 'Edit Widget' : 'Create New Widget'}
-      </Typography>
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+        <Typography variant="h6">
+          {view === 'edit' ? 'Edit Widget' : 'Create New Widget'}
+        </Typography>
+        {selectedType === 'template' && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="body2" color="text.secondary">Visual Designer</Typography>
+            <Switch
+              checked={useVisualDesigner}
+              onChange={() => setUseVisualDesigner((prev) => !prev)}
+              size="small"
+            />
+          </Box>
+        )}
+      </Box>
 
       {/* Type selector - only shown during create */}
       {view === 'create' && (
@@ -1133,7 +1253,7 @@ export function WidgetBuilderTab() {
                       Template-Based
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Write custom HTML/CSS with access to API data.
+                      Visual designer or raw HTML/CSS with access to API data.
                     </Typography>
                   </Box>
                 </CardContent>
@@ -1153,7 +1273,7 @@ export function WidgetBuilderTab() {
       ) : (
         <TemplateWidgetForm
           initialValues={editingWidget?.type === 'template' ? editingWidget : undefined}
-          onSave={handleSaveTemplate}
+          onSave={handleSaveTemplateRaw}
           onCancel={handleCancel}
         />
       )}

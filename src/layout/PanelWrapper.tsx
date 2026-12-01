@@ -26,6 +26,7 @@ import AlignHorizontalLeftIcon from '@mui/icons-material/AlignHorizontalLeft';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import type { PanelDefinition, PanelLayout, PageLayout } from './types';
+import { resolvePanelStyle } from './resolvePanelStyles';
 
 interface PanelWrapperProps {
   definition: PanelDefinition;
@@ -263,10 +264,13 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   const effectiveHeaderBgColor = layout.headerBgColor ?? definition.defaultStyle?.headerBgColor;
   const effectiveTextColor = layout.textColor ?? definition.defaultStyle?.textColor;
 
+  // Resolve new WP-1 style fields with full fallback chain
+  const resolvedStyle = resolvePanelStyle(layout, definition);
+
   return (
     <Box ref={wrapperRef} sx={{ position: 'relative', height: '100%', width: '100%' }}>
       <Paper
-        elevation={isEditMode ? 2 : 1}
+        elevation={resolvedStyle.shadowDepth}
         sx={{
           height: '100%',
           overflow: 'hidden',
@@ -279,7 +283,8 @@ export const PanelWrapper = React.memo(function PanelWrapper({
               : effectiveBorderColor ?? (isEditMode ? 'primary.main' : 'divider'),
           borderRadius: effectiveBorderRadius != null ? `${effectiveBorderRadius}px` : 2,
           bgcolor: effectiveBgColor ?? undefined,
-          transition: 'border-color 200ms ease, box-shadow 200ms ease',
+          opacity: resolvedStyle.opacity,
+          transition: 'border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease',
           position: 'relative',
         }}
       >
@@ -465,7 +470,18 @@ export const PanelWrapper = React.memo(function PanelWrapper({
         </Box>
 
         {/* Panel Content */}
-        <Box sx={{ flexGrow: 1, overflow: 'auto', position: 'relative', display: 'flex', flexDirection: 'column' }}>
+        <Box
+          sx={{
+            flexGrow: 1,
+            overflow: 'auto',
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            p: `${resolvedStyle.padding}px`,
+            fontSize: `${resolvedStyle.fontSize}px`,
+            letterSpacing: `${resolvedStyle.letterSpacing}em`,
+          }}
+        >
           {/* Edit mode overlay to disable interactions while dragging */}
           {isEditMode && (
             <Box

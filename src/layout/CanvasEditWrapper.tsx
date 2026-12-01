@@ -2,6 +2,7 @@ import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { PanelWrapper } from './PanelWrapper';
 import { GridOverlay } from './GridOverlay';
+import { PanelStyleEditor } from './PanelStyleEditor';
 import type { ResolvedPanel } from './usePagePanels';
 import type { PageLayout, PanelLayout } from './types';
 
@@ -396,6 +397,17 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
               isEditMode={true}
               onPanelLayoutChange={handlePanelLayoutChange}
             />
+
+            {/* Per-panel style editor when selected */}
+            {isSelected && (
+              <PanelStyleEditor
+                panelId={definition.id}
+                layout={layout}
+                definition={definition}
+                onStyleChange={handlePanelLayoutChange}
+                onClose={() => setSelectedPanelId(null)}
+              />
+            )}
 
             {/* Resize handles for non-locked panels */}
             {!(definition.locked || layout.runtimeLocked) && (

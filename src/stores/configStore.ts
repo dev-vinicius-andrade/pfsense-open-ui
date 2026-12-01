@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AppConfig, CustomWidget } from '@/config/schema';
+import type { AppConfig, CustomWidget, TemplateWidget } from '@/config/schema';
 import { defaultConfig } from '@/config/defaults';
+import type { CustomPanelTemplate } from '@/designer/types';
 
 interface ConfigState {
   config: AppConfig;
@@ -13,6 +14,7 @@ interface ConfigState {
   updateCustomWidget: (id: string, updates: Partial<CustomWidget>) => void;
   removeCustomWidget: (id: string) => void;
   reorderCustomWidgets: (ids: string[]) => void;
+  saveTemplateAsWidget: (template: CustomPanelTemplate) => void;
   resetToDefaults: () => void;
 }
 
@@ -89,6 +91,42 @@ export const useConfigStore = create<ConfigState>()(
             config: {
               ...state.config,
               dashboard: { ...state.config.dashboard, customWidgets: reordered },
+            },
+          };
+        }),
+      saveTemplateAsWidget: (template) =>
+        set((state) => {
+          const widget: TemplateWidget = {
+            id: template.id,
+            type: 'template',
+            title: template.title,
+            description: template.description,
+            template: template.html,
+            css: template.css || undefined,
+            refreshInterval: template.refreshInterval,
+            accentColor: template.accentColor,
+            apiEndpoints:
+              template.designerMeta.dataSources.length > 0
+                ? template.designerMeta.dataSources
+                : undefined,
+            bindings:
+              Object.keys(template.bindings).length > 0
+                ? template.bindings
+                : undefined,
+            designerMeta: template.designerMeta,
+          };
+          const existing = state.config.dashboard.customWidgets ?? [];
+          const existingIndex = existing.findIndex((w) => w.id === template.id);
+          let updated: CustomWidget[];
+          if (existingIndex >= 0) {
+            updated = existing.map((w, i) => (i === existingIndex ? widget : w));
+          } else {
+            updated = [...existing, widget];
+          }
+          return {
+            config: {
+              ...state.config,
+              dashboard: { ...state.config.dashboard, customWidgets: updated },
             },
           };
         }),

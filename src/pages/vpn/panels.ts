@@ -16,8 +16,8 @@ const IpsecPanel = lazy(() =>
 // Panels arranged vertically: openvpn, wireguard, ipsec
 const FULL_WIDTH = '100%';
 const ROW_HEIGHT = 480;
-const ROW_GAP = 16;
-
+// Only the first panel is visible by default; others are hidden.
+// Users toggle visibility via edit mode for tab-like behavior.
 export const VPN_PANELS: PanelDefinition[] = [
   {
     id: 'openvpn',
@@ -34,7 +34,7 @@ export const VPN_PANELS: PanelDefinition[] = [
     title: 'WireGuard',
     description: 'WireGuard tunnel and peer configuration',
     component: WireGuardPanel,
-    defaultLayout: { x: 0, y: ROW_HEIGHT + ROW_GAP, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'vpn',
     minWidth: 300,
     minHeight: 200,
@@ -44,7 +44,7 @@ export const VPN_PANELS: PanelDefinition[] = [
     title: 'IPsec',
     description: 'IPsec Phase 1 and Phase 2 configuration',
     component: IpsecPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + ROW_GAP) * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'vpn',
     minWidth: 300,
     minHeight: 200,

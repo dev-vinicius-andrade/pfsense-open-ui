@@ -19,8 +19,8 @@ const StateTablePanel = lazy(() =>
 // All panels stacked vertically, full width.
 const FULL_WIDTH = '100%';
 const ROW_HEIGHT = 480;
-const GAP = 16;
-
+// Only the first panel is visible by default; others are hidden.
+// Users toggle visibility via edit mode for tab-like behavior.
 export const MONITORING_PANELS: PanelDefinition[] = [
   {
     id: 'gateways',
@@ -37,7 +37,7 @@ export const MONITORING_PANELS: PanelDefinition[] = [
     title: 'Traffic Graphs',
     description: 'Real-time traffic graph visualization',
     component: TrafficGraphsPanel,
-    defaultLayout: { x: 0, y: ROW_HEIGHT + GAP, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'monitoring',
     minWidth: 300,
     minHeight: 200,
@@ -47,7 +47,7 @@ export const MONITORING_PANELS: PanelDefinition[] = [
     title: 'Live Logs',
     description: 'Real-time firewall log viewer',
     component: LiveLogsPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'monitoring',
     minWidth: 300,
     minHeight: 200,
@@ -57,7 +57,7 @@ export const MONITORING_PANELS: PanelDefinition[] = [
     title: 'State Table',
     description: 'Active firewall state entries',
     component: StateTablePanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 3, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'monitoring',
     minWidth: 300,
     minHeight: 200,

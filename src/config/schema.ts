@@ -6,12 +6,24 @@ const themeSchema = z.object({
   custom: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
 });
 
+const panelDefaultsSchema = z.object({
+  padding: z.number().min(0).max(64).optional(),
+  fontSize: z.number().min(10).max(32).optional(),
+  letterSpacing: z.number().min(-0.1).max(1.0).optional(),
+  shadowDepth: z.number().min(0).max(24).optional(),
+  borderRadius: z.number().min(0).max(32).optional(),
+  opacity: z.number().min(0.1).max(1.0).optional(),
+});
+
+export type PanelDefaults = z.infer<typeof panelDefaultsSchema>;
+
 const layoutSchema = z.object({
   preset: z.enum(['enterprise', 'relaxed', 'custom']).default('relaxed'),
   sidebarWidth: z.number().min(200).max(400).optional(),
   density: z.enum(['compact', 'comfortable']).optional(),
   fontScale: z.number().min(0.8).max(1.4).optional(),
   tabOrientation: z.enum(['top', 'bottom', 'left', 'right']).default('top'),
+  panelDefaults: panelDefaultsSchema.optional(),
 });
 
 const customMenuItemSchema = z.object({
@@ -69,12 +81,23 @@ const configWidgetSchema = customWidgetBaseSchema.extend({
     .optional(),
 });
 
+// Designer metadata for visual component designer (WP-3)
+const designerMetaSchema = z.object({
+  version: z.number().default(1),
+  dataSources: z.array(z.string()).optional(),
+  cssVariables: z.record(z.string(), z.string()).optional(),
+  lastEdited: z.string().optional(),
+});
+
 // Template-based widget: user-provided HTML template
 const templateWidgetSchema = customWidgetBaseSchema.extend({
   type: z.literal('template'),
   template: z.string().min(1).max(10240),
   css: z.string().max(5120).optional(),
   apiEndpoints: z.array(z.string()).max(5).optional(),
+  // WP-3: Visual designer fields (all optional for backward compat)
+  bindings: z.record(z.string(), z.string()).optional(),
+  designerMeta: designerMetaSchema.optional(),
 });
 
 export const customWidgetSchema = z.discriminatedUnion('type', [

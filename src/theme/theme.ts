@@ -1,15 +1,47 @@
-import { createTheme, type ThemeOptions } from '@mui/material/styles';
+import { createTheme, type Theme, type ThemeOptions } from '@mui/material/styles';
 import { lightPalette, darkPalette } from './palette';
 import { typography } from './typography';
 import { components } from './components';
 import { colorSchemes } from './schemes';
 import { getLayoutOverrides, type LayoutPresetConfig } from './presets';
 import { applyFontScale } from './typographyScale';
+import type { PanelDefaults } from '@/config/schema';
+import { defaultPanelDefaults } from '@/config/defaults';
 
 export interface LayoutOverrides {
   sidebarWidth?: number;
   density?: 'compact' | 'comfortable';
   fontScale?: number;
+}
+
+export interface ResolvedPanelStyle {
+  padding: number;
+  fontSize: number;
+  letterSpacing: number;
+  shadowDepth: number;
+  borderRadius: number;
+  opacity: number;
+  elevation: number;
+}
+
+/**
+ * Resolves a panel's style by merging global defaults with optional per-panel overrides.
+ * Per-panel overrides take precedence over global defaults.
+ */
+export function resolvePanelStyle(
+  globalDefaults?: Partial<PanelDefaults>,
+  perPanelOverrides?: Partial<PanelDefaults>,
+): ResolvedPanelStyle {
+  const merged = { ...defaultPanelDefaults, ...globalDefaults, ...perPanelOverrides };
+  return {
+    padding: merged.padding,
+    fontSize: merged.fontSize,
+    letterSpacing: merged.letterSpacing,
+    shadowDepth: merged.shadowDepth,
+    borderRadius: merged.borderRadius,
+    opacity: merged.opacity,
+    elevation: Math.round(merged.shadowDepth / 2),
+  };
 }
 
 export function getTheme(
@@ -18,6 +50,7 @@ export function getTheme(
   layoutOverrides?: LayoutOverrides,
   layoutPreset?: string,
   customLayoutOptions?: Partial<LayoutPresetConfig>,
+  panelDefaults?: Partial<PanelDefaults>,
 ) {
   const resolvedScheme = schemeName ?? 'default-teal';
   const scheme = colorSchemes[resolvedScheme];
@@ -69,16 +102,24 @@ export function getTheme(
     fontSize: applyFontScale(14, fontScale),
   };
 
+  // Resolve panel defaults for theme-level shape and shadow
+  const resolvedPanel = resolvePanelStyle(panelDefaults);
+
   const themeOptions: ThemeOptions = {
     palette,
     typography: scaledTypography,
     components: mergedComponents,
     shape: {
-      borderRadius: 8,
+      borderRadius: resolvedPanel.borderRadius,
     },
   };
 
-  return createTheme(themeOptions);
+  const theme = createTheme(themeOptions);
+
+  // Store resolved panel defaults on the theme for component access
+  (theme as Theme & { panelDefaults?: ResolvedPanelStyle }).panelDefaults = resolvedPanel;
+
+  return theme;
 }
 
 export const lightTheme = getTheme('light');

@@ -42,7 +42,8 @@ import { DEFAULT_NAV_ITEMS } from '@/components/layout/navConfig';
 import { PAGE_REGISTRY, getPagesByCategory, getPageById } from '@/components/layout/pageRegistry';
 import { ThemePreviewCard } from './ThemePreviewCard';
 import { WidgetBuilderTab } from './WidgetBuilderTab';
-import type { AppConfig } from '@/config/schema';
+import type { AppConfig, PanelDefaults } from '@/config/schema';
+import { defaultPanelDefaults } from '@/config/defaults';
 
 const THEME_MODES = ['light', 'dark', 'auto'] as const;
 
@@ -113,6 +114,18 @@ export function SettingsPage() {
     },
     [updateLayout],
   );
+
+  const handlePanelDefaultChange = useCallback(
+    (field: keyof PanelDefaults) => (_: Event, value: number | number[]) => {
+      const current = config.layout.panelDefaults ?? {};
+      updateLayout({ panelDefaults: { ...current, [field]: value as number } });
+    },
+    [config.layout.panelDefaults, updateLayout],
+  );
+
+  const handleResetPanelDefaults = useCallback(() => {
+    updateLayout({ panelDefaults: { ...defaultPanelDefaults } });
+  }, [updateLayout]);
 
   const handlePresetChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -318,6 +331,79 @@ export function SettingsPage() {
           {((config.layout.fontScale ?? 1.0) * 100).toFixed(0)}%
         </Typography>
       </Box>
+
+      <Divider sx={{ my: 3 }} />
+
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+        <Typography variant="h6">Panel Defaults</Typography>
+        <Button size="small" onClick={handleResetPanelDefaults}>Reset Panel Defaults</Button>
+      </Box>
+      <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+        These values apply to all panels that do not have a per-panel override.
+      </Typography>
+
+      <Grid container spacing={3} sx={{ maxWidth: 600 }}>
+        <Grid size={{ xs: 12 }}>
+          <Typography variant="subtitle2" gutterBottom>Padding ({config.layout.panelDefaults?.padding ?? defaultPanelDefaults.padding}px)</Typography>
+          <Slider
+            value={config.layout.panelDefaults?.padding ?? defaultPanelDefaults.padding}
+            min={0} max={64} step={1}
+            onChange={handlePanelDefaultChange('padding')}
+            valueLabelDisplay="auto"
+            aria-label="Panel padding"
+          />
+        </Grid>
+        <Grid size={{ xs: 12 }}>
+          <Typography variant="subtitle2" gutterBottom>Font Size ({config.layout.panelDefaults?.fontSize ?? defaultPanelDefaults.fontSize}px)</Typography>
+          <Slider
+            value={config.layout.panelDefaults?.fontSize ?? defaultPanelDefaults.fontSize}
+            min={10} max={32} step={1}
+            onChange={handlePanelDefaultChange('fontSize')}
+            valueLabelDisplay="auto"
+            aria-label="Panel font size"
+          />
+        </Grid>
+        <Grid size={{ xs: 12 }}>
+          <Typography variant="subtitle2" gutterBottom>Letter Spacing ({(config.layout.panelDefaults?.letterSpacing ?? defaultPanelDefaults.letterSpacing).toFixed(2)})</Typography>
+          <Slider
+            value={config.layout.panelDefaults?.letterSpacing ?? defaultPanelDefaults.letterSpacing}
+            min={-0.1} max={1.0} step={0.01}
+            onChange={handlePanelDefaultChange('letterSpacing')}
+            valueLabelDisplay="auto"
+            aria-label="Panel letter spacing"
+          />
+        </Grid>
+        <Grid size={{ xs: 12 }}>
+          <Typography variant="subtitle2" gutterBottom>Shadow Depth ({config.layout.panelDefaults?.shadowDepth ?? defaultPanelDefaults.shadowDepth})</Typography>
+          <Slider
+            value={config.layout.panelDefaults?.shadowDepth ?? defaultPanelDefaults.shadowDepth}
+            min={0} max={24} step={1}
+            onChange={handlePanelDefaultChange('shadowDepth')}
+            valueLabelDisplay="auto"
+            aria-label="Panel shadow depth"
+          />
+        </Grid>
+        <Grid size={{ xs: 12 }}>
+          <Typography variant="subtitle2" gutterBottom>Border Radius ({config.layout.panelDefaults?.borderRadius ?? defaultPanelDefaults.borderRadius}px)</Typography>
+          <Slider
+            value={config.layout.panelDefaults?.borderRadius ?? defaultPanelDefaults.borderRadius}
+            min={0} max={32} step={1}
+            onChange={handlePanelDefaultChange('borderRadius')}
+            valueLabelDisplay="auto"
+            aria-label="Panel border radius"
+          />
+        </Grid>
+        <Grid size={{ xs: 12 }}>
+          <Typography variant="subtitle2" gutterBottom>Opacity ({(config.layout.panelDefaults?.opacity ?? defaultPanelDefaults.opacity).toFixed(2)})</Typography>
+          <Slider
+            value={config.layout.panelDefaults?.opacity ?? defaultPanelDefaults.opacity}
+            min={0.1} max={1.0} step={0.01}
+            onChange={handlePanelDefaultChange('opacity')}
+            valueLabelDisplay="auto"
+            aria-label="Panel opacity"
+          />
+        </Grid>
+      </Grid>
     </Box>
   );
 

@@ -29,6 +29,11 @@ export interface PanelLayout {
   headerBgColor?: string; // custom header background color
   textColor?: string; // custom text color override
   tabOrientation?: 'top' | 'bottom' | 'left' | 'right'; // per-panel tab orientation override
+  padding?: number; // content padding in px (0-64)
+  fontSize?: number; // base font size in px (10-32)
+  letterSpacing?: number; // letter spacing in em (-0.1 to 1.0)
+  shadowDepth?: number; // MUI elevation / shadow depth (0-24)
+  opacity?: number; // panel opacity (0.1-1.0)
 }
 
 /**
@@ -57,6 +62,7 @@ export interface PanelDefinition {
     y: number;
     width: number | string;
     height: number;
+    visible?: boolean; // initial visibility (default true if omitted)
   };
   category: string;
   minWidth?: number;
@@ -70,5 +76,10 @@ export interface PanelDefinition {
     borderRadius?: number;
     headerBgColor?: string;
     textColor?: string;
+    padding?: number;
+    fontSize?: number;
+    letterSpacing?: number;
+    shadowDepth?: number;
+    opacity?: number;
   };
 }

@@ -1,4 +1,7 @@
 import type { Components, Theme } from '@mui/material/styles';
+import type { ResolvedPanelStyle } from './theme';
+
+type ThemeWithPanelDefaults = Theme & { panelDefaults?: ResolvedPanelStyle };
 
 export const components: Components<Theme> = {
   MuiButton: {
@@ -14,16 +17,22 @@ export const components: Components<Theme> = {
   },
   MuiCard: {
     styleOverrides: {
-      root: ({ theme }) => ({
-        borderRadius: 12,
-        border: '1px solid',
-        borderColor: theme.palette.divider,
-        backgroundImage: 'none',
-        boxShadow: theme.palette.mode === 'dark'
-          ? '0 2px 8px rgba(0,0,0,0.4)'
-          : '0 1px 3px rgba(0,0,0,0.08)',
-        transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
-      }),
+      root: ({ theme }) => {
+        const t = theme as ThemeWithPanelDefaults;
+        const pd = t.panelDefaults;
+        return {
+          borderRadius: pd?.borderRadius ?? 12,
+          padding: pd?.padding ?? undefined,
+          opacity: pd?.opacity ?? 1,
+          letterSpacing: pd?.letterSpacing ?? undefined,
+          fontSize: pd?.fontSize ?? undefined,
+          border: '1px solid',
+          borderColor: theme.palette.divider,
+          backgroundImage: 'none',
+          boxShadow: theme.shadows[pd?.elevation ?? 2] ?? theme.shadows[2],
+          transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
+        };
+      },
     },
     defaultProps: {
       variant: 'outlined',
@@ -82,11 +91,19 @@ export const components: Components<Theme> = {
   },
   MuiPaper: {
     styleOverrides: {
-      root: ({ theme }) => ({
-        border: '1px solid',
-        borderColor: theme.palette.divider,
-        backgroundImage: 'none',
-      }),
+      root: ({ theme }) => {
+        const t = theme as ThemeWithPanelDefaults;
+        const pd = t.panelDefaults;
+        return {
+          border: '1px solid',
+          borderColor: theme.palette.divider,
+          backgroundImage: 'none',
+          borderRadius: pd?.borderRadius ?? undefined,
+          padding: pd?.padding ?? undefined,
+          opacity: pd?.opacity ?? 1,
+          boxShadow: pd ? theme.shadows[pd.elevation] : undefined,
+        };
+      },
     },
   },
   MuiTypography: {

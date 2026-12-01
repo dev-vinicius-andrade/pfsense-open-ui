@@ -25,8 +25,9 @@ const CronJobsPanel = lazy(() =>
 // All panels stacked vertically, full width.
 const FULL_WIDTH = '100%';
 const ROW_HEIGHT = 480;
-const GAP = 16;
-
+// Only the first panel is visible by default; others are hidden.
+// Users toggle visibility via edit mode. This provides tab-like
+// mutually exclusive behavior on the canvas LayoutBuilder.
 export const SERVICES_PANELS: PanelDefinition[] = [
   {
     id: 'dhcp-server',
@@ -43,7 +44,7 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     title: 'DNS Resolver',
     description: 'Unbound DNS resolver settings',
     component: DnsResolverPanel,
-    defaultLayout: { x: 0, y: ROW_HEIGHT + GAP, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'services',
     minWidth: 300,
     minHeight: 200,
@@ -53,7 +54,7 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     title: 'DNS Forwarder',
     description: 'DNS forwarder settings and host overrides',
     component: DnsForwarderPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'services',
     minWidth: 300,
     minHeight: 200,
@@ -63,7 +64,7 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     title: 'NTP',
     description: 'Network Time Protocol settings',
     component: NtpPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 3, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'services',
     minWidth: 300,
     minHeight: 200,
@@ -73,7 +74,7 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     title: 'SSH',
     description: 'Secure Shell server settings',
     component: SshPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 4, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'services',
     minWidth: 300,
     minHeight: 200,
@@ -83,7 +84,7 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     title: 'Cron Jobs',
     description: 'Scheduled task management',
     component: CronJobsPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 5, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'services',
     minWidth: 300,
     minHeight: 200,

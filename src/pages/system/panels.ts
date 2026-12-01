@@ -26,10 +26,9 @@ const DiagnosticsPanel = lazy(() =>
 );
 
 // Canvas-based default layout (pixels).
-// All panels stacked vertically, full width.
+// Only first panel visible by default; others hidden for tab-like behavior.
 const FULL_WIDTH = '100%';
 const ROW_HEIGHT = 480;
-const GAP = 16;
 
 export const SYSTEM_PANELS: PanelDefinition[] = [
   {
@@ -37,7 +36,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'General Setup',
     description: 'General system configuration',
     component: GeneralSetupPanel,
-    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: true },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -47,7 +46,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Users & Groups',
     description: 'User and group management',
     component: UsersPanel,
-    defaultLayout: { x: 0, y: ROW_HEIGHT + GAP, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -57,7 +56,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Certificates',
     description: 'Certificate authority and certificate management',
     component: CertificatesPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -67,7 +66,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Firmware',
     description: 'Firmware update and upgrade',
     component: FirmwarePanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 3, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -77,7 +76,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Packages',
     description: 'Package installation and management',
     component: PackagesPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 4, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -87,7 +86,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Tunables',
     description: 'System tunable parameters',
     component: TunablesPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 5, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -97,7 +96,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Diagnostics',
     description: 'System diagnostics and tools',
     component: DiagnosticsPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 6, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
