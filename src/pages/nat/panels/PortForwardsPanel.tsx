@@ -129,6 +129,12 @@ interface PortForwardsPanelProps {
 }
 
 export function PortForwardsPanel({ panelId }: PortForwardsPanelProps) {
+  const { activeTab } = useNatContext();
+
+  if (activeTab !== 'port-forward') {
+    return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
+  }
+
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const {
