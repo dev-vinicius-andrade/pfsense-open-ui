@@ -7,6 +7,11 @@ import {
   CardContent,
   Grid,
   Skeleton,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
   Typography,
 } from '@mui/material';
 import { StatusChip } from '@/components/shared/StatusChip';
@@ -14,6 +19,20 @@ import { fetchInterfaces } from '@/api/modules/status';
 import type { InterfaceStatus } from '@/api/modules/status';
 
 const REFRESH_INTERVAL_MS = 30_000;
+
+export interface InterfacesConfig {
+  layout: 'cards' | 'table';
+  showInOut: boolean;
+  showIp: boolean;
+  showStatus: boolean;
+}
+
+export const INTERFACES_DEFAULT_CONFIG: InterfacesConfig = {
+  layout: 'cards',
+  showInOut: true,
+  showIp: true,
+  showStatus: true,
+};
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B';
@@ -29,7 +48,11 @@ function mapInterfaceStatus(status: InterfaceStatus['status']): 'online' | 'offl
   return 'unknown';
 }
 
-export function InterfacesSection() {
+interface InterfacesSectionProps {
+  config?: InterfacesConfig;
+}
+
+export function InterfacesSection({ config = INTERFACES_DEFAULT_CONFIG }: InterfacesSectionProps) {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['interfaces'],
     queryFn: fetchInterfaces,
@@ -71,6 +94,43 @@ export function InterfacesSection() {
     );
   }
 
+  if (config.layout === 'table') {
+    return (
+      <Table size="small">
+        <TableHead>
+          <TableRow>
+            <TableCell>Name</TableCell>
+            {config.showStatus && <TableCell>Status</TableCell>}
+            {config.showIp && <TableCell>IP Address</TableCell>}
+            {config.showInOut && <TableCell>IN</TableCell>}
+            {config.showInOut && <TableCell>OUT</TableCell>}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {data.map((iface: InterfaceStatus) => (
+            <TableRow key={iface.id}>
+              <TableCell sx={{ fontWeight: 600 }}>{iface.descr || iface.id}</TableCell>
+              {config.showStatus && (
+                <TableCell>
+                  <StatusChip status={mapInterfaceStatus(iface.status)} />
+                </TableCell>
+              )}
+              {config.showIp && (
+                <TableCell>{iface.ipaddr || 'No IP assigned'}</TableCell>
+              )}
+              {config.showInOut && (
+                <TableCell>{formatBytes(iface.in_bytes)}</TableCell>
+              )}
+              {config.showInOut && (
+                <TableCell>{formatBytes(iface.out_bytes)}</TableCell>
+              )}
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    );
+  }
+
   return (
     <Grid container spacing={3}>
       {data.map((iface: InterfaceStatus) => (
@@ -81,29 +141,33 @@ export function InterfacesSection() {
                 <Typography variant="subtitle2" sx={{ fontWeight: 600, color: 'text.primary' }}>
                   {iface.descr || iface.id}
                 </Typography>
-                <StatusChip status={mapInterfaceStatus(iface.status)} />
+                {config.showStatus && <StatusChip status={mapInterfaceStatus(iface.status)} />}
               </Box>
-              <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                {iface.ipaddr || 'No IP assigned'}
-              </Typography>
-              <Box sx={{ display: 'flex', gap: 3 }}>
-                <Box>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 10, letterSpacing: 0.5 }}>
-                    IN
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {formatBytes(iface.in_bytes)}
-                  </Typography>
+              {config.showIp && (
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
+                  {iface.ipaddr || 'No IP assigned'}
+                </Typography>
+              )}
+              {config.showInOut && (
+                <Box sx={{ display: 'flex', gap: 3 }}>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 10, letterSpacing: 0.5 }}>
+                      IN
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {formatBytes(iface.in_bytes)}
+                    </Typography>
+                  </Box>
+                  <Box>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 10, letterSpacing: 0.5 }}>
+                      OUT
+                    </Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                      {formatBytes(iface.out_bytes)}
+                    </Typography>
+                  </Box>
                 </Box>
-                <Box>
-                  <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 10, letterSpacing: 0.5 }}>
-                    OUT
-                  </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {formatBytes(iface.out_bytes)}
-                  </Typography>
-                </Box>
-              </Box>
+              )}
             </CardContent>
           </Card>
         </Grid>

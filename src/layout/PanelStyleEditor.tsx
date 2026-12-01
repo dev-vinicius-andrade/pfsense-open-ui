@@ -3,98 +3,119 @@ import {
   Box,
   Typography,
   Slider,
+  TextField,
   Button,
   IconButton,
   Divider,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type { PanelLayout, PanelDefinition } from './types';
+import { ComponentConfigEditor } from './ComponentConfigEditor';
+import { resolveComponentConfig } from './resolveComponentConfig';
 
 interface PanelStyleEditorProps {
   panelId: string;
   layout: PanelLayout;
   definition: PanelDefinition;
   onStyleChange: (panelId: string, updates: Partial<PanelLayout>) => void;
+  onComponentConfigChange?: (panelId: string, updates: Record<string, unknown>) => void;
+  globalComponentDefaults?: Record<string, Record<string, unknown>>;
   onClose: () => void;
 }
 
-/** Marks for slider tracks — sparse enough to stay readable. */
-const PADDING_MARKS = [
-  { value: 0, label: '0' },
-  { value: 16, label: '16' },
-  { value: 32, label: '32' },
-  { value: 64, label: '64' },
-];
+/** Reusable slider + numeric input row */
+function StyleControl({
+  label,
+  value,
+  min,
+  max,
+  step,
+  unit,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  unit?: string;
+  onChange: (value: number) => void;
+}) {
+  const handleSliderChange = useCallback(
+    (_: Event, v: number | number[]) => onChange(v as number),
+    [onChange],
+  );
 
-const FONT_SIZE_MARKS = [
-  { value: 10, label: '10' },
-  { value: 14, label: '14' },
-  { value: 24, label: '24' },
-  { value: 32, label: '32' },
-];
+  const handleInputChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      const raw = parseFloat(e.target.value);
+      if (Number.isNaN(raw)) return;
+      const clamped = Math.min(max, Math.max(min, raw));
+      // Round to step precision
+      const precision = step < 1 ? String(step).split('.')[1]?.length ?? 2 : 0;
+      const rounded = Number(clamped.toFixed(precision));
+      onChange(rounded);
+    },
+    [min, max, step, onChange],
+  );
 
-const LETTER_SPACING_MARKS = [
-  { value: -0.1, label: '-0.1' },
-  { value: 0, label: '0' },
-  { value: 0.5, label: '0.5' },
-  { value: 1.0, label: '1.0' },
-];
-
-const SHADOW_MARKS = [
-  { value: 0, label: '0' },
-  { value: 8, label: '8' },
-  { value: 16, label: '16' },
-  { value: 24, label: '24' },
-];
-
-const OPACITY_MARKS = [
-  { value: 0.1, label: '0.1' },
-  { value: 0.5, label: '0.5' },
-  { value: 1.0, label: '1.0' },
-];
+  return (
+    <Box sx={{ mb: 1.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
+        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 500 }}>
+          {label}
+        </Typography>
+        <TextField
+          size="small"
+          type="number"
+          value={value}
+          onChange={handleInputChange}
+          slotProps={{
+            htmlInput: { min, max, step, style: { fontSize: 12, padding: '4px 8px', width: 64, textAlign: 'right' as const } },
+          }}
+          sx={{ '& .MuiOutlinedInput-root': { height: 28 } }}
+        />
+      </Box>
+      <Slider
+        size="small"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={handleSliderChange}
+        valueLabelDisplay="auto"
+        valueLabelFormat={(v) => `${v}${unit ?? ''}`}
+      />
+    </Box>
+  );
+}
 
 export const PanelStyleEditor = React.memo(function PanelStyleEditor({
   panelId,
   layout,
   definition,
   onStyleChange,
+  onComponentConfigChange,
+  globalComponentDefaults,
   onClose,
 }: PanelStyleEditorProps) {
-  const handlePaddingChange = useCallback(
-    (_: Event, value: number | number[]) => {
-      onStyleChange(panelId, { padding: value as number });
-    },
-    [panelId, onStyleChange],
-  );
+  const currentPadding = layout.padding ?? definition.defaultStyle?.padding ?? 16;
+  const currentFontSize = layout.fontSize ?? definition.defaultStyle?.fontSize ?? 14;
+  const currentLetterSpacing = layout.letterSpacing ?? definition.defaultStyle?.letterSpacing ?? 0;
+  const currentShadowDepth = layout.shadowDepth ?? definition.defaultStyle?.shadowDepth ?? 2;
+  const currentOpacity = layout.opacity ?? definition.defaultStyle?.opacity ?? 1.0;
 
-  const handleFontSizeChange = useCallback(
-    (_: Event, value: number | number[]) => {
-      onStyleChange(panelId, { fontSize: value as number });
-    },
-    [panelId, onStyleChange],
-  );
-
-  const handleLetterSpacingChange = useCallback(
-    (_: Event, value: number | number[]) => {
-      onStyleChange(panelId, { letterSpacing: value as number });
-    },
-    [panelId, onStyleChange],
-  );
-
-  const handleShadowDepthChange = useCallback(
-    (_: Event, value: number | number[]) => {
-      onStyleChange(panelId, { shadowDepth: value as number });
-    },
-    [panelId, onStyleChange],
-  );
-
-  const handleOpacityChange = useCallback(
-    (_: Event, value: number | number[]) => {
-      onStyleChange(panelId, { opacity: value as number });
-    },
-    [panelId, onStyleChange],
-  );
+  const hasOverrides =
+    layout.padding !== undefined ||
+    layout.fontSize !== undefined ||
+    layout.letterSpacing !== undefined ||
+    layout.shadowDepth !== undefined ||
+    layout.opacity !== undefined;
 
   const handleResetDefaults = useCallback(() => {
     onStyleChange(panelId, {
@@ -106,154 +127,167 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
     });
   }, [panelId, onStyleChange]);
 
-  // Current effective values (layout override or definition default or hardcoded)
-  const currentPadding = layout.padding ?? definition.defaultStyle?.padding ?? 16;
-  const currentFontSize = layout.fontSize ?? definition.defaultStyle?.fontSize ?? 14;
-  const currentLetterSpacing = layout.letterSpacing ?? definition.defaultStyle?.letterSpacing ?? 0;
-  const currentShadowDepth = layout.shadowDepth ?? definition.defaultStyle?.shadowDepth ?? 2;
-  const currentOpacity = layout.opacity ?? definition.defaultStyle?.opacity ?? 1.0;
-
-  // Check if any overrides are active
-  const hasOverrides =
-    layout.padding !== undefined ||
-    layout.fontSize !== undefined ||
-    layout.letterSpacing !== undefined ||
-    layout.shadowDepth !== undefined ||
-    layout.opacity !== undefined;
+  const makeHandler = useCallback(
+    (field: keyof PanelLayout) => (value: number) => {
+      onStyleChange(panelId, { [field]: value });
+    },
+    [panelId, onStyleChange],
+  );
 
   return (
     <Box
       sx={{
-        position: 'absolute',
-        top: 0,
-        right: -280,
-        width: 264,
+        position: 'fixed',
+        top: 64,
+        right: 0,
+        bottom: 0,
+        width: 320,
         bgcolor: 'background.paper',
-        border: '1px solid',
+        borderLeft: '1px solid',
         borderColor: 'divider',
-        borderRadius: 1,
-        boxShadow: 4,
-        zIndex: 100,
-        p: 1.5,
+        boxShadow: '-4px 0 12px rgba(0,0,0,0.08)',
+        zIndex: 1200,
         display: 'flex',
         flexDirection: 'column',
-        gap: 1.5,
-        maxHeight: '80vh',
         overflowY: 'auto',
       }}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* Header */}
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
-          Style Overrides
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          px: 2,
+          py: 1.5,
+          borderBottom: '1px solid',
+          borderColor: 'divider',
+          position: 'sticky',
+          top: 0,
+          bgcolor: 'background.paper',
+          zIndex: 1,
+        }}
+      >
+        <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+          Panel Styles
         </Typography>
         <IconButton size="small" onClick={onClose} aria-label="close style editor">
           <CloseIcon fontSize="small" />
         </IconButton>
       </Box>
 
-      <Divider />
-
-      {/* Padding */}
-      <Box>
-        <Typography variant="caption" color="text.secondary">
-          Padding ({currentPadding}px)
-        </Typography>
-        <Slider
-          size="small"
-          min={0}
-          max={64}
-          step={1}
-          value={currentPadding}
-          onChange={handlePaddingChange}
-          marks={PADDING_MARKS}
-          valueLabelDisplay="auto"
-        />
-      </Box>
-
-      {/* Font Size */}
-      <Box>
-        <Typography variant="caption" color="text.secondary">
-          Font Size ({currentFontSize}px)
-        </Typography>
-        <Slider
-          size="small"
-          min={10}
-          max={32}
-          step={1}
-          value={currentFontSize}
-          onChange={handleFontSizeChange}
-          marks={FONT_SIZE_MARKS}
-          valueLabelDisplay="auto"
-        />
-      </Box>
-
-      {/* Letter Spacing */}
-      <Box>
-        <Typography variant="caption" color="text.secondary">
-          Letter Spacing ({currentLetterSpacing}em)
-        </Typography>
-        <Slider
-          size="small"
-          min={-0.1}
-          max={1.0}
-          step={0.01}
-          value={currentLetterSpacing}
-          onChange={handleLetterSpacingChange}
-          marks={LETTER_SPACING_MARKS}
-          valueLabelDisplay="auto"
-        />
-      </Box>
-
-      {/* Shadow Depth */}
-      <Box>
-        <Typography variant="caption" color="text.secondary">
-          Shadow Depth ({currentShadowDepth})
-        </Typography>
-        <Slider
-          size="small"
-          min={0}
-          max={24}
-          step={1}
-          value={currentShadowDepth}
-          onChange={handleShadowDepthChange}
-          marks={SHADOW_MARKS}
-          valueLabelDisplay="auto"
-        />
-      </Box>
-
-      {/* Opacity */}
-      <Box>
-        <Typography variant="caption" color="text.secondary">
-          Opacity ({currentOpacity.toFixed(2)})
-        </Typography>
-        <Slider
-          size="small"
-          min={0.1}
-          max={1.0}
-          step={0.01}
-          value={currentOpacity}
-          onChange={handleOpacityChange}
-          marks={OPACITY_MARKS}
-          valueLabelDisplay="auto"
-        />
-      </Box>
+      {/* Spacing Section */}
+      <Accordion defaultExpanded disableGutters elevation={0} sx={{ '&:before': { display: 'none' } }}>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 40, '& .MuiAccordionSummary-content': { my: 0.5 } }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>Spacing</Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ pt: 0, pb: 1 }}>
+          <StyleControl
+            label="Padding"
+            value={currentPadding}
+            min={0}
+            max={64}
+            step={1}
+            unit="px"
+            onChange={makeHandler('padding')}
+          />
+        </AccordionDetails>
+      </Accordion>
 
       <Divider />
 
-      {/* Reset button */}
-      <Button
-        size="small"
-        variant="outlined"
-        startIcon={<RestartAltIcon />}
-        onClick={handleResetDefaults}
-        disabled={!hasOverrides}
-        fullWidth
-      >
-        Reset to Defaults
-      </Button>
+      {/* Typography Section */}
+      <Accordion defaultExpanded disableGutters elevation={0} sx={{ '&:before': { display: 'none' } }}>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 40, '& .MuiAccordionSummary-content': { my: 0.5 } }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>Typography</Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ pt: 0, pb: 1 }}>
+          <StyleControl
+            label="Font Size"
+            value={currentFontSize}
+            min={10}
+            max={32}
+            step={1}
+            unit="px"
+            onChange={makeHandler('fontSize')}
+          />
+          <StyleControl
+            label="Letter Spacing"
+            value={currentLetterSpacing}
+            min={-0.1}
+            max={1.0}
+            step={0.01}
+            unit="em"
+            onChange={makeHandler('letterSpacing')}
+          />
+        </AccordionDetails>
+      </Accordion>
+
+      <Divider />
+
+      {/* Effects Section */}
+      <Accordion defaultExpanded disableGutters elevation={0} sx={{ '&:before': { display: 'none' } }}>
+        <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 40, '& .MuiAccordionSummary-content': { my: 0.5 } }}>
+          <Typography variant="body2" sx={{ fontWeight: 600 }}>Effects</Typography>
+        </AccordionSummary>
+        <AccordionDetails sx={{ pt: 0, pb: 1 }}>
+          <StyleControl
+            label="Shadow Depth"
+            value={currentShadowDepth}
+            min={0}
+            max={24}
+            step={1}
+            onChange={makeHandler('shadowDepth')}
+          />
+          <StyleControl
+            label="Opacity"
+            value={currentOpacity}
+            min={0.1}
+            max={1.0}
+            step={0.01}
+            onChange={makeHandler('opacity')}
+          />
+        </AccordionDetails>
+      </Accordion>
+
+      {definition.componentConfigSchema && definition.componentConfigSchema.length > 0 && (
+        <>
+          <Divider />
+
+          {/* Component Config Section */}
+          <Accordion defaultExpanded disableGutters elevation={0} sx={{ '&:before': { display: 'none' } }}>
+            <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 40, '& .MuiAccordionSummary-content': { my: 0.5 } }}>
+              <Typography variant="body2" sx={{ fontWeight: 600 }}>Component</Typography>
+            </AccordionSummary>
+            <AccordionDetails sx={{ pt: 0, pb: 1 }}>
+              <ComponentConfigEditor
+                panelId={panelId}
+                config={resolveComponentConfig(panelId, layout, definition, { componentConfigs: globalComponentDefaults })}
+                schema={definition.componentConfigSchema}
+                onConfigChange={onComponentConfigChange ?? (() => {})}
+              />
+            </AccordionDetails>
+          </Accordion>
+        </>
+      )}
+
+      <Divider />
+
+      {/* Reset button — sticky at bottom */}
+      <Box sx={{ p: 2, mt: 'auto', position: 'sticky', bottom: 0, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider' }}>
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<RestartAltIcon />}
+          onClick={handleResetDefaults}
+          disabled={!hasOverrides}
+          fullWidth
+        >
+          Reset to Defaults
+        </Button>
+      </Box>
     </Box>
   );
 });

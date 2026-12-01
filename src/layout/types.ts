@@ -34,6 +34,7 @@ export interface PanelLayout {
   letterSpacing?: number; // letter spacing in em (-0.1 to 1.0)
   shadowDepth?: number; // MUI elevation / shadow depth (0-24)
   opacity?: number; // panel opacity (0.1-1.0)
+  componentConfig?: Record<string, unknown>; // per-instance component configuration overrides
 }
 
 /**
@@ -47,6 +48,27 @@ export interface PageLayout {
   snapGridSize: number; // global snap grid size in px (default 16)
   panels: PanelLayout[];
   updatedAt: number; // epoch ms for debugging
+}
+
+/**
+ * Supported field types for component configuration.
+ */
+export type ComponentConfigFieldType = 'boolean' | 'select' | 'number' | 'text';
+
+/**
+ * Schema descriptor for a single component configuration field.
+ * Panels declare an array of these so the editor can render controls dynamically.
+ */
+export interface ComponentConfigField {
+  key: string;
+  label: string;
+  type: ComponentConfigFieldType;
+  defaultValue: unknown;
+  options?: { label: string; value: unknown }[]; // for 'select' type
+  min?: number;
+  max?: number;
+  step?: number; // for 'number' type
+  section?: string; // grouping label (e.g., 'Display', 'Data')
 }
 
 /**
@@ -82,4 +104,5 @@ export interface PanelDefinition {
     shadowDepth?: number;
     opacity?: number;
   };
+  componentConfigSchema?: ComponentConfigField[]; // dynamic per-component config fields
 }

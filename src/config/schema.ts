@@ -24,6 +24,7 @@ const layoutSchema = z.object({
   fontScale: z.number().min(0.8).max(1.4).optional(),
   tabOrientation: z.enum(['top', 'bottom', 'left', 'right']).default('top'),
   panelDefaults: panelDefaultsSchema.optional(),
+  componentConfigs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });
 
 const customMenuItemSchema = z.object({

@@ -37,6 +37,14 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     category: 'system',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'chartType', label: 'Chart Type', type: 'select', defaultValue: 'gauge', options: [{ label: 'Gauge', value: 'gauge' }, { label: 'Linear Progress', value: 'linear' }], section: 'Display' },
+      { key: 'showCpu', label: 'Show CPU Usage', type: 'boolean', defaultValue: true, section: 'Metrics' },
+      { key: 'showMemory', label: 'Show Memory Usage', type: 'boolean', defaultValue: true, section: 'Metrics' },
+      { key: 'showDisk', label: 'Show Disk Usage', type: 'boolean', defaultValue: true, section: 'Metrics' },
+      { key: 'showUptime', label: 'Show Uptime', type: 'boolean', defaultValue: true, section: 'Metrics' },
+      { key: 'showLoadAverage', label: 'Show Load Average', type: 'boolean', defaultValue: true, section: 'Metrics' },
+    ],
   },
   {
     id: 'version-states',
@@ -47,6 +55,13 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     category: 'system',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showVersion', label: 'Show Version', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showPlatform', label: 'Show Platform', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showBuildDate', label: 'Show Build Date', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showStateTable', label: 'Show State Table', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'stateTableStyle', label: 'State Table Style', type: 'select', defaultValue: 'bar', options: [{ label: 'Progress Bar', value: 'bar' }, { label: 'Text Only', value: 'text' }], section: 'Display' },
+    ],
   },
   {
     id: 'gateways',
@@ -57,6 +72,12 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     category: 'network',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showAddress', label: 'Show Address Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showLatency', label: 'Show Latency Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showLoss', label: 'Show Loss Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'interfaces',
@@ -67,6 +88,12 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     category: 'network',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'layout', label: 'Layout Style', type: 'select', defaultValue: 'cards', options: [{ label: 'Cards', value: 'cards' }, { label: 'Table', value: 'table' }], section: 'Display' },
+      { key: 'showInOut', label: 'Show IN/OUT Traffic', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showIp', label: 'Show IP Address', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showStatus', label: 'Show Status Badge', type: 'boolean', defaultValue: true, section: 'Columns' },
+    ],
   },
   {
     id: 'services',
@@ -77,6 +104,12 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     category: 'services',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'layout', label: 'Layout Style', type: 'select', defaultValue: 'list', options: [{ label: 'List', value: 'list' }, { label: 'Grid', value: 'grid' }], section: 'Display' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showStatusIcon', label: 'Show Status Icon', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
 ];
 
