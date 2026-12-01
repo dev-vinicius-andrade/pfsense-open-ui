@@ -2,8 +2,6 @@ import { createContext, useContext, useState, useCallback, type ReactNode } from
 import type { FirewallRule } from '@/api/modules/firewall';
 
 interface FirewallRuleContextValue {
-  activeTab: string;
-  setActiveTab: (tab: string) => void;
   editingRule: FirewallRule | null;
   setEditingRule: (rule: FirewallRule | null) => void;
   dialogOpen: boolean;
@@ -20,14 +18,11 @@ const FirewallRuleContext = createContext<FirewallRuleContextValue | null>(null)
 
 interface FirewallRuleContextProviderProps {
   children: ReactNode;
-  initialActiveTab: string;
 }
 
 export function FirewallRuleContextProvider({
   children,
-  initialActiveTab,
 }: FirewallRuleContextProviderProps) {
-  const [activeTab, setActiveTab] = useState(initialActiveTab);
   const [editingRule, setEditingRule] = useState<FirewallRule | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
@@ -46,8 +41,6 @@ export function FirewallRuleContextProvider({
   return (
     <FirewallRuleContext.Provider
       value={{
-        activeTab,
-        setActiveTab,
         editingRule,
         setEditingRule,
         dialogOpen,

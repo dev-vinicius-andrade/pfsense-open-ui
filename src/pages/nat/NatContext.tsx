@@ -1,11 +1,7 @@
 import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
 import type { PortForward, OutboundNatMapping, OneToOneNatMapping } from '@/api/modules/nat';
 
-export type NatTab = 'port-forward' | 'outbound' | 'one-to-one';
-
 interface NatContextValue {
-  activeTab: NatTab;
-  setActiveTab: (tab: NatTab) => void;
   hasPendingChanges: boolean;
   setHasPendingChanges: (pending: boolean) => void;
 
@@ -44,11 +40,9 @@ const NatContext = createContext<NatContextValue | null>(null);
 
 interface NatContextProviderProps {
   children: ReactNode;
-  initialTab?: NatTab;
 }
 
-export function NatContextProvider({ children, initialTab = 'port-forward' }: NatContextProviderProps) {
-  const [activeTab, setActiveTab] = useState<NatTab>(initialTab);
+export function NatContextProvider({ children }: NatContextProviderProps) {
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
 
   // Port Forward state
@@ -99,8 +93,6 @@ export function NatContextProvider({ children, initialTab = 'port-forward' }: Na
   return (
     <NatContext.Provider
       value={{
-        activeTab,
-        setActiveTab,
         hasPendingChanges,
         setHasPendingChanges,
         pfEditingRule,

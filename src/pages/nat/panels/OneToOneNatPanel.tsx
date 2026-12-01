@@ -39,12 +39,6 @@ interface OneToOneNatPanelProps {
 }
 
 export function OneToOneNatPanel({ panelId }: OneToOneNatPanelProps) {
- const { activeTab } = useNatContext();
-
- if (activeTab !== 'one-to-one') {
- return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
- }
-
  const queryClient = useQueryClient();
  const { enqueueSnackbar } = useSnackbar();
  const {

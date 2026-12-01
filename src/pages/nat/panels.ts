@@ -2,9 +2,6 @@ import { lazy } from 'react';
 import { registerPanels } from '@/layout/panelRegistry';
 import type { PanelDefinition } from '@/layout/types';
 
-const NatTabsPanel = lazy(() =>
-  import('./panels/NatTabsPanel').then((m) => ({ default: m.NatTabsPanel })),
-);
 const PortForwardsPanel = lazy(() =>
   import('./panels/PortForwardsPanel').then((m) => ({ default: m.PortForwardsPanel })),
 );
@@ -15,23 +12,19 @@ const OneToOneNatPanel = lazy(() =>
   import('./panels/OneToOneNatPanel').then((m) => ({ default: m.OneToOneNatPanel })),
 );
 
+// Canvas-based default layout (pixels).
+// Panels arranged vertically: port-forwards, outbound-nat, one-to-one-nat
+const FULL_WIDTH = '100%';
+const ROW_HEIGHT = 480;
+const ROW_GAP = 16;
+
 export const NAT_PANELS: PanelDefinition[] = [
-  {
-    id: 'nat-tabs',
-    title: 'NAT Tabs',
-    description: 'Select NAT type to configure',
-    component: NatTabsPanel,
-    defaultLayout: { x: 0, y: 0, width: '100%', height: 64 },
-    category: 'navigation',
-    minWidth: 200,
-    minHeight: 48,
-  },
   {
     id: 'port-forwards',
     title: 'Port Forwarding',
     description: 'Port forward rules with drag-to-reorder',
     component: PortForwardsPanel,
-    defaultLayout: { x: 0, y: 64, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
@@ -41,7 +34,7 @@ export const NAT_PANELS: PanelDefinition[] = [
     title: 'Outbound NAT',
     description: 'Outbound NAT mappings and mode configuration',
     component: OutboundNatPanel,
-    defaultLayout: { x: 0, y: 576, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: ROW_HEIGHT + ROW_GAP, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
@@ -51,7 +44,7 @@ export const NAT_PANELS: PanelDefinition[] = [
     title: '1:1 NAT',
     description: 'One-to-one NAT mappings',
     component: OneToOneNatPanel,
-    defaultLayout: { x: 0, y: 1088, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: (ROW_HEIGHT + ROW_GAP) * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'primary',
     minWidth: 300,
     minHeight: 200,

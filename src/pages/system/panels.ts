@@ -2,10 +2,7 @@ import { lazy } from 'react';
 import { registerPanels } from '@/layout/panelRegistry';
 import type { PanelDefinition } from '@/layout/types';
 
-// System (settings) panels
-const SystemTabsPanel = lazy(() =>
-  import('./panels/SystemTabsPanel').then((m) => ({ default: m.SystemTabsPanel })),
-);
+// System panels
 const GeneralSetupPanel = lazy(() =>
   import('./panels/GeneralSetupPanel').then((m) => ({ default: m.GeneralSetupPanel })),
 );
@@ -28,24 +25,19 @@ const DiagnosticsPanel = lazy(() =>
   import('./panels/DiagnosticsPanel').then((m) => ({ default: m.DiagnosticsPanel })),
 );
 
+// Canvas-based default layout (pixels).
+// All panels stacked vertically, full width.
+const FULL_WIDTH = '100%';
+const ROW_HEIGHT = 480;
+const GAP = 16;
+
 export const SYSTEM_PANELS: PanelDefinition[] = [
-  {
-    id: 'system-tabs',
-    title: 'System Tabs',
-    description: 'Navigate between system settings',
-    component: SystemTabsPanel,
-    defaultLayout: { x: 0, y: 0, width: '100%', height: 64 },
-    category: 'navigation',
-    minWidth: 200,
-    minHeight: 48,
-    locked: true,
-  },
   {
     id: 'general-setup',
     title: 'General Setup',
     description: 'General system configuration',
     component: GeneralSetupPanel,
-    defaultLayout: { x: 0, y: 64, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -55,7 +47,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Users & Groups',
     description: 'User and group management',
     component: UsersPanel,
-    defaultLayout: { x: 0, y: 64, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: ROW_HEIGHT + GAP, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -65,7 +57,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Certificates',
     description: 'Certificate authority and certificate management',
     component: CertificatesPanel,
-    defaultLayout: { x: 0, y: 64, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -75,7 +67,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Firmware',
     description: 'Firmware update and upgrade',
     component: FirmwarePanel,
-    defaultLayout: { x: 0, y: 64, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 3, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -85,7 +77,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Packages',
     description: 'Package installation and management',
     component: PackagesPanel,
-    defaultLayout: { x: 0, y: 64, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 4, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -95,7 +87,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Tunables',
     description: 'System tunable parameters',
     component: TunablesPanel,
-    defaultLayout: { x: 0, y: 64, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 5, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -105,7 +97,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Diagnostics',
     description: 'System diagnostics and tools',
     component: DiagnosticsPanel,
-    defaultLayout: { x: 0, y: 64, width: '100%', height: 512 },
+    defaultLayout: { x: 0, y: (ROW_HEIGHT + GAP) * 6, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
@@ -131,5 +123,5 @@ export const ARP_TABLE_PANELS: PanelDefinition[] = [
 ];
 
 // Auto-register on module load
-registerPanels('settings', SYSTEM_PANELS);
+registerPanels('system', SYSTEM_PANELS);
 registerPanels('arp-table', ARP_TABLE_PANELS);

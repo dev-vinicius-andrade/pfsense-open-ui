@@ -143,14 +143,8 @@ function FirewallRulesPageInner() {
 // --- Main Page Component ---
 
 export function FirewallRulesPage() {
- const [searchParams] = useSearchParams();
-
- const initialActiveTab = useMemo(() => {
- return searchParams.get(IFACE_PARAM) ?? '';
- }, [searchParams]);
-
  return (
- <FirewallRuleContextProvider initialActiveTab={initialActiveTab}>
+ <FirewallRuleContextProvider>
  <FirewallRulesPageInner />
  </FirewallRuleContextProvider>
  );

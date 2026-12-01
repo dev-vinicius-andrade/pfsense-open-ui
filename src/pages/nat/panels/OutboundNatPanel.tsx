@@ -48,12 +48,6 @@ interface OutboundNatPanelProps {
 }
 
 export function OutboundNatPanel({ panelId }: OutboundNatPanelProps) {
- const { activeTab } = useNatContext();
-
- if (activeTab !== 'outbound') {
- return <Box data-panel-id={panelId} sx={{ display: 'none' }} />;
- }
-
  const queryClient = useQueryClient();
  const { enqueueSnackbar } = useSnackbar();
  const {
