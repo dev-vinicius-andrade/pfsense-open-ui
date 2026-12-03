@@ -15,7 +15,11 @@ import {
 import { EmptyState } from '@/components/shared/EmptyState';
 import { fetchPackages, systemQueryKeys } from '@/api/modules/system';
 
-export function PackagesTab() {
+interface PackagesTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function PackagesTab({ config: _config }: PackagesTabProps) {
   const packagesQuery = useQuery({
     queryKey: systemQueryKeys.packages,
     queryFn: fetchPackages,

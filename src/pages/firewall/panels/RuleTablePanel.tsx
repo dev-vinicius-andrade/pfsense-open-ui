@@ -51,6 +51,9 @@ import {
   type FirewallRule,
 } from '@/api/modules/firewall';
 import { useFirewallRuleContext } from '../FirewallRuleContext';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import { FIREWALL_PANELS } from '../panels';
+import type { PanelLayout } from '@/layout/types';
 
 const FLOATING_TAB_KEY = '__floating__';
 const IFACE_PARAM = 'iface';
@@ -84,6 +87,17 @@ function filterRulesByInterface(rules: FirewallRule[], ifaceId: string): Firewal
 
 // --- Sortable Row Component ---
 
+interface RuleTableConfig {
+  showProtocol: boolean;
+  showSource: boolean;
+  showDestination: boolean;
+  showPort: boolean;
+  showGateway: boolean;
+  showSchedule: boolean;
+  compactMode: boolean;
+  showDescription: boolean;
+}
+
 interface SortableRowProps {
   rule: FirewallRule;
   onToggle: (rule: FirewallRule) => void;
@@ -91,9 +105,10 @@ interface SortableRowProps {
   onDelete: (rule: FirewallRule) => void;
   isMobile: boolean;
   isTablet: boolean;
+  config: RuleTableConfig;
 }
 
-function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet }: SortableRowProps) {
+function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, config }: SortableRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: rule.id, disabled: isMobile });
 
   const style: React.CSSProperties = {
@@ -127,23 +142,29 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet }: S
           variant="outlined"
         />
       </TableCell>
-      <TableCell>{rule.protocol.toUpperCase()}</TableCell>
-      <TableCell>
-        <Typography variant="body2" noWrap sx={{ maxWidth: isMobile ? 100 : 150 }}>
-          {formatAddress(rule.source_type, rule.source_address)}
-        </Typography>
-      </TableCell>
-      <TableCell>
-        <Typography variant="body2" noWrap sx={{ maxWidth: isMobile ? 100 : 150 }}>
-          {formatAddress(rule.destination_type, rule.destination_address)}
-        </Typography>
-      </TableCell>
-      {/* Port: hidden on mobile */}
-      {!isMobile && <TableCell>{rule.destination_port || '*'}</TableCell>}
-      {/* Schedule: hidden on tablet and mobile */}
-      {!isMobile && !isTablet && <TableCell>{rule.schedule || '-'}</TableCell>}
-      {/* Description: hidden on mobile */}
-      {!isMobile && (
+      {config.showProtocol && <TableCell>{rule.protocol.toUpperCase()}</TableCell>}
+      {config.showSource && (
+        <TableCell>
+          <Typography variant="body2" noWrap sx={{ maxWidth: isMobile ? 100 : 150 }}>
+            {formatAddress(rule.source_type, rule.source_address)}
+          </Typography>
+        </TableCell>
+      )}
+      {config.showDestination && (
+        <TableCell>
+          <Typography variant="body2" noWrap sx={{ maxWidth: isMobile ? 100 : 150 }}>
+            {formatAddress(rule.destination_type, rule.destination_address)}
+          </Typography>
+        </TableCell>
+      )}
+      {/* Port: hidden on mobile, also gated by config */}
+      {!isMobile && config.showPort && <TableCell>{rule.destination_port || '*'}</TableCell>}
+      {/* Gateway: gated by config only */}
+      {config.showGateway && <TableCell>{(rule as FirewallRule & { gateway?: string }).gateway || '-'}</TableCell>}
+      {/* Schedule: hidden on tablet and mobile, also gated by config */}
+      {!isMobile && !isTablet && config.showSchedule && <TableCell>{rule.schedule || '-'}</TableCell>}
+      {/* Description: hidden on mobile, also gated by config */}
+      {!isMobile && config.showDescription && (
         <TableCell>
           <Typography variant="body2" noWrap sx={{ maxWidth: 200 }} title={rule.description}>
             {rule.description || '-'}
@@ -175,9 +196,10 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet }: S
 
 interface RuleTablePanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function RuleTablePanel({ panelId }: RuleTablePanelProps) {
+export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
   const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
@@ -185,6 +207,22 @@ export function RuleTablePanel({ panelId }: RuleTablePanelProps) {
   const { enqueueSnackbar } = useSnackbar();
   const [searchParams] = useSearchParams();
   const { setHasPendingChanges, handleEdit, setDeleteTarget } = useFirewallRuleContext();
+
+  const definition = FIREWALL_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout
+    ? resolveComponentConfig(panelId, layout, definition)
+    : {};
+
+  const config: RuleTableConfig = {
+    showProtocol: (resolved.showProtocol as boolean) ?? true,
+    showSource: (resolved.showSource as boolean) ?? true,
+    showDestination: (resolved.showDestination as boolean) ?? true,
+    showPort: (resolved.showPort as boolean) ?? true,
+    showGateway: (resolved.showGateway as boolean) ?? false,
+    showSchedule: (resolved.showSchedule as boolean) ?? false,
+    compactMode: (resolved.compactMode as boolean) ?? false,
+    showDescription: (resolved.showDescription as boolean) ?? true,
+  };
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -344,22 +382,24 @@ export function RuleTablePanel({ panelId }: RuleTablePanelProps) {
       <TableContainer component={Paper} sx={{ height: '100%', overflow: 'auto' }}>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={filteredRules.map((r) => r.id)} strategy={verticalListSortingStrategy}>
-            <Table size="small" stickyHeader>
+            <Table size={config.compactMode ? 'small' : 'medium'} stickyHeader>
               <TableHead>
                 <TableRow>
                   {/* Drag handle: hidden on mobile (no drag reorder on touch) */}
                   {!isMobile && <TableCell sx={{ width: 48 }} />}
                   <TableCell sx={{ width: 64 }}>On</TableCell>
                   <TableCell>Action</TableCell>
-                  <TableCell>Protocol</TableCell>
-                  <TableCell>Source</TableCell>
-                  <TableCell>Destination</TableCell>
-                  {/* Port: hidden on mobile */}
-                  {!isMobile && <TableCell>Port</TableCell>}
-                  {/* Schedule: hidden on tablet and mobile */}
-                  {!isMobile && !isTablet && <TableCell>Schedule</TableCell>}
-                  {/* Description: hidden on mobile */}
-                  {!isMobile && <TableCell>Description</TableCell>}
+                  {config.showProtocol && <TableCell>Protocol</TableCell>}
+                  {config.showSource && <TableCell>Source</TableCell>}
+                  {config.showDestination && <TableCell>Destination</TableCell>}
+                  {/* Port: hidden on mobile, also gated by config */}
+                  {!isMobile && config.showPort && <TableCell>Port</TableCell>}
+                  {/* Gateway: gated by config only */}
+                  {config.showGateway && <TableCell>Gateway</TableCell>}
+                  {/* Schedule: hidden on tablet and mobile, also gated by config */}
+                  {!isMobile && !isTablet && config.showSchedule && <TableCell>Schedule</TableCell>}
+                  {/* Description: hidden on mobile, also gated by config */}
+                  {!isMobile && config.showDescription && <TableCell>Description</TableCell>}
                   <TableCell align="right">Actions</TableCell>
                 </TableRow>
               </TableHead>
@@ -373,6 +413,7 @@ export function RuleTablePanel({ panelId }: RuleTablePanelProps) {
                     onDelete={(r) => setDeleteTarget(r)}
                     isMobile={isMobile}
                     isTablet={isTablet}
+                    config={config}
                   />
                 ))}
               </TableBody>

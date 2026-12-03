@@ -137,7 +137,11 @@ function applyClientFilters(logs: LogEntry[], filters: LogFilterState, debounced
   });
 }
 
-export function LiveLogsPage() {
+interface LiveLogsPageProps {
+  config?: Record<string, unknown>;
+}
+
+export function LiveLogsPage({ config: _config }: LiveLogsPageProps = {}) {
   const {
     filters,
     debouncedSearchText,

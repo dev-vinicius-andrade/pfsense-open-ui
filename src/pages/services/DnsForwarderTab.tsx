@@ -131,7 +131,11 @@ function ForwarderOverrideForm({
 
 // --- Main Component ---
 
-export function DnsForwarderTab() {
+interface DnsForwarderTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function DnsForwarderTab({ config: _config }: DnsForwarderTabProps = {}) {
   const queryClient = useQueryClient();
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [overrideDialogOpen, setOverrideDialogOpen] = useState(false);

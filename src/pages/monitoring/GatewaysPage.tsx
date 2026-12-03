@@ -28,7 +28,11 @@ function getStatusColor(status: GatewayStatus['status']): 'success' | 'error' | 
   }
 }
 
-export function GatewaysPage() {
+interface GatewaysPageProps {
+  config?: Record<string, unknown>;
+}
+
+export function GatewaysPage({ config: _config }: GatewaysPageProps = {}) {
   const [gateways, setGateways] = useState<GatewayStatus[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);

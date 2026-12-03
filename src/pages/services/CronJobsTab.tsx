@@ -146,7 +146,11 @@ function CronJobForm({ initialData, onSubmit, onCancel, isSubmitting }: CronJobF
 
 // --- Main Component ---
 
-export function CronJobsTab() {
+interface CronJobsTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function CronJobsTab({ config: _config }: CronJobsTabProps = {}) {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<CronJob | null>(null);

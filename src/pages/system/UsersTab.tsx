@@ -232,7 +232,11 @@ function UserForm({ initialData, onSubmit, onCancel, isSubmitting }: UserFormPro
 
 // --- Main Users Tab Component ---
 
-export function UsersTab() {
+interface UsersTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function UsersTab({ config: _config }: UsersTabProps) {
   const queryClient = useQueryClient();
   const [subTab, setSubTab] = useState<'users' | 'groups'>('users');
   const [dialogOpen, setDialogOpen] = useState(false);

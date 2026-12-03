@@ -495,7 +495,8 @@ export const PanelWrapper = React.memo(function PanelWrapper({
           )}
           <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
             <Suspense fallback={<PanelSkeletonFallback />}>
-              <PanelComponent panelId={definition.id} />
+              {/* @ts-expect-error layout is passed for panels that accept it to read componentConfig */}
+              <PanelComponent panelId={definition.id} layout={layout} />
             </Suspense>
           </Box>
         </Box>

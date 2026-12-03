@@ -38,6 +38,12 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     category: 'services',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showLeases', label: 'Show Active Leases', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showStaticMappings', label: 'Show Static Mappings', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showPoolRange', label: 'Show Pool Range', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'dns-resolver',
@@ -48,6 +54,12 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     category: 'services',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showHostOverrides', label: 'Show Host Overrides', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showDomainOverrides', label: 'Show Domain Overrides', type: 'boolean', defaultValue: false, section: 'Display' },
+      { key: 'showAccessLists', label: 'Show Access Lists', type: 'boolean', defaultValue: false, section: 'Display' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'dns-forwarder',
@@ -58,6 +70,11 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     category: 'services',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showHostOverrides', label: 'Show Host Overrides', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showDomainOverrides', label: 'Show Domain Overrides', type: 'boolean', defaultValue: false, section: 'Display' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'ntp',
@@ -68,6 +85,11 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     category: 'services',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showTimeServers', label: 'Show Time Servers', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showStatus', label: 'Show Sync Status', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showAdvanced', label: 'Show Advanced Settings', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'ssh',
@@ -78,6 +100,10 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     category: 'services',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showAuthorizedKeys', label: 'Show Authorized Keys', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showAdvanced', label: 'Show Advanced Settings', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'cron-jobs',
@@ -88,6 +114,12 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     category: 'services',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showSchedule', label: 'Show Schedule Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showUser', label: 'Show User Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showCommand', label: 'Show Command Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
 ];
 

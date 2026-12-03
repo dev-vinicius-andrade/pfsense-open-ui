@@ -131,7 +131,11 @@ function HostOverrideForm({
 
 // --- Main Component ---
 
-export function DnsResolverTab() {
+interface DnsResolverTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function DnsResolverTab({ config: _config }: DnsResolverTabProps = {}) {
   const queryClient = useQueryClient();
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [overrideDialogOpen, setOverrideDialogOpen] = useState(false);

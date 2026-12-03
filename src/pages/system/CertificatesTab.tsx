@@ -53,7 +53,11 @@ function getCertStatus(cert: Certificate): { label: string; color: 'success' | '
   return { label: 'Valid', color: 'success' };
 }
 
-export function CertificatesTab() {
+interface CertificatesTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function CertificatesTab({ config: _config }: CertificatesTabProps) {
   const queryClient = useQueryClient();
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Certificate | null>(null);

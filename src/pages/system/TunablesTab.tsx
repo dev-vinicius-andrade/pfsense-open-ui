@@ -103,7 +103,11 @@ function TunableForm({ initialData, onSubmit, onCancel, isSubmitting }: TunableF
   );
 }
 
-export function TunablesTab() {
+interface TunablesTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function TunablesTab({ config: _config }: TunablesTabProps) {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTunable, setEditingTunable] = useState<Tunable | null>(null);

@@ -28,7 +28,11 @@ interface PreviousCounters {
   timestamp: number;
 }
 
-export function TrafficGraphsPage() {
+interface TrafficGraphsPageProps {
+  config?: Record<string, unknown>;
+}
+
+export function TrafficGraphsPage({ config: _config }: TrafficGraphsPageProps = {}) {
   const [selectedInterface, setSelectedInterface] = useState<string>('');
   const [dataPoints, setDataPoints] = useState<TrafficDataPoint[]>([]);
   const [interfaces, setInterfaces] = useState<string[]>([]);

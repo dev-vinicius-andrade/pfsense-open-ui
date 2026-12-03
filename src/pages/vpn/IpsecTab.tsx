@@ -42,7 +42,11 @@ import {
   updateIpsecPhase1,
 } from '@/api/modules/vpn';
 
-export function IpsecTab() {
+interface IpsecTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function IpsecTab({ config: _config }: IpsecTabProps) {
   const queryClient = useQueryClient();
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);

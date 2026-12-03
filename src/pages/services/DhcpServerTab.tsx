@@ -123,7 +123,11 @@ function StaticMappingForm({
 
 // --- Main Component ---
 
-export function DhcpServerTab() {
+interface DhcpServerTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function DhcpServerTab({ config: _config }: DhcpServerTabProps = {}) {
   const queryClient = useQueryClient();
   const [selectedInterface, setSelectedInterface] = useState('lan');
   const [hasPendingChanges, setHasPendingChanges] = useState(false);

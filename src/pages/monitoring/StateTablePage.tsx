@@ -24,7 +24,11 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 const ROWS_PER_PAGE_OPTIONS = [25, 50, 100];
 
-export function StateTablePage() {
+interface StateTablePageProps {
+  config?: Record<string, unknown>;
+}
+
+export function StateTablePage({ config: _config }: StateTablePageProps = {}) {
   const [states, setStates] = useState<FirewallState[]>([]);
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(25);

@@ -53,7 +53,11 @@ const dnsSchema = z.object({
 type HostnameFormData = z.infer<typeof hostnameSchema>;
 type DnsFormData = z.infer<typeof dnsSchema>;
 
-export function GeneralSetupTab() {
+interface GeneralSetupTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function GeneralSetupTab({ config: _config }: GeneralSetupTabProps) {
   const queryClient = useQueryClient();
 
   const hostnameQuery = useQuery({

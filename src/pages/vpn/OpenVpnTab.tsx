@@ -40,7 +40,11 @@ import {
   updateOpenVpnServer,
 } from '@/api/modules/vpn';
 
-export function OpenVpnTab() {
+interface OpenVpnTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function OpenVpnTab({ config: _config }: OpenVpnTabProps) {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingServer, setEditingServer] = useState<OpenVpnServer | null>(null);

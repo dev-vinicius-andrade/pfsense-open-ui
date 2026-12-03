@@ -32,7 +32,11 @@ const TerminalDiagnosticsTab = lazy(() =>
   import('@/components/terminal/TerminalDiagnosticsTab').then((m) => ({ default: m.TerminalDiagnosticsTab })),
 );
 
-export function DiagnosticsTab() {
+interface DiagnosticsTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function DiagnosticsTab({ config: _config }: DiagnosticsTabProps) {
   const queryClient = useQueryClient();
   const [pingHost, setPingHost] = useState('');
   const [pingOutput, setPingOutput] = useState<string | null>(null);

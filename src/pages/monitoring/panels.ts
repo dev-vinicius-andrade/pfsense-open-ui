@@ -31,6 +31,13 @@ export const MONITORING_PANELS: PanelDefinition[] = [
     category: 'monitoring',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showAddress', label: 'Show Address Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showLatency', label: 'Show Latency Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showLoss', label: 'Show Loss Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showRTT', label: 'Show RTT Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'traffic-graphs',
@@ -41,6 +48,12 @@ export const MONITORING_PANELS: PanelDefinition[] = [
     category: 'monitoring',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showInbound', label: 'Show Inbound Traffic', type: 'boolean', defaultValue: true, section: 'Series' },
+      { key: 'showOutbound', label: 'Show Outbound Traffic', type: 'boolean', defaultValue: true, section: 'Series' },
+      { key: 'timeRange', label: 'Time Range', type: 'select', defaultValue: '5m', options: [{ label: '5 Minutes', value: '5m' }, { label: '15 Minutes', value: '15m' }, { label: '1 Hour', value: '1h' }], section: 'Display' },
+      { key: 'autoRefresh', label: 'Auto Refresh', type: 'boolean', defaultValue: true, section: 'Display' },
+    ],
   },
   {
     id: 'live-logs',
@@ -51,6 +64,14 @@ export const MONITORING_PANELS: PanelDefinition[] = [
     category: 'monitoring',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showTimestamp', label: 'Show Timestamp', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showSource', label: 'Show Source', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDestination', label: 'Show Destination', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showProtocol', label: 'Show Protocol', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'autoScroll', label: 'Auto Scroll', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'maxEntries', label: 'Max Entries', type: 'number', defaultValue: 100, min: 10, max: 1000, step: 10, section: 'Display' },
+    ],
   },
   {
     id: 'state-table',
@@ -61,6 +82,14 @@ export const MONITORING_PANELS: PanelDefinition[] = [
     category: 'monitoring',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showProtocol', label: 'Show Protocol Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showSource', label: 'Show Source Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDestination', label: 'Show Destination Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showAge', label: 'Show Age Column', type: 'boolean', defaultValue: false, section: 'Columns' },
+      { key: 'showExpire', label: 'Show Expire Column', type: 'boolean', defaultValue: false, section: 'Columns' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
 ];
 

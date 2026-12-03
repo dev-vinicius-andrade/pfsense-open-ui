@@ -26,6 +26,11 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
  category: 'navigation',
  minWidth: 200,
  minHeight: 48,
+ componentConfigSchema: [
+ { key: 'showAllTab', label: 'Show "All" Tab', type: 'boolean', defaultValue: true, section: 'Tabs' },
+ { key: 'showFloatingTab', label: 'Show Floating Tab', type: 'boolean', defaultValue: true, section: 'Tabs' },
+ { key: 'tabStyle', label: 'Tab Style', type: 'select', defaultValue: 'standard', options: [{ label: 'Standard', value: 'standard' }, { label: 'Full Width', value: 'fullWidth' }], section: 'Display' },
+ ],
  },
  {
  id: 'rule-actions',
@@ -36,6 +41,11 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
  category: 'actions',
  minWidth: 200,
  minHeight: 48,
+ componentConfigSchema: [
+ { key: 'showSearch', label: 'Show Search Filter', type: 'boolean', defaultValue: true, section: 'Toolbar' },
+ { key: 'showRefresh', label: 'Show Refresh Button', type: 'boolean', defaultValue: true, section: 'Toolbar' },
+ { key: 'showApplyButton', label: 'Show Apply Changes', type: 'boolean', defaultValue: true, section: 'Toolbar' },
+ ],
  },
  {
  id: 'rule-table',
@@ -46,6 +56,16 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
  category: 'primary',
  minWidth: 300,
  minHeight: 200,
+ componentConfigSchema: [
+ { key: 'showProtocol', label: 'Show Protocol Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+ { key: 'showSource', label: 'Show Source Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+ { key: 'showDestination', label: 'Show Destination Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+ { key: 'showPort', label: 'Show Port Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+ { key: 'showGateway', label: 'Show Gateway Column', type: 'boolean', defaultValue: false, section: 'Columns' },
+ { key: 'showSchedule', label: 'Show Schedule Column', type: 'boolean', defaultValue: false, section: 'Columns' },
+ { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+ { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Display' },
+ ],
  },
 ];
 

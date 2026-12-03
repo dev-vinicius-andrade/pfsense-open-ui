@@ -17,6 +17,15 @@ export const INTERFACES_PANELS: PanelDefinition[] = [
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'layout', label: 'Layout Style', type: 'select', defaultValue: 'cards', options: [{ label: 'Cards', value: 'cards' }, { label: 'Table', value: 'table' }], section: 'Display' },
+      { key: 'showStatus', label: 'Show Status Badge', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showIP', label: 'Show IP Address', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showMAC', label: 'Show MAC Address', type: 'boolean', defaultValue: false, section: 'Columns' },
+      { key: 'showMTU', label: 'Show MTU', type: 'boolean', defaultValue: false, section: 'Columns' },
+      { key: 'showMedia', label: 'Show Media/Speed', type: 'boolean', defaultValue: false, section: 'Columns' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
 ];
 

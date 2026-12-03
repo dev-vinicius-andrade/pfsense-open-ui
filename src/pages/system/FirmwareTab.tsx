@@ -22,7 +22,11 @@ import {
   systemQueryKeys,
 } from '@/api/modules/system';
 
-export function FirmwareTab() {
+interface FirmwareTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function FirmwareTab({ config: _config }: FirmwareTabProps) {
   const queryClient = useQueryClient();
   const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
 

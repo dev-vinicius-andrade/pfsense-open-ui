@@ -25,7 +25,11 @@ import {
   type NtpSettings,
 } from '@/api/modules/services';
 
-export function NtpTab() {
+interface NtpTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function NtpTab({ config: _config }: NtpTabProps = {}) {
   const queryClient = useQueryClient();
 
   // --- Queries ---

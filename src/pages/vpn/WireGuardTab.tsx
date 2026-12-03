@@ -40,7 +40,11 @@ import {
   updateWireGuardTunnel,
 } from '@/api/modules/vpn';
 
-export function WireGuardTab() {
+interface WireGuardTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function WireGuardTab({ config: _config }: WireGuardTabProps) {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTunnel, setEditingTunnel] = useState<WireGuardTunnel | null>(null);
