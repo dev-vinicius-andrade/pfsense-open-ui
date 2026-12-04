@@ -44,8 +44,13 @@ interface OpenVpnTabProps {
   config?: Record<string, unknown>;
 }
 
-export function OpenVpnTab({ config: _config }: OpenVpnTabProps) {
+export function OpenVpnTab({ config }: OpenVpnTabProps) {
   const queryClient = useQueryClient();
+  const showServers = (config?.showServers as boolean) ?? true;
+  const showClients = (config?.showClients as boolean) ?? true;
+  const showCSC = (config?.showCSC as boolean) ?? false;
+  const compactMode = (config?.compactMode as boolean) ?? false;
+  const denseCellSx = compactMode ? { '& .MuiTableCell-root': { py: 0.5 } } : undefined;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingServer, setEditingServer] = useState<OpenVpnServer | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'server' | 'client'; id: number; label: string } | null>(null);
@@ -138,6 +143,7 @@ export function OpenVpnTab({ config: _config }: OpenVpnTabProps) {
   return (
     <Box>
       {/* Servers Section */}
+      {showServers && (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
         <Typography variant="h6">OpenVPN Servers</Typography>
         <Box sx={{ display: 'flex', gap: 1 }}>
@@ -154,28 +160,29 @@ export function OpenVpnTab({ config: _config }: OpenVpnTabProps) {
           </Button>
         </Box>
       </Box>
+      )}
 
-      {serversLoading && (
+      {showServers && serversLoading && (
         <Paper sx={{ p: 2, mb: 3 }}>
           {[...Array(3)].map((_, i) => <Skeleton key={i} height={48} sx={{ mb: 1 }} />)}
         </Paper>
       )}
 
-      {serversError && (
+      {showServers && serversError && (
         <Paper sx={{ p: 4, textAlign: 'center', mb: 3 }}>
           <Typography color="error" sx={{ mb: 2 }}>Failed to load OpenVPN servers</Typography>
           <Button variant="outlined" onClick={() => refetchServers()}>Retry</Button>
         </Paper>
       )}
 
-      {!isLoading && !serversError && servers.length === 0 && (
+      {showServers && !isLoading && !serversError && servers.length === 0 && (
         <Paper sx={{ mb: 3 }}>
           <EmptyState message="No OpenVPN servers configured." />
         </Paper>
       )}
 
-      {!isLoading && !serversError && servers.length > 0 && (
-        <TableContainer component={Paper} sx={{ mb: 3 }}>
+      {showServers && !isLoading && !serversError && servers.length > 0 && (
+        <TableContainer component={Paper} sx={{ mb: 3, ...(denseCellSx ?? {}) }}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -225,16 +232,18 @@ export function OpenVpnTab({ config: _config }: OpenVpnTabProps) {
       )}
 
       {/* Clients Section */}
-      <Typography variant="h6" sx={{ mb: 2 }}>OpenVPN Clients</Typography>
+      {showClients && (
+        <Typography variant="h6" sx={{ mb: 2 }}>OpenVPN Clients</Typography>
+      )}
 
-      {!isLoading && !serversError && clients.length === 0 && (
+      {showClients && !isLoading && !serversError && clients.length === 0 && (
         <Paper sx={{ mb: 3 }}>
           <EmptyState message="No OpenVPN clients configured." />
         </Paper>
       )}
 
-      {!isLoading && !serversError && clients.length > 0 && (
-        <TableContainer component={Paper} sx={{ mb: 3 }}>
+      {showClients && !isLoading && !serversError && clients.length > 0 && (
+        <TableContainer component={Paper} sx={{ mb: 3, ...(denseCellSx ?? {}) }}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -266,6 +275,15 @@ export function OpenVpnTab({ config: _config }: OpenVpnTabProps) {
             </TableBody>
           </Table>
         </TableContainer>
+      )}
+
+      {showCSC && (
+        <>
+          <Typography variant="h6" sx={{ mb: 2 }}>Client Specific Overrides</Typography>
+          <Paper sx={{ mb: 3 }}>
+            <EmptyState message="No client-specific overrides configured." />
+          </Paper>
+        </>
       )}
 
       {/* Dialogs */}

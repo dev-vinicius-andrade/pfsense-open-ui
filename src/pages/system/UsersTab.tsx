@@ -136,9 +136,10 @@ interface UserFormProps {
   onSubmit: (data: Partial<User>) => void;
   onCancel: () => void;
   isSubmitting: boolean;
+  showPrivileges?: boolean;
 }
 
-function UserForm({ initialData, onSubmit, onCancel, isSubmitting }: UserFormProps) {
+function UserForm({ initialData, onSubmit, onCancel, isSubmitting, showPrivileges = true }: UserFormProps) {
   const [username, setUsername] = useState(initialData?.username ?? '');
   const [fullName, setFullName] = useState(initialData?.full_name ?? '');
   const [email, setEmail] = useState(initialData?.email ?? '');
@@ -205,6 +206,7 @@ function UserForm({ initialData, onSubmit, onCancel, isSubmitting }: UserFormPro
         fullWidth
         size="small"
       />
+      {showPrivileges && (
       <Box>
         <Typography variant="subtitle2" sx={{ mb: 1 }}>Privileges</Typography>
         <Paper variant="outlined" sx={{ maxHeight: 300, overflow: 'auto' }}>
@@ -220,6 +222,7 @@ function UserForm({ initialData, onSubmit, onCancel, isSubmitting }: UserFormPro
           </List>
         </Paper>
       </Box>
+      )}
       <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
         <Button onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
         <Button type="submit" variant="contained" disabled={isSubmitting}>
@@ -236,7 +239,9 @@ interface UsersTabProps {
   config?: Record<string, unknown>;
 }
 
-export function UsersTab({ config: _config }: UsersTabProps) {
+export function UsersTab({ config }: UsersTabProps) {
+  const showGroups = (config?.showGroups as boolean) ?? true;
+  const showPrivileges = (config?.showPrivileges as boolean) ?? true;
   const queryClient = useQueryClient();
   const [subTab, setSubTab] = useState<'users' | 'groups'>('users');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -331,7 +336,7 @@ export function UsersTab({ config: _config }: UsersTabProps) {
         sx={{ mb: 2 }}
       >
         <Tab label="Users" value="users" />
-        <Tab label="Groups" value="groups" />
+        {showGroups && <Tab label="Groups" value="groups" />}
       </Tabs>
 
       {subTab === 'users' && (
@@ -413,7 +418,7 @@ export function UsersTab({ config: _config }: UsersTabProps) {
         </Box>
       )}
 
-      {subTab === 'groups' && (
+      {showGroups && subTab === 'groups' && (
         <Box>
           <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
             <Button
@@ -490,6 +495,7 @@ export function UsersTab({ config: _config }: UsersTabProps) {
             onSubmit={handleUserSubmit}
             onCancel={() => setDialogOpen(false)}
             isSubmitting={createUserMutation.isPending || updateUserMutation.isPending}
+            showPrivileges={showPrivileges}
           />
         </Box>
       </Dialog>

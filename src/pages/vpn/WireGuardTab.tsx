@@ -44,8 +44,14 @@ interface WireGuardTabProps {
   config?: Record<string, unknown>;
 }
 
-export function WireGuardTab({ config: _config }: WireGuardTabProps) {
+export function WireGuardTab({ config }: WireGuardTabProps) {
   const queryClient = useQueryClient();
+  const showTunnels = (config?.showTunnels as boolean) ?? true;
+  const showPeers = (config?.showPeers as boolean) ?? true;
+  const showKeys = (config?.showKeys as boolean) ?? false;
+  const showEndpoint = (config?.showEndpoint as boolean) ?? true;
+  const compactMode = (config?.compactMode as boolean) ?? false;
+  const denseCellSx = compactMode ? { '& .MuiTableCell-root': { py: 0.5 } } : undefined;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTunnel, setEditingTunnel] = useState<WireGuardTunnel | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'tunnel' | 'peer'; id: number; label: string } | null>(null);
@@ -140,6 +146,7 @@ export function WireGuardTab({ config: _config }: WireGuardTabProps) {
   return (
     <Box>
       {/* Tunnels Section */}
+      {showTunnels && (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
         <Typography variant="h6">WireGuard Tunnels</Typography>
         <Box sx={{ display: 'flex', gap: 1 }}>
@@ -156,35 +163,36 @@ export function WireGuardTab({ config: _config }: WireGuardTabProps) {
           </Button>
         </Box>
       </Box>
+      )}
 
-      {tunnelsLoading && (
+      {showTunnels && tunnelsLoading && (
         <Paper sx={{ p: 2, mb: 3 }}>
           {[...Array(3)].map((_, i) => <Skeleton key={i} height={48} sx={{ mb: 1 }} />)}
         </Paper>
       )}
 
-      {tunnelsError && (
+      {showTunnels && tunnelsError && (
         <Paper sx={{ p: 4, textAlign: 'center', mb: 3 }}>
           <Typography color="error" sx={{ mb: 2 }}>Failed to load WireGuard tunnels</Typography>
           <Button variant="outlined" onClick={() => refetchTunnels()}>Retry</Button>
         </Paper>
       )}
 
-      {!isLoading && !tunnelsError && tunnels.length === 0 && (
+      {showTunnels && !isLoading && !tunnelsError && tunnels.length === 0 && (
         <Paper sx={{ mb: 3 }}>
           <EmptyState message="No WireGuard tunnels configured." />
         </Paper>
       )}
 
-      {!isLoading && !tunnelsError && tunnels.length > 0 && (
-        <TableContainer component={Paper} sx={{ mb: 3 }}>
+      {showTunnels && !isLoading && !tunnelsError && tunnels.length > 0 && (
+        <TableContainer component={Paper} sx={{ mb: 3, ...(denseCellSx ?? {}) }}>
           <Table size="small">
             <TableHead>
               <TableRow>
                 <TableCell>Status</TableCell>
                 <TableCell>Name</TableCell>
                 <TableCell>Listen Port</TableCell>
-                <TableCell>Public Key</TableCell>
+                {showKeys && <TableCell>Public Key</TableCell>}
                 <TableCell>Peers</TableCell>
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
@@ -203,11 +211,13 @@ export function WireGuardTab({ config: _config }: WireGuardTabProps) {
                     </TableCell>
                     <TableCell>{tunnel.name}</TableCell>
                     <TableCell>{tunnel.listen_port}</TableCell>
+                    {showKeys && (
                     <TableCell>
                       <Typography variant="body2" sx={{ fontFamily: 'monospace', maxWidth: 150 }} noWrap>
                         {tunnel.public_key}
                       </Typography>
                     </TableCell>
+                    )}
                     <TableCell>{tunnelPeers.length}</TableCell>
                     <TableCell align="right">
                       <Tooltip title="Edit">
@@ -230,23 +240,25 @@ export function WireGuardTab({ config: _config }: WireGuardTabProps) {
       )}
 
       {/* Peers Section */}
-      <Typography variant="h6" sx={{ mb: 2 }}>WireGuard Peers</Typography>
+      {showPeers && (
+        <Typography variant="h6" sx={{ mb: 2 }}>WireGuard Peers</Typography>
+      )}
 
-      {!isLoading && !tunnelsError && peers.length === 0 && (
+      {showPeers && !isLoading && !tunnelsError && peers.length === 0 && (
         <Paper sx={{ mb: 3 }}>
           <EmptyState message="No WireGuard peers configured." />
         </Paper>
       )}
 
-      {!isLoading && !tunnelsError && peers.length > 0 && (
-        <TableContainer component={Paper} sx={{ mb: 3 }}>
+      {showPeers && !isLoading && !tunnelsError && peers.length > 0 && (
+        <TableContainer component={Paper} sx={{ mb: 3, ...(denseCellSx ?? {}) }}>
           <Table size="small">
             <TableHead>
               <TableRow>
                 <TableCell>Status</TableCell>
                 <TableCell>Name</TableCell>
                 <TableCell>Tunnel</TableCell>
-                <TableCell>Endpoint</TableCell>
+                {showEndpoint && <TableCell>Endpoint</TableCell>}
                 <TableCell>Allowed IPs</TableCell>
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
@@ -261,9 +273,11 @@ export function WireGuardTab({ config: _config }: WireGuardTabProps) {
                     </TableCell>
                     <TableCell>{peer.name}</TableCell>
                     <TableCell>{tunnel?.name ?? peer.tunnel_id}</TableCell>
+                    {showEndpoint && (
                     <TableCell>
                       {peer.endpoint_address ? `${peer.endpoint_address}:${peer.endpoint_port}` : '-'}
                     </TableCell>
+                    )}
                     <TableCell>
                       <Typography variant="body2" noWrap sx={{ maxWidth: 200 }}>
                         {peer.allowed_ips.join(', ')}

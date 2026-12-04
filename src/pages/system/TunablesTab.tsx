@@ -107,7 +107,9 @@ interface TunablesTabProps {
   config?: Record<string, unknown>;
 }
 
-export function TunablesTab({ config: _config }: TunablesTabProps) {
+export function TunablesTab({ config }: TunablesTabProps) {
+  const showDescription = (config?.showDescription as boolean) ?? true;
+  const showType = (config?.showType as boolean) ?? false; // schema default: false
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTunable, setEditingTunable] = useState<Tunable | null>(null);
@@ -190,8 +192,8 @@ export function TunablesTab({ config: _config }: TunablesTabProps) {
               <TableRow>
                 <TableCell>Name</TableCell>
                 <TableCell>Value</TableCell>
-                <TableCell>Type</TableCell>
-                <TableCell>Description</TableCell>
+                {showType && <TableCell>Type</TableCell>}
+                {showDescription && <TableCell>Description</TableCell>}
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
             </TableHead>
@@ -208,14 +210,18 @@ export function TunablesTab({ config: _config }: TunablesTabProps) {
                       {tunable.value}
                     </Typography>
                   </TableCell>
+                  {showType && (
                   <TableCell>
                     <Chip label={tunable.type} size="small" variant="outlined" />
                   </TableCell>
+                  )}
+                  {showDescription && (
                   <TableCell>
                     <Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>
                       {tunable.description || '-'}
                     </Typography>
                   </TableCell>
+                  )}
                   <TableCell align="right">
                     <Tooltip title="Edit">
                       <IconButton size="small" onClick={() => { setEditingTunable(tunable); setDialogOpen(true); }}>

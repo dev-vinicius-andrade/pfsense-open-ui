@@ -141,7 +141,16 @@ interface LiveLogsPageProps {
   config?: Record<string, unknown>;
 }
 
-export function LiveLogsPage({ config: _config }: LiveLogsPageProps = {}) {
+export function LiveLogsPage({ config }: LiveLogsPageProps = {}) {
+  const cfg = {
+    showTimestamp: (config?.showTimestamp as boolean) ?? true,
+    showSource: (config?.showSource as boolean) ?? true,
+    showDestination: (config?.showDestination as boolean) ?? true,
+    showProtocol: (config?.showProtocol as boolean) ?? true,
+    autoScroll: (config?.autoScroll as boolean) ?? true,
+    maxEntries: (config?.maxEntries as number) ?? 100,
+  };
+  const columnCount = 4 + (cfg.showTimestamp ? 1 : 0) + (cfg.showSource ? 1 : 0);
   const {
     filters,
     debouncedSearchText,
@@ -156,7 +165,7 @@ export function LiveLogsPage({ config: _config }: LiveLogsPageProps = {}) {
 
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [isPaused, setIsPaused] = useState(false);
-  const [autoScroll, setAutoScroll] = useState(true);
+  const [autoScroll, setAutoScroll] = useState(cfg.autoScroll);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
@@ -210,8 +219,8 @@ export function LiveLogsPage({ config: _config }: LiveLogsPageProps = {}) {
   };
 
   const filteredLogs = useMemo(
-    () => applyClientFilters(logs, filters, debouncedSearchText),
-    [logs, filters, debouncedSearchText],
+    () => applyClientFilters(logs, filters, debouncedSearchText).slice(0, cfg.maxEntries),
+    [logs, filters, debouncedSearchText, cfg.maxEntries],
   );
 
   const handleToggleSeverity = (severity: LogSeverity) => {
@@ -508,9 +517,9 @@ export function LiveLogsPage({ config: _config }: LiveLogsPageProps = {}) {
           <TableHead>
             <TableRow>
               <TableCell sx={{ width: 40 }} />
-              <TableCell sx={{ width: 170 }}>Timestamp</TableCell>
+              {cfg.showTimestamp && <TableCell sx={{ width: 170 }}>Timestamp</TableCell>}
               <TableCell sx={{ width: 90 }}>Severity</TableCell>
-              <TableCell sx={{ width: 140 }}>Source</TableCell>
+              {cfg.showSource && <TableCell sx={{ width: 140 }}>Source</TableCell>}
               <TableCell sx={{ width: 100 }}>Action</TableCell>
               <TableCell>Message</TableCell>
             </TableRow>
@@ -518,7 +527,7 @@ export function LiveLogsPage({ config: _config }: LiveLogsPageProps = {}) {
           <TableBody>
             {isLoading && logs.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} align="center">
+                <TableCell colSpan={columnCount} align="center">
                   <Typography color="text.secondary" sx={{ py: 4 }}>
                     Loading logs...
                   </Typography>
@@ -526,7 +535,7 @@ export function LiveLogsPage({ config: _config }: LiveLogsPageProps = {}) {
               </TableRow>
             ) : filteredLogs.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={6} align="center">
+                <TableCell colSpan={columnCount} align="center">
                   <Typography color="text.secondary" sx={{ py: 4 }}>
                     No log entries match current filters
                   </Typography>
@@ -542,6 +551,8 @@ export function LiveLogsPage({ config: _config }: LiveLogsPageProps = {}) {
                     log={log}
                     isExpanded={isExpanded}
                     onToggle={() => toggleRowExpansion(rowId)}
+                    showTimestamp={cfg.showTimestamp}
+                    showSource={cfg.showSource}
                   />
                 );
               })
@@ -564,9 +575,11 @@ interface LogRowProps {
   log: LogEntry;
   isExpanded: boolean;
   onToggle: () => void;
+  showTimestamp?: boolean;
+  showSource?: boolean;
 }
 
-function LogRow({ log, isExpanded, onToggle }: LogRowProps) {
+function LogRow({ log, isExpanded, onToggle, showTimestamp = true, showSource = true }: LogRowProps) {
   const borderColor = getSeverityBorderColor(log.severity);
   const actionMatch = log.message.match(/\b(pass|block|reject)\b/i);
   const actionLabel = actionMatch ? actionMatch[1].toLowerCase() : undefined;
@@ -588,11 +601,13 @@ function LogRow({ log, isExpanded, onToggle }: LogRowProps) {
         <TableCell sx={{ width: 40, px: 1 }}>
           {isExpanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
         </TableCell>
-        <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
-          <Tooltip title={new Date(log.timestamp).toLocaleString()} placement="top">
-            <span>{formatRelativeTime(log.timestamp)}</span>
-          </Tooltip>
-        </TableCell>
+        {showTimestamp && (
+          <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
+            <Tooltip title={new Date(log.timestamp).toLocaleString()} placement="top">
+              <span>{formatRelativeTime(log.timestamp)}</span>
+            </Tooltip>
+          </TableCell>
+        )}
         <TableCell>
           <Chip
             label={log.severity}
@@ -601,7 +616,9 @@ function LogRow({ log, isExpanded, onToggle }: LogRowProps) {
             variant="outlined"
           />
         </TableCell>
-        <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{log.source}</TableCell>
+        {showSource && (
+          <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{log.source}</TableCell>
+        )}
         <TableCell>
           {actionLabel && (
             <Chip

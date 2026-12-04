@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useMemo } from 'react';
 import {
   Box,
   FormControl,
@@ -32,7 +32,13 @@ interface TrafficGraphsPageProps {
   config?: Record<string, unknown>;
 }
 
-export function TrafficGraphsPage({ config: _config }: TrafficGraphsPageProps = {}) {
+export function TrafficGraphsPage({ config }: TrafficGraphsPageProps = {}) {
+  const cfg = {
+    showInbound: (config?.showInbound as boolean) ?? true,
+    showOutbound: (config?.showOutbound as boolean) ?? true,
+    timeRange: (config?.timeRange as string) ?? '5m',
+    autoRefresh: (config?.autoRefresh as boolean) ?? true,
+  };
   const [selectedInterface, setSelectedInterface] = useState<string>('');
   const [dataPoints, setDataPoints] = useState<TrafficDataPoint[]>([]);
   const [interfaces, setInterfaces] = useState<string[]>([]);
@@ -102,7 +108,7 @@ export function TrafficGraphsPage({ config: _config }: TrafficGraphsPageProps = 
   usePolling({
     callback: pollCallback,
     intervalMs: POLL_INTERVAL_MS,
-    enabled: !isPaused,
+    enabled: !isPaused && cfg.autoRefresh,
   });
 
   const handleInterfaceChange = (iface: string) => {
@@ -116,6 +122,24 @@ export function TrafficGraphsPage({ config: _config }: TrafficGraphsPageProps = 
     previousCountersRef.current.clear();
     setIsLoading(true);
   };
+
+  const windowedData = useMemo(() => {
+    const minutesMap: Record<string, number> = { '5m': 5, '15m': 15, '1h': 60 };
+    const minutes = minutesMap[cfg.timeRange];
+    if (!minutes) return dataPoints;
+    const cutoff = Date.now() - minutes * 60 * 1000;
+    return dataPoints.filter((p) => p.timestamp >= cutoff);
+  }, [dataPoints, cfg.timeRange]);
+
+  const visibleData = useMemo(
+    () =>
+      windowedData.map((p) => ({
+        timestamp: p.timestamp,
+        inBytesPerSec: (cfg.showInbound ? p.inBytesPerSec : undefined) as number,
+        outBytesPerSec: (cfg.showOutbound ? p.outBytesPerSec : undefined) as number,
+      })),
+    [windowedData, cfg.showInbound, cfg.showOutbound],
+  );
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -165,7 +189,7 @@ export function TrafficGraphsPage({ config: _config }: TrafficGraphsPageProps = 
       )}
 
       <Paper sx={{ p: 2 }}>
-        <TrafficLineChart data={dataPoints} isLoading={isLoading} />
+        <TrafficLineChart data={visibleData} isLoading={isLoading} />
       </Paper>
     </Box>
   );
