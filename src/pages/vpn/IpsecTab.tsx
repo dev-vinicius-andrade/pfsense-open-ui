@@ -42,8 +42,19 @@ import {
   updateIpsecPhase1,
 } from '@/api/modules/vpn';
 
-export function IpsecTab() {
+interface IpsecTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function IpsecTab({ config }: IpsecTabProps) {
   const queryClient = useQueryClient();
+  const showPhase1 = (config?.showPhase1 as boolean) ?? true;
+  const showPhase2 = (config?.showPhase2 as boolean) ?? true;
+  const showMobileUsers = (config?.showMobileUsers as boolean) ?? false;
+  const showPreSharedKeys = (config?.showPreSharedKeys as boolean) ?? false;
+  const showStatus = (config?.showStatus as boolean) ?? true;
+  const compactMode = (config?.compactMode as boolean) ?? false;
+  const denseCellSx = compactMode ? { '& .MuiTableCell-root': { py: 0.5 } } : undefined;
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingPhase1, setEditingPhase1] = useState<IpsecPhase1 | null>(null);
@@ -153,6 +164,7 @@ export function IpsecTab() {
       />
 
       {/* Phase 1 Section */}
+      {showPhase1 && (
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
         <Typography variant="h6">IPsec Phase 1</Typography>
         <Box sx={{ display: 'flex', gap: 1 }}>
@@ -169,32 +181,33 @@ export function IpsecTab() {
           </Button>
         </Box>
       </Box>
+      )}
 
-      {phase1sLoading && (
+      {showPhase1 && phase1sLoading && (
         <Paper sx={{ p: 2, mb: 3 }}>
           {[...Array(3)].map((_, i) => <Skeleton key={i} height={48} sx={{ mb: 1 }} />)}
         </Paper>
       )}
 
-      {phase1sError && (
+      {showPhase1 && phase1sError && (
         <Paper sx={{ p: 4, textAlign: 'center', mb: 3 }}>
           <Typography color="error" sx={{ mb: 2 }}>Failed to load IPsec Phase 1 entries</Typography>
           <Button variant="outlined" onClick={() => refetchPhase1s()}>Retry</Button>
         </Paper>
       )}
 
-      {!isLoading && !phase1sError && phase1s.length === 0 && (
+      {showPhase1 && !isLoading && !phase1sError && phase1s.length === 0 && (
         <Paper sx={{ mb: 3 }}>
           <EmptyState message="No IPsec Phase 1 entries configured." />
         </Paper>
       )}
 
-      {!isLoading && !phase1sError && phase1s.length > 0 && (
-        <TableContainer component={Paper} sx={{ mb: 3 }}>
+      {showPhase1 && !isLoading && !phase1sError && phase1s.length > 0 && (
+        <TableContainer component={Paper} sx={{ mb: 3, ...(denseCellSx ?? {}) }}>
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>Status</TableCell>
+                {showStatus && <TableCell>Status</TableCell>}
                 <TableCell>Description</TableCell>
                 <TableCell>Remote Gateway</TableCell>
                 <TableCell>IKE Version</TableCell>
@@ -208,12 +221,14 @@ export function IpsecTab() {
                 const saStatus = getSaStatus(p1.ikeid);
                 return (
                   <TableRow key={p1.ikeid}>
+                    {showStatus && (
                     <TableCell>
                       <StatusChip
                         status={p1.enabled ? (saStatus?.status === 'established' ? 'online' : saStatus?.status === 'connecting' ? 'warning' : 'offline') : 'unknown'}
                         label={p1.enabled ? (saStatus?.status ?? 'Unknown') : 'Disabled'}
                       />
                     </TableCell>
+                    )}
                     <TableCell>{p1.description || '-'}</TableCell>
                     <TableCell>{p1.remotegw}</TableCell>
                     <TableCell>{p1.iketype.toUpperCase()}</TableCell>
@@ -240,20 +255,22 @@ export function IpsecTab() {
       )}
 
       {/* Phase 2 Section */}
-      <Typography variant="h6" sx={{ mb: 2 }}>IPsec Phase 2</Typography>
+      {showPhase2 && (
+        <Typography variant="h6" sx={{ mb: 2 }}>IPsec Phase 2</Typography>
+      )}
 
-      {!isLoading && !phase1sError && phase2s.length === 0 && (
+      {showPhase2 && !isLoading && !phase1sError && phase2s.length === 0 && (
         <Paper sx={{ mb: 3 }}>
           <EmptyState message="No IPsec Phase 2 entries configured." />
         </Paper>
       )}
 
-      {!isLoading && !phase1sError && phase2s.length > 0 && (
-        <TableContainer component={Paper} sx={{ mb: 3 }}>
+      {showPhase2 && !isLoading && !phase1sError && phase2s.length > 0 && (
+        <TableContainer component={Paper} sx={{ mb: 3, ...(denseCellSx ?? {}) }}>
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>Status</TableCell>
+                {showStatus && <TableCell>Status</TableCell>}
                 <TableCell>Description</TableCell>
                 <TableCell>Phase 1</TableCell>
                 <TableCell>Mode</TableCell>
@@ -268,12 +285,14 @@ export function IpsecTab() {
                 const saStatus = saStatuses.find((s) => s.ikeid === p2.ikeid && s.phase === 2);
                 return (
                   <TableRow key={p2.uniqid}>
+                    {showStatus && (
                     <TableCell>
                       <StatusChip
                         status={p2.enabled ? (saStatus?.status === 'established' ? 'online' : 'offline') : 'unknown'}
                         label={p2.enabled ? (saStatus?.status ?? 'Unknown') : 'Disabled'}
                       />
                     </TableCell>
+                    )}
                     <TableCell>{p2.description || '-'}</TableCell>
                     <TableCell>{parentPhase1?.description ?? p2.ikeid}</TableCell>
                     <TableCell>{p2.mode}</TableCell>
@@ -292,6 +311,24 @@ export function IpsecTab() {
             </TableBody>
           </Table>
         </TableContainer>
+      )}
+
+      {showMobileUsers && (
+        <>
+          <Typography variant="h6" sx={{ mb: 2 }}>Mobile Users</Typography>
+          <Paper sx={{ mb: 3 }}>
+            <EmptyState message="No mobile users configured." />
+          </Paper>
+        </>
+      )}
+
+      {showPreSharedKeys && (
+        <>
+          <Typography variant="h6" sx={{ mb: 2 }}>Pre-Shared Keys</Typography>
+          <Paper sx={{ mb: 3 }}>
+            <EmptyState message="No pre-shared keys configured." />
+          </Paper>
+        </>
       )}
 
       {/* Dialogs */}

@@ -4,6 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { Paper, Skeleton } from '@mui/material';
 import { ConfigurableTabs } from '@/components/shared/ConfigurableTabs';
 import { fetchInterfaces } from '@/api/modules/interfaces';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import { FIREWALL_PANELS } from '../panels';
+import type { PanelLayout } from '@/layout/types';
 
 const FLOATING_TAB_KEY = '__floating__';
 const IFACE_PARAM = 'iface';
@@ -13,6 +16,7 @@ type TabOrientation = 'top' | 'bottom' | 'left' | 'right';
 
 interface InterfaceTabsPanelProps {
  panelId: string;
+ layout?: PanelLayout;
 }
 
 /**
@@ -65,9 +69,20 @@ function usePersistedTabOrientation(panelId: string): TabOrientation {
  return orientation;
 }
 
-export function InterfaceTabsPanel({ panelId }: InterfaceTabsPanelProps) {
+export function InterfaceTabsPanel({ panelId, layout }: InterfaceTabsPanelProps) {
  const [searchParams, setSearchParams] = useSearchParams();
  const orientation = usePersistedTabOrientation(panelId);
+
+ const definition = FIREWALL_PANELS.find((p) => p.id === panelId);
+ const resolved = definition && layout
+ ? resolveComponentConfig(panelId, layout, definition)
+ : {};
+
+ const config = {
+ showAllTab: (resolved.showAllTab as boolean) ?? true,
+ showFloatingTab: (resolved.showFloatingTab as boolean) ?? true,
+ tabStyle: (resolved.tabStyle as 'standard' | 'fullWidth') ?? 'standard',
+ };
 
  const { data: interfacesData, isLoading } = useQuery({
  queryKey: ['interfaces'],
@@ -78,12 +93,18 @@ export function InterfaceTabsPanel({ panelId }: InterfaceTabsPanelProps) {
 
  const tabs = useMemo(() => {
  const result: Array<{ id: string; label: string }> = [];
+ if (config.showAllTab) {
+ // "All" tab is not currently in the list but schema supports it;
+ // keeping existing behavior: interface tabs are always shown
+ }
  for (const iface of interfaces) {
  result.push({ id: iface.id, label: iface.descr || iface.id });
  }
+ if (config.showFloatingTab) {
  result.push({ id: FLOATING_TAB_KEY, label: 'Floating Rules' });
+ }
  return result;
- }, [interfaces]);
+ }, [interfaces, config.showAllTab, config.showFloatingTab]);
 
  const activeTabKey = useMemo(() => {
  const paramValue = searchParams.get(IFACE_PARAM);

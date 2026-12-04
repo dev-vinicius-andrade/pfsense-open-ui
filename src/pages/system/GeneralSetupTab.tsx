@@ -53,7 +53,15 @@ const dnsSchema = z.object({
 type HostnameFormData = z.infer<typeof hostnameSchema>;
 type DnsFormData = z.infer<typeof dnsSchema>;
 
-export function GeneralSetupTab() {
+interface GeneralSetupTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
+  const showHostname = (config?.showHostname as boolean) ?? true;
+  const showDomain = (config?.showDomain as boolean) ?? true;
+  const showTimezone = (config?.showTimezone as boolean) ?? true;
+  const showDNS = (config?.showDNS as boolean) ?? true;
   const queryClient = useQueryClient();
 
   const hostnameQuery = useQuery({
@@ -151,11 +159,13 @@ export function GeneralSetupTab() {
   return (
     <Stack spacing={3}>
       {/* Hostname Section */}
+      {(showHostname || showDomain) && (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
           Hostname
         </Typography>
         <Stack spacing={2} component="form" onSubmit={hostnameForm.handleSubmit((data) => hostnameMutation.mutate(data))}>
+          {showHostname && (
           <Controller
             name="hostname"
             control={hostnameForm.control}
@@ -170,6 +180,8 @@ export function GeneralSetupTab() {
               />
             )}
           />
+          )}
+          {showDomain && (
           <Controller
             name="domain"
             control={hostnameForm.control}
@@ -184,6 +196,7 @@ export function GeneralSetupTab() {
               />
             )}
           />
+          )}
           <Box>
             <Button
               type="submit"
@@ -200,8 +213,10 @@ export function GeneralSetupTab() {
           </Box>
         </Stack>
       </Paper>
+      )}
 
       {/* Timezone Section */}
+      {showTimezone && (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
           Timezone
@@ -259,8 +274,10 @@ export function GeneralSetupTab() {
           </Box>
         </Stack>
       </Paper>
+      )}
 
       {/* DNS Section */}
+      {showDNS && (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
           DNS Settings
@@ -367,6 +384,7 @@ export function GeneralSetupTab() {
           </Box>
         </Stack>
       </Paper>
+      )}
     </Stack>
   );
 }

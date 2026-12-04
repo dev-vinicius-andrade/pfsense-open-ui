@@ -303,6 +303,21 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
     [resolvedPanels, commitLayoutChange],
   );
 
+  // Handle per-panel component config changes from PanelStyleEditor
+  const handleComponentConfigChange = useCallback(
+    (panelId: string, updates: Record<string, unknown>) => {
+      const updated = resolvedPanels.map((rp) => {
+        if (rp.definition.id !== panelId) return rp;
+        return {
+          ...rp,
+          layout: { ...rp.layout, componentConfig: { ...(rp.layout.componentConfig ?? {}), ...updates } },
+        };
+      });
+      commitLayoutChange(updated);
+    },
+    [resolvedPanels, commitLayoutChange],
+  );
+
   // Compute max z-index for selected/dragged panel elevation
   const maxZIndex = Math.max(0, ...visiblePanels.map((p) => p.layout.zIndex ?? 0));
 
@@ -398,17 +413,6 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
               onPanelLayoutChange={handlePanelLayoutChange}
             />
 
-            {/* Per-panel style editor when selected */}
-            {isSelected && (
-              <PanelStyleEditor
-                panelId={definition.id}
-                layout={layout}
-                definition={definition}
-                onStyleChange={handlePanelLayoutChange}
-                onClose={() => setSelectedPanelId(null)}
-              />
-            )}
-
             {/* Resize handles for non-locked panels */}
             {!(definition.locked || layout.runtimeLocked) && (
               <>
@@ -471,6 +475,22 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
           </Box>
         );
       })}
+
+      {/* Viewport-fixed style editor — independent from any panel */}
+      {selectedPanelId && (() => {
+        const selectedPanel = resolvedPanels.find((p) => p.definition.id === selectedPanelId);
+        if (!selectedPanel) return null;
+        return (
+          <PanelStyleEditor
+            panelId={selectedPanel.definition.id}
+            layout={selectedPanel.layout}
+            definition={selectedPanel.definition}
+            onStyleChange={handlePanelLayoutChange}
+            onComponentConfigChange={handleComponentConfigChange}
+            onClose={() => setSelectedPanelId(null)}
+          />
+        );
+      })()}
     </Box>
   );
 });

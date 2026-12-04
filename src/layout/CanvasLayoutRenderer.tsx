@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { PanelWrapper } from './PanelWrapper';
 import type { ResolvedPanel } from './usePagePanels';
@@ -13,6 +13,7 @@ interface CanvasLayoutRendererProps {
 
 const MOBILE_BREAKPOINT = 768;
 const CANVAS_PADDING_BOTTOM = 48;
+const PANEL_GAP = 16;
 
 function resolveWidth(width: number | string, containerWidth: number): number | string {
   if (typeof width === 'string') {
@@ -23,6 +24,77 @@ function resolveWidth(width: number | string, containerWidth: number): number | 
     return width;
   }
   return width;
+}
+
+/**
+ * Detects overlapping visible panels and auto-stacks them vertically
+ * when they share the same (x, y) origin. This prevents panels that
+ * are defined with identical default positions (e.g., tab-like pages
+ * where only one panel is meant to be visible) from stacking on top
+ * of each other when multiple are toggled visible simultaneously.
+ *
+ * In edit mode, overlapping is allowed so users can freely reposition.
+ */
+function resolveOverlaps(
+  panels: ResolvedPanel[],
+  _containerWidth: number,
+  isEditMode: boolean,
+): ResolvedPanel[] {
+  if (isEditMode || panels.length <= 1) return panels;
+
+  const visible = panels.filter((p) => p.layout.visible);
+  if (visible.length <= 1) return panels;
+
+  // Group panels by their (x, y) origin to detect overlaps
+  const positionGroups = new Map<string, ResolvedPanel[]>();
+  for (const p of visible) {
+    const key = `${p.layout.x},${p.layout.y}`;
+    let group = positionGroups.get(key);
+    if (!group) {
+      group = [];
+      positionGroups.set(key, group);
+    }
+    group.push(p);
+  }
+
+  // Check if any group has more than one panel (overlap detected)
+  let hasOverlap = false;
+  for (const group of positionGroups.values()) {
+    if (group.length > 1) {
+      hasOverlap = true;
+      break;
+    }
+  }
+
+  if (!hasOverlap) return panels;
+
+  // Auto-stack: sort visible panels by definition order and assign
+  // sequential y positions with gaps, preserving x and width
+  const sortedVisible = [...visible].sort((a, b) => {
+    // Maintain original array order for stable stacking
+    const aIdx = panels.indexOf(a);
+    const bIdx = panels.indexOf(b);
+    return aIdx - bIdx;
+  });
+
+  let currentY = 0;
+  const adjustedPositions = new Map<string, number>();
+
+  for (const p of sortedVisible) {
+    adjustedPositions.set(p.definition.id, currentY);
+    currentY += p.layout.height + PANEL_GAP;
+  }
+
+  // Return new array with adjusted positions for visible panels
+  return panels.map((p) => {
+    if (!p.layout.visible) return p;
+    const newY = adjustedPositions.get(p.definition.id);
+    if (newY === undefined || newY === p.layout.y) return p;
+    return {
+      ...p,
+      layout: { ...p.layout, y: newY },
+    };
+  });
 }
 
 function computeCanvasMinHeight(panels: ResolvedPanel[]): number {
@@ -46,7 +118,13 @@ export const CanvasLayoutRenderer = React.memo(function CanvasLayoutRenderer({
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
-  const visiblePanels = resolvedPanels.filter((p) => p.layout.visible);
+  // Auto-stack overlapping panels when not in edit mode
+  const adjustedPanels = useMemo(
+    () => resolveOverlaps(resolvedPanels, containerWidth, isEditMode),
+    [resolvedPanels, containerWidth, isEditMode],
+  );
+
+  const visiblePanels = adjustedPanels.filter((p) => p.layout.visible);
 
   if (isMobile || containerWidth < MOBILE_BREAKPOINT) {
     const sortedPanels = [...visiblePanels].sort((a, b) => a.layout.y - b.layout.y);

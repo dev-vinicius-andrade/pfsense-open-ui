@@ -18,7 +18,11 @@ import {
   type SshSettings,
 } from '@/api/modules/services';
 
-export function SshTab() {
+interface SshTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function SshTab({ config: _config }: SshTabProps = {}) {
   const queryClient = useQueryClient();
 
   const {

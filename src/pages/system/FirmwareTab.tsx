@@ -22,7 +22,12 @@ import {
   systemQueryKeys,
 } from '@/api/modules/system';
 
-export function FirmwareTab() {
+interface FirmwareTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function FirmwareTab({ config }: FirmwareTabProps) {
+  const showChangelog = (config?.showChangelog as boolean) ?? true;
   const queryClient = useQueryClient();
   const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
 
@@ -153,7 +158,7 @@ export function FirmwareTab() {
           </Alert>
         )}
 
-        {updateStatus?.changelog && (
+        {showChangelog && updateStatus?.changelog && (
           <Paper variant="outlined" sx={{ mt: 2, p: 2 }}>
             <Typography variant="subtitle2" gutterBottom>
               Changelog

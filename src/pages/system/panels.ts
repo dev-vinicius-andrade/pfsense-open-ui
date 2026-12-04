@@ -40,6 +40,14 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showHostname', label: 'Show Hostname', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showDomain', label: 'Show Domain', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showTimezone', label: 'Show Timezone', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showLanguage', label: 'Show Language', type: 'boolean', defaultValue: false, section: 'Display' },
+      { key: 'showWebGUI', label: 'Show WebGUI Settings', type: 'boolean', defaultValue: true, section: 'Sections' },
+      { key: 'showDNS', label: 'Show DNS Settings', type: 'boolean', defaultValue: true, section: 'Sections' },
+    ],
   },
   {
     id: 'users',
@@ -50,6 +58,12 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showGroups', label: 'Show Groups Tab', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showPrivileges', label: 'Show Privileges Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showLastLogin', label: 'Show Last Login Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'certificates',
@@ -60,6 +74,12 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showCAs', label: 'Show Certificate Authorities', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'showCertificates', label: 'Show Certificates', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'showExpiration', label: 'Show Expiration Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showIssuer', label: 'Show Issuer Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+    ],
   },
   {
     id: 'firmware',
@@ -70,6 +90,11 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showChangelog', label: 'Show Changelog', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showBranchSelector', label: 'Show Branch Selector', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showAutoUpdate', label: 'Show Auto-Update Option', type: 'boolean', defaultValue: true, section: 'Display' },
+    ],
   },
   {
     id: 'packages',
@@ -80,6 +105,12 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showVersion', label: 'Show Version Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showCategory', label: 'Show Category Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'tunables',
@@ -90,6 +121,11 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showDescription', label: 'Show Description Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showType', label: 'Show Type Column', type: 'boolean', defaultValue: false, section: 'Columns' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
   {
     id: 'diagnostics',
@@ -100,6 +136,12 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     category: 'settings',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showPing', label: 'Show Ping Tool', type: 'boolean', defaultValue: true, section: 'Tools' },
+      { key: 'showTraceroute', label: 'Show Traceroute Tool', type: 'boolean', defaultValue: true, section: 'Tools' },
+      { key: 'showDNSLookup', label: 'Show DNS Lookup Tool', type: 'boolean', defaultValue: true, section: 'Tools' },
+      { key: 'showPortProbe', label: 'Show Port Probe Tool', type: 'boolean', defaultValue: false, section: 'Tools' },
+    ],
   },
 ];
 

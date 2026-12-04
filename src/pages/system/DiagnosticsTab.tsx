@@ -32,7 +32,12 @@ const TerminalDiagnosticsTab = lazy(() =>
   import('@/components/terminal/TerminalDiagnosticsTab').then((m) => ({ default: m.TerminalDiagnosticsTab })),
 );
 
-export function DiagnosticsTab() {
+interface DiagnosticsTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function DiagnosticsTab({ config }: DiagnosticsTabProps) {
+  const showPing = (config?.showPing as boolean) ?? true;
   const queryClient = useQueryClient();
   const [pingHost, setPingHost] = useState('');
   const [pingOutput, setPingOutput] = useState<string | null>(null);
@@ -81,6 +86,7 @@ export function DiagnosticsTab() {
       </Suspense>
 
       {/* Ping Tool */}
+      {showPing && (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6" gutterBottom>
           Ping
@@ -126,6 +132,7 @@ export function DiagnosticsTab() {
           </Paper>
         )}
       </Paper>
+      )}
 
       {/* ARP Table */}
       <Paper sx={{ p: 3 }}>

@@ -24,7 +24,19 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
 const ROWS_PER_PAGE_OPTIONS = [25, 50, 100];
 
-export function StateTablePage() {
+interface StateTablePageProps {
+  config?: Record<string, unknown>;
+}
+
+export function StateTablePage({ config }: StateTablePageProps = {}) {
+  const cfg = {
+    showProtocol: (config?.showProtocol as boolean) ?? true,
+    showSource: (config?.showSource as boolean) ?? true,
+    showDestination: (config?.showDestination as boolean) ?? true,
+    showAge: (config?.showAge as boolean) ?? true,
+    showExpire: (config?.showExpire as boolean) ?? true,
+  };
+  const columnCount = 2 + (cfg.showProtocol ? 1 : 0) + (cfg.showSource ? 1 : 0) + (cfg.showDestination ? 1 : 0) + (cfg.showAge ? 1 : 0) + (cfg.showExpire ? 1 : 0);
   const [states, setStates] = useState<FirewallState[]>([]);
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(25);
@@ -118,19 +130,19 @@ export function StateTablePage() {
         <Table stickyHeader size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Protocol</TableCell>
-              <TableCell>Source</TableCell>
-              <TableCell>Destination</TableCell>
+              {cfg.showProtocol && <TableCell>Protocol</TableCell>}
+              {cfg.showSource && <TableCell>Source</TableCell>}
+              {cfg.showDestination && <TableCell>Destination</TableCell>}
               <TableCell>State</TableCell>
-              <TableCell align="right">Age (s)</TableCell>
-              <TableCell align="right">Expiry (s)</TableCell>
+              {cfg.showAge && <TableCell align="right">Age (s)</TableCell>}
+              {cfg.showExpire && <TableCell align="right">Expiry (s)</TableCell>}
               <TableCell align="center">Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
             {isLoading && states.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} align="center">
+                <TableCell colSpan={columnCount} align="center">
                   <Typography color="text.secondary" sx={{ py: 4 }}>
                     Loading state table...
                   </Typography>
@@ -138,7 +150,7 @@ export function StateTablePage() {
               </TableRow>
             ) : states.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} align="center">
+                <TableCell colSpan={columnCount} align="center">
                   <Typography color="text.secondary" sx={{ py: 4 }}>
                     No active states found
                   </Typography>
@@ -147,18 +159,24 @@ export function StateTablePage() {
             ) : (
               states.map((state) => (
                 <TableRow key={state.id} hover>
-                  <TableCell>
-                    <Chip label={state.protocol.toUpperCase()} size="small" variant="outlined" />
-                  </TableCell>
-                  <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
-                    {state.source}:{state['source-port']}
-                  </TableCell>
-                  <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
-                    {state.destination}:{state['dest-port']}
-                  </TableCell>
+                  {cfg.showProtocol && (
+                    <TableCell>
+                      <Chip label={state.protocol.toUpperCase()} size="small" variant="outlined" />
+                    </TableCell>
+                  )}
+                  {cfg.showSource && (
+                    <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                      {state.source}:{state['source-port']}
+                    </TableCell>
+                  )}
+                  {cfg.showDestination && (
+                    <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>
+                      {state.destination}:{state['dest-port']}
+                    </TableCell>
+                  )}
                   <TableCell>{state.state}</TableCell>
-                  <TableCell align="right">{state.age}</TableCell>
-                  <TableCell align="right">{state.expiry}</TableCell>
+                  {cfg.showAge && <TableCell align="right">{state.age}</TableCell>}
+                  {cfg.showExpire && <TableCell align="right">{state.expiry}</TableCell>}
                   <TableCell align="center">
                     <IconButton
                       size="small"

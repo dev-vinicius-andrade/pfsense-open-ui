@@ -25,7 +25,12 @@ import {
   type NtpSettings,
 } from '@/api/modules/services';
 
-export function NtpTab() {
+interface NtpTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function NtpTab({ config }: NtpTabProps = {}) {
+  const showTimeServers = (config?.showTimeServers as boolean | undefined) ?? true;
   const queryClient = useQueryClient();
 
   // --- Queries ---
@@ -165,6 +170,7 @@ export function NtpTab() {
       </Paper>
 
       {/* Time Servers */}
+      {showTimeServers && (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
           Time Servers
@@ -201,6 +207,7 @@ export function NtpTab() {
           </TableContainer>
         )}
       </Paper>
+      )}
     </Box>
   );
 }

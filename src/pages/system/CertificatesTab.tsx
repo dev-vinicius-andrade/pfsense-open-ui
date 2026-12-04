@@ -53,7 +53,14 @@ function getCertStatus(cert: Certificate): { label: string; color: 'success' | '
   return { label: 'Valid', color: 'success' };
 }
 
-export function CertificatesTab() {
+interface CertificatesTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function CertificatesTab({ config }: CertificatesTabProps) {
+  const showCertificates = (config?.showCertificates as boolean) ?? true;
+  const showIssuer = (config?.showIssuer as boolean) ?? true;
+  const showExpiration = (config?.showExpiration as boolean) ?? true;
   const queryClient = useQueryClient();
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Certificate | null>(null);
@@ -116,16 +123,16 @@ export function CertificatesTab() {
         <Paper><EmptyState message="No certificates found." /></Paper>
       )}
 
-      {!certsQuery.isLoading && !certsQuery.isError && certificates.length > 0 && (
+      {showCertificates && !certsQuery.isLoading && !certsQuery.isError && certificates.length > 0 && (
         <TableContainer component={Paper}>
           <Table size="small">
             <TableHead>
               <TableRow>
                 <TableCell>Name</TableCell>
-                <TableCell>Issuer</TableCell>
+                {showIssuer && <TableCell>Issuer</TableCell>}
                 <TableCell>Type</TableCell>
                 <TableCell>Valid From</TableCell>
-                <TableCell>Expires</TableCell>
+                {showExpiration && <TableCell>Expires</TableCell>}
                 <TableCell>Status</TableCell>
                 <TableCell align="right">Actions</TableCell>
               </TableRow>
@@ -136,12 +143,12 @@ export function CertificatesTab() {
                 return (
                   <TableRow key={cert.refid}>
                     <TableCell>{cert.descr || cert.refid}</TableCell>
-                    <TableCell>{cert.issuer || '-'}</TableCell>
+                    {showIssuer && <TableCell>{cert.issuer || '-'}</TableCell>}
                     <TableCell>
                       <Chip label={cert.type} size="small" variant="outlined" />
                     </TableCell>
                     <TableCell>{formatDate(cert.not_before)}</TableCell>
-                    <TableCell>{formatDate(cert.not_after)}</TableCell>
+                    {showExpiration && <TableCell>{formatDate(cert.not_after)}</TableCell>}
                     <TableCell>
                       <Chip label={status.label} color={status.color} size="small" />
                     </TableCell>

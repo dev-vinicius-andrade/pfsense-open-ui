@@ -123,7 +123,14 @@ function StaticMappingForm({
 
 // --- Main Component ---
 
-export function DhcpServerTab() {
+interface DhcpServerTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
+  const showLeases = (config?.showLeases as boolean | undefined) ?? true;
+  const showStaticMappings = (config?.showStaticMappings as boolean | undefined) ?? true;
+  const compactMode = (config?.compactMode as boolean | undefined) ?? false;
   const queryClient = useQueryClient();
   const [selectedInterface, setSelectedInterface] = useState('lan');
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
@@ -313,7 +320,7 @@ export function DhcpServerTab() {
         <Typography variant="h6" sx={{ mb: 2 }}>
           DHCP Server Settings
         </Typography>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: compactMode ? 1.5 : 2 }}>
           <FormControlLabel
             control={
               <Checkbox
@@ -369,7 +376,8 @@ export function DhcpServerTab() {
       </Paper>
 
       {/* Static Mappings */}
-      <Paper sx={{ p: 3 }}>
+      {showStaticMappings && (
+      <Paper sx={{ p: compactMode ? 2 : 3 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant="h6">Static Mappings</Typography>
           <Button
@@ -438,9 +446,11 @@ export function DhcpServerTab() {
           </TableContainer>
         )}
       </Paper>
+      )}
 
       {/* Active Leases */}
-      <Paper sx={{ p: 3 }}>
+      {showLeases && (
+      <Paper sx={{ p: compactMode ? 2 : 3 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant="h6">Active Leases</Typography>
           <Button
@@ -487,6 +497,7 @@ export function DhcpServerTab() {
           </TableContainer>
         )}
       </Paper>
+      )}
 
       {/* Static Mapping Dialog */}
       <Dialog

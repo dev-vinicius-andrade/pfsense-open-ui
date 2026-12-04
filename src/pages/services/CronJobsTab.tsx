@@ -146,7 +146,15 @@ function CronJobForm({ initialData, onSubmit, onCancel, isSubmitting }: CronJobF
 
 // --- Main Component ---
 
-export function CronJobsTab() {
+interface CronJobsTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function CronJobsTab({ config }: CronJobsTabProps = {}) {
+  const showSchedule = (config?.showSchedule as boolean | undefined) ?? true;
+  const showUser = (config?.showUser as boolean | undefined) ?? true;
+  const showCommand = (config?.showCommand as boolean | undefined) ?? true;
+  const compactMode = (config?.compactMode as boolean | undefined) ?? false;
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingJob, setEditingJob] = useState<CronJob | null>(null);
@@ -236,7 +244,7 @@ export function CronJobsTab() {
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      <Paper sx={{ p: 3 }}>
+      <Paper sx={{ p: compactMode ? 2 : 3 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant="h6">Cron Jobs</Typography>
           <Button
@@ -258,13 +266,17 @@ export function CronJobsTab() {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Minute</TableCell>
-                  <TableCell>Hour</TableCell>
-                  <TableCell>Day</TableCell>
-                  <TableCell>Month</TableCell>
-                  <TableCell>Weekday</TableCell>
-                  <TableCell>Command</TableCell>
-                  <TableCell>User</TableCell>
+                  {showSchedule && (
+                    <>
+                      <TableCell>Minute</TableCell>
+                      <TableCell>Hour</TableCell>
+                      <TableCell>Day</TableCell>
+                      <TableCell>Month</TableCell>
+                      <TableCell>Weekday</TableCell>
+                    </>
+                  )}
+                  {showCommand && <TableCell>Command</TableCell>}
+                  {showUser && <TableCell>User</TableCell>}
                   <TableCell>Description</TableCell>
                   <TableCell align="right">Actions</TableCell>
                 </TableRow>
@@ -272,17 +284,23 @@ export function CronJobsTab() {
               <TableBody>
                 {cronJobs.map((job) => (
                   <TableRow key={job.id}>
-                    <TableCell>{job.minute}</TableCell>
-                    <TableCell>{job.hour}</TableCell>
-                    <TableCell>{job.day_of_month}</TableCell>
-                    <TableCell>{job.month}</TableCell>
-                    <TableCell>{job.day_of_week}</TableCell>
-                    <TableCell>
-                      <Typography variant="body2" noWrap sx={{ maxWidth: 200 }} title={job.command}>
-                        {job.command}
-                      </Typography>
-                    </TableCell>
-                    <TableCell>{job.user}</TableCell>
+                    {showSchedule && (
+                      <>
+                        <TableCell>{job.minute}</TableCell>
+                        <TableCell>{job.hour}</TableCell>
+                        <TableCell>{job.day_of_month}</TableCell>
+                        <TableCell>{job.month}</TableCell>
+                        <TableCell>{job.day_of_week}</TableCell>
+                      </>
+                    )}
+                    {showCommand && (
+                      <TableCell>
+                        <Typography variant="body2" noWrap sx={{ maxWidth: 200 }} title={job.command}>
+                          {job.command}
+                        </Typography>
+                      </TableCell>
+                    )}
+                    {showUser && <TableCell>{job.user}</TableCell>}
                     <TableCell>{job.description || '-'}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       <Tooltip title="Edit">

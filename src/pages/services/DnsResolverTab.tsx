@@ -131,7 +131,13 @@ function HostOverrideForm({
 
 // --- Main Component ---
 
-export function DnsResolverTab() {
+interface DnsResolverTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
+  const showHostOverrides = (config?.showHostOverrides as boolean | undefined) ?? true;
+  const compactMode = (config?.compactMode as boolean | undefined) ?? false;
   const queryClient = useQueryClient();
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [overrideDialogOpen, setOverrideDialogOpen] = useState(false);
@@ -274,7 +280,7 @@ export function DnsResolverTab() {
         <Typography variant="h6" sx={{ mb: 2 }}>
           DNS Resolver Settings
         </Typography>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: compactMode ? 1.5 : 2 }}>
           <FormControlLabel
             control={
               <Checkbox
@@ -343,7 +349,8 @@ export function DnsResolverTab() {
       </Paper>
 
       {/* Host Overrides */}
-      <Paper sx={{ p: 3 }}>
+      {showHostOverrides && (
+      <Paper sx={{ p: compactMode ? 2 : 3 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
           <Typography variant="h6">Host Overrides</Typography>
           <Button
@@ -412,6 +419,8 @@ export function DnsResolverTab() {
           </TableContainer>
         )}
       </Paper>
+
+      )}
 
       {/* Host Override Dialog */}
       <Dialog

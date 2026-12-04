@@ -1,0 +1,5 @@
+{
+  "env": {
+    "CLAUDE_ENABLE_STREAM_WATCHDOG": "1"
+  }
+}

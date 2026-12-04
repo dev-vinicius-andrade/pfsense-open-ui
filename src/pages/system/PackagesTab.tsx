@@ -15,7 +15,14 @@ import {
 import { EmptyState } from '@/components/shared/EmptyState';
 import { fetchPackages, systemQueryKeys } from '@/api/modules/system';
 
-export function PackagesTab() {
+interface PackagesTabProps {
+  config?: Record<string, unknown>;
+}
+
+export function PackagesTab({ config }: PackagesTabProps) {
+  const showVersion = (config?.showVersion as boolean) ?? true;
+  const showCategory = (config?.showCategory as boolean) ?? true;
+  const showDescription = (config?.showDescription as boolean) ?? true;
   const packagesQuery = useQuery({
     queryKey: systemQueryKeys.packages,
     queryFn: fetchPackages,
@@ -53,9 +60,9 @@ export function PackagesTab() {
         <TableHead>
           <TableRow>
             <TableCell>Name</TableCell>
-            <TableCell>Version</TableCell>
-            <TableCell>Category</TableCell>
-            <TableCell>Summary</TableCell>
+            {showVersion && <TableCell>Version</TableCell>}
+            {showCategory && <TableCell>Category</TableCell>}
+            {showDescription && <TableCell>Summary</TableCell>}
             <TableCell>Maintainer</TableCell>
           </TableRow>
         </TableHead>
@@ -71,13 +78,15 @@ export function PackagesTab() {
                   pkg.name
                 )}
               </TableCell>
-              <TableCell>{pkg.version}</TableCell>
-              <TableCell>{pkg.category || '-'}</TableCell>
+              {showVersion && <TableCell>{pkg.version}</TableCell>}
+              {showCategory && <TableCell>{pkg.category || '-'}</TableCell>}
+              {showDescription && (
               <TableCell>
                 <Typography variant="body2" noWrap sx={{ maxWidth: 300 }}>
                   {pkg.summary || '-'}
                 </Typography>
               </TableCell>
+              )}
               <TableCell>{pkg.maintainer || '-'}</TableCell>
             </TableRow>
           ))}
