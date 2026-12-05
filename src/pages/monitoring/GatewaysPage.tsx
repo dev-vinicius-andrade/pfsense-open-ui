@@ -42,7 +42,13 @@ export function GatewaysPage({ config: _config }: GatewaysPageProps = {}) {
   const pollCallback = useCallback(async () => {
     try {
       const response = await fetchGateways();
-      const entries = response.data ?? [];
+      // Defensive: data may arrive as { items: [...] } or a plain array
+      const payload = response.data;
+      const entries: GatewayStatus[] = Array.isArray(payload)
+        ? payload
+        : Array.isArray((payload as { items?: GatewayStatus[] } | undefined)?.items)
+          ? (payload as { items: GatewayStatus[] }).items
+          : [];
 
       for (const gw of entries) {
         const history = latencyHistoryRef.current.get(gw.name) ?? [];

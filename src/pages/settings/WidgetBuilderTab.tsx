@@ -45,6 +45,11 @@ import DashboardIcon from '@mui/icons-material/Dashboard';
 import CodeIcon from '@mui/icons-material/Code';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import type { CustomWidget, ConfigWidget, TemplateWidget } from '@/config/schema';
+import {
+  validateTemplateContent,
+  validateDuplicateTitle,
+  TEMPLATE_MAX_SIZE,
+} from '@/pages/dashboard/widgetValidation';
 import { useConfigStore } from '@/stores/configStore';
 import {
   DATA_SOURCE_REGISTRY,
@@ -98,6 +103,8 @@ interface TemplateFormValues {
 
 const REFRESH_INTERVALS = [5, 10, 15, 30, 60, 120, 300] as const;
 
+const EMPTY_WIDGETS: CustomWidget[] = [];
+
 const DISPLAY_TYPES: { value: ConfigWidget['displayType']; label: string }[] = [
   { value: 'gauge', label: 'Gauge' },
   { value: 'stat-card', label: 'Stat Card' },
@@ -119,7 +126,6 @@ const ACCENT_COLORS = [
   '#ec407a', // pink
 ];
 
-const TEMPLATE_MAX_SIZE = 10240;
 const CSS_MAX_SIZE = 5120;
 const MAX_API_ENDPOINTS = 5;
 
@@ -145,8 +151,17 @@ const MOCK_PREVIEW_DATA: Record<string, unknown> = {
 // Validation Schemas
 // ---------------------------------------------------------------------------
 
-const configFormSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
+const makeConfigFormSchema = (existingTitles: string[]) =>
+  z.object({
+    title: z
+      .string()
+      .min(1, 'Title is required')
+      .superRefine((value, ctx) => {
+        const duplicate = validateDuplicateTitle(value, existingTitles);
+        if (duplicate) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: duplicate });
+        }
+      }),
   description: z.string(),
   dataSource: z.string().min(1, 'Data source is required'),
   displayType: z.enum([
@@ -158,20 +173,36 @@ const configFormSchema = z.object({
     apiField: z.string(),
     displayField: z.string(),
   })),
-  thresholds: z.array(z.object({
-    value: z.number(),
-    color: z.string(),
-    label: z.string(),
-  })),
-});
+    thresholds: z.array(z.object({
+      value: z.number(),
+      color: z.string(),
+      label: z.string(),
+    })),
+  });
 
-const templateFormSchema = z.object({
-  title: z.string().min(1, 'Title is required'),
-  description: z.string(),
-  template: z.string().min(1, 'Template is required').max(TEMPLATE_MAX_SIZE),
-  css: z.string().max(CSS_MAX_SIZE),
-  apiEndpoints: z.array(z.string()).max(MAX_API_ENDPOINTS),
-});
+const makeTemplateFormSchema = (existingTitles: string[]) =>
+  z.object({
+    title: z
+      .string()
+      .min(1, 'Title is required')
+      .superRefine((value, ctx) => {
+        const duplicate = validateDuplicateTitle(value, existingTitles);
+        if (duplicate) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message: duplicate });
+        }
+      }),
+    description: z.string(),
+    template: z
+      .string()
+      .min(1, 'Template is required')
+      .superRefine((value, ctx) => {
+        for (const message of validateTemplateContent(value)) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+        }
+      }),
+    css: z.string().max(CSS_MAX_SIZE),
+    apiEndpoints: z.array(z.string()).max(MAX_API_ENDPOINTS),
+  });
 
 // ---------------------------------------------------------------------------
 // Helper: generate unique ID
@@ -354,11 +385,12 @@ function WidgetListView({ widgets, onAdd, onEdit, onDelete }: WidgetListViewProp
 
 interface ConfigWidgetFormProps {
   initialValues?: ConfigWidget;
+  existingTitles: string[];
   onSave: (values: ConfigFormValues) => void;
   onCancel: () => void;
 }
 
-function ConfigWidgetForm({ initialValues, onSave, onCancel }: ConfigWidgetFormProps) {
+function ConfigWidgetForm({ initialValues, existingTitles, onSave, onCancel }: ConfigWidgetFormProps) {
   const defaultValues: ConfigFormValues = {
     title: initialValues?.title ?? '',
     description: initialValues?.description ?? '',
@@ -380,7 +412,7 @@ function ConfigWidgetForm({ initialValues, onSave, onCancel }: ConfigWidgetFormP
   };
 
   const { control, handleSubmit, watch, formState: { errors, isValid } } = useForm<ConfigFormValues>({
-    resolver: zodResolver(configFormSchema),
+    resolver: zodResolver(makeConfigFormSchema(existingTitles)),
     defaultValues,
     mode: 'onChange',
   });
@@ -739,11 +771,12 @@ function ConfigWidgetForm({ initialValues, onSave, onCancel }: ConfigWidgetFormP
 
 interface TemplateWidgetFormProps {
   initialValues?: TemplateWidget;
+  existingTitles: string[];
   onSave: (values: TemplateFormValues) => void;
   onCancel: () => void;
 }
 
-function TemplateWidgetForm({ initialValues, onSave, onCancel }: TemplateWidgetFormProps) {
+function TemplateWidgetForm({ initialValues, existingTitles, onSave, onCancel }: TemplateWidgetFormProps) {
   const defaultValues: TemplateFormValues = {
     title: initialValues?.title ?? '',
     description: initialValues?.description ?? '',
@@ -753,7 +786,7 @@ function TemplateWidgetForm({ initialValues, onSave, onCancel }: TemplateWidgetF
   };
 
   const { control, handleSubmit, watch, formState: { errors, isValid } } = useForm<TemplateFormValues>({
-    resolver: zodResolver(templateFormSchema),
+    resolver: zodResolver(makeTemplateFormSchema(existingTitles)),
     defaultValues,
     mode: 'onChange',
   });
@@ -966,7 +999,8 @@ function TemplateWidgetForm({ initialValues, onSave, onCancel }: TemplateWidgetF
 // ---------------------------------------------------------------------------
 
 export function WidgetBuilderTab() {
-  const customWidgets = useConfigStore((s) => s.config.dashboard.customWidgets ?? []);
+  const customWidgetsState = useConfigStore((s) => s.config.dashboard.customWidgets);
+  const customWidgets = customWidgetsState ?? EMPTY_WIDGETS;
   const addCustomWidget = useConfigStore((s) => s.addCustomWidget);
   const updateCustomWidget = useConfigStore((s) => s.updateCustomWidget);
   const removeCustomWidget = useConfigStore((s) => s.removeCustomWidget);
@@ -1192,6 +1226,11 @@ export function WidgetBuilderTab() {
     );
   }
 
+  // Titles of the other widgets, used for duplicate-title detection
+  const otherWidgetTitles = customWidgets
+    .filter((w) => w.id !== editingWidget?.id)
+    .map((w) => w.title);
+
   // Create or Edit mode (config widgets or raw template editing)
   return (
     <Box>
@@ -1267,12 +1306,14 @@ export function WidgetBuilderTab() {
       {selectedType === 'config' ? (
         <ConfigWidgetForm
           initialValues={editingWidget?.type === 'config' ? editingWidget : undefined}
+          existingTitles={otherWidgetTitles}
           onSave={handleSaveConfig}
           onCancel={handleCancel}
         />
       ) : (
         <TemplateWidgetForm
           initialValues={editingWidget?.type === 'template' ? editingWidget : undefined}
+          existingTitles={otherWidgetTitles}
           onSave={handleSaveTemplateRaw}
           onCancel={handleCancel}
         />

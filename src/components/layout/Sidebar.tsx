@@ -195,7 +195,7 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
         justifyContent: collapsed ? 'center' : 'initial',
         borderLeft: isActive ? '4px solid' : '4px solid transparent',
         borderColor: isActive ? 'primary.main' : 'transparent',
-        transition: 'background-color 200ms ease, transform 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease',
+        transition: 'background-color 150ms ease, transform 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease',
         '&:hover': {
           backgroundColor: 'action.hover',
           opacity: 0.92,
@@ -229,7 +229,7 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
           mr: collapsed ? 0 : 1.5,
           justifyContent: 'center',
           color: isActive ? 'primary.contrastText' : 'text.secondary',
-          transition: 'color 200ms ease',
+          transition: 'color 150ms ease',
         }}
       >
         <IconComponent fontSize="small" />
