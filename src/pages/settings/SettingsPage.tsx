@@ -42,6 +42,7 @@ import { DEFAULT_NAV_ITEMS } from '@/components/layout/navConfig';
 import { PAGE_REGISTRY, getPagesByCategory, getPageById } from '@/components/layout/pageRegistry';
 import { ThemePreviewCard } from './ThemePreviewCard';
 import { WidgetBuilderTab } from './WidgetBuilderTab';
+import { TomlConfigTab } from './TomlConfigTab';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
 
@@ -78,6 +79,7 @@ const SETTINGS_TABS = [
   { id: 'navigation', label: 'Navigation' },
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'custom-widgets', label: 'Custom Widgets' },
+  { id: 'toml', label: 'Config (TOML)' },
 ] as const;
 
 type SettingsTabId = (typeof SETTINGS_TABS)[number]['id'];
@@ -768,6 +770,7 @@ export function SettingsPage() {
     navigation: renderNavigationTab(),
     dashboard: renderDashboardTab(),
     'custom-widgets': renderCustomWidgetsTab(),
+    toml: <TomlConfigTab />,
   };
 
   return (
