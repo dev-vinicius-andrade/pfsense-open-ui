@@ -41,7 +41,6 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     componentConfigSchema: [
       { key: 'showLeases', label: 'Show Active Leases', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'showStaticMappings', label: 'Show Static Mappings', type: 'boolean', defaultValue: true, section: 'Display' },
-      { key: 'showPoolRange', label: 'Show Pool Range', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
   },
@@ -56,8 +55,6 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     minHeight: 200,
     componentConfigSchema: [
       { key: 'showHostOverrides', label: 'Show Host Overrides', type: 'boolean', defaultValue: true, section: 'Display' },
-      { key: 'showDomainOverrides', label: 'Show Domain Overrides', type: 'boolean', defaultValue: false, section: 'Display' },
-      { key: 'showAccessLists', label: 'Show Access Lists', type: 'boolean', defaultValue: false, section: 'Display' },
       { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
   },
@@ -72,7 +69,6 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     minHeight: 200,
     componentConfigSchema: [
       { key: 'showHostOverrides', label: 'Show Host Overrides', type: 'boolean', defaultValue: true, section: 'Display' },
-      { key: 'showDomainOverrides', label: 'Show Domain Overrides', type: 'boolean', defaultValue: false, section: 'Display' },
       { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
   },
@@ -87,8 +83,6 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     minHeight: 200,
     componentConfigSchema: [
       { key: 'showTimeServers', label: 'Show Time Servers', type: 'boolean', defaultValue: true, section: 'Display' },
-      { key: 'showStatus', label: 'Show Sync Status', type: 'boolean', defaultValue: true, section: 'Display' },
-      { key: 'showAdvanced', label: 'Show Advanced Settings', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
   },
   {
@@ -101,8 +95,6 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [
-      { key: 'showAuthorizedKeys', label: 'Show Authorized Keys', type: 'boolean', defaultValue: true, section: 'Display' },
-      { key: 'showAdvanced', label: 'Show Advanced Settings', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
   },
   {

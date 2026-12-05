@@ -67,8 +67,6 @@ export const MONITORING_PANELS: PanelDefinition[] = [
     componentConfigSchema: [
       { key: 'showTimestamp', label: 'Show Timestamp', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showSource', label: 'Show Source', type: 'boolean', defaultValue: true, section: 'Columns' },
-      { key: 'showDestination', label: 'Show Destination', type: 'boolean', defaultValue: true, section: 'Columns' },
-      { key: 'showProtocol', label: 'Show Protocol', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'autoScroll', label: 'Auto Scroll', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'maxEntries', label: 'Max Entries', type: 'number', defaultValue: 100, min: 10, max: 1000, step: 10, section: 'Display' },
     ],
@@ -88,7 +86,6 @@ export const MONITORING_PANELS: PanelDefinition[] = [
       { key: 'showDestination', label: 'Show Destination Column', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showAge', label: 'Show Age Column', type: 'boolean', defaultValue: false, section: 'Columns' },
       { key: 'showExpire', label: 'Show Expire Column', type: 'boolean', defaultValue: false, section: 'Columns' },
-      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
   },
 ];
