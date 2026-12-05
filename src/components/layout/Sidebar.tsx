@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Drawer,
@@ -12,18 +12,21 @@ import {
   Divider,
   IconButton,
   Tooltip,
+  Button,
   useMediaQuery,
   useTheme,
 } from '@mui/material';
 import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import SecurityIcon from '@mui/icons-material/Security';
 import DashboardIcon from '@mui/icons-material/Dashboard';
+import AddIcon from '@mui/icons-material/Add';
 import { useUiStore } from '@/stores/uiStore';
 import { useConfigStore } from '@/stores/configStore';
 import { DEFAULT_NAV_ITEMS } from './navConfig';
 import { getIcon } from './iconRegistry';
 import { getPageById } from './pageRegistry';
 import { PRESETS } from '@/theme/presets';
+import { NewPageDialog } from '@/pages/custom/NewPageDialog';
 
 export const DRAWER_WIDTH = 260;
 
@@ -318,6 +321,58 @@ function SectionLabel({ children, visible }: SectionLabelProps) {
  * Used directly in AppShell for desktop (no Drawer wrapper)
  * and inside a Drawer for mobile overlay.
  */
+/** User-created pages section with "New page" button and list of custom pages. */
+function MyPagesSection({ showLabels, onNavigate, collapsed }: {
+ showLabels: boolean;
+ onNavigate: (path: string) => void;
+ collapsed: boolean;
+}) {
+ const [dialogOpen, setDialogOpen] = useState(false);
+ const customPages = useConfigStore((s) => s.config.customPages ?? []);
+ const location = useLocation();
+
+ return (
+ <>
+ <Box sx={{ px: 1, py: 0.5 }}>
+ <SectionLabel visible={showLabels}>My Pages</SectionLabel>
+ {customPages.length > 0 && (
+ <List sx={{ py: 0.5 }}>
+ {customPages.map((page) => (
+ <NavEntry
+ key={`mypage-${page.id}`}
+ label={page.title}
+ iconKey={page.icon}
+ isActive={location.pathname === `/p/${page.id}`}
+ onClick={() => onNavigate(`/p/${page.id}`)}
+ collapsed={collapsed}
+ />
+ ))}
+ </List>
+ )}
+ {showLabels && (
+ <Button
+ size="small"
+ startIcon={<AddIcon />}
+ onClick={() => setDialogOpen(true)}
+ sx={{ mt: 0.5, ml: 1 }}
+ >
+ New page
+ </Button>
+ )}
+ {!showLabels && !collapsed && (
+ <Tooltip title="New page">
+ <IconButton size="small" onClick={() => setDialogOpen(true)} sx={{ ml: 1 }}>
+ <AddIcon fontSize="small" />
+ </IconButton>
+ </Tooltip>
+ )}
+ </Box>
+ <Divider sx={{ my: 1 }} />
+ <NewPageDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onSaved={(page) => { useConfigStore.getState().addCustomPage(page); setDialogOpen(false); }} />
+ </>
+ );
+}
+
 export function SidebarContent({ showLabels, onNavigate, collapsed }: {
   showLabels: boolean;
   onNavigate: (path: string) => void;
@@ -388,6 +443,9 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
           <Divider sx={{ my: 1 }} />
         </>
       )}
+
+      {/* User-created pages section */}
+      <MyPagesSection showLabels={showLabels} onNavigate={onNavigate} collapsed={collapsed} />
 
       {/* Main navigation */}
       <SectionLabel visible={showLabels}>Navigation</SectionLabel>
