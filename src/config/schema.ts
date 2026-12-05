@@ -133,6 +133,13 @@ const pageLayoutSchema = z.object({
   panels: z.array(panelLayoutSchema),
 });
 
+/** User-created page rendered at /p/<id> by a generic LayoutBuilder route. */
+export const customPageSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,47}$/),
+  title: z.string().min(1).max(64),
+  icon: z.string().default('Dashboard'),
+});
+
 const defaultsSchema = z.object({
   landingPage: z.string().default('/dashboard'),
 });
@@ -144,6 +151,9 @@ export const configSchema = z.object({
   dashboard: dashboardSchema.default(() => ({})),
   defaults: defaultsSchema.default(() => ({ landingPage: '/dashboard' })),
   layouts: z.record(z.string(), pageLayoutSchema).optional(),
+  customPages: z.array(customPageSchema).optional(),
 });
+
+export type CustomPage = z.infer<typeof customPageSchema>;
 
 export type AppConfig = z.infer<typeof configSchema>;
