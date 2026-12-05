@@ -43,6 +43,8 @@ import { PAGE_REGISTRY, getPagesByCategory, getPageById } from '@/components/lay
 import { ThemePreviewCard } from './ThemePreviewCard';
 import { WidgetBuilderTab } from './WidgetBuilderTab';
 import { TomlConfigTab } from './TomlConfigTab';
+import { PacksTab } from './PacksTab';
+import { GalleryTab } from './GalleryTab';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
 
@@ -79,6 +81,8 @@ const SETTINGS_TABS = [
   { id: 'navigation', label: 'Navigation' },
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'custom-widgets', label: 'Custom Widgets' },
+  { id: 'packs', label: 'Layout Packs' },
+  { id: 'gallery', label: 'Gallery' },
   { id: 'toml', label: 'Config (TOML)' },
 ] as const;
 
@@ -770,6 +774,8 @@ export function SettingsPage() {
     navigation: renderNavigationTab(),
     dashboard: renderDashboardTab(),
     'custom-widgets': renderCustomWidgetsTab(),
+    packs: <PacksTab />,
+    gallery: <GalleryTab />,
     toml: <TomlConfigTab />,
   };
 
