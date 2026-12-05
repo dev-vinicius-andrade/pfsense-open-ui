@@ -23,6 +23,7 @@ import { DhcpLeasesPage } from '@/pages/services/DhcpLeasesPage';
 import { DhcpStaticMappingsPage } from '@/pages/services/DhcpStaticMappingsPage';
 import { ArpTablePage } from '@/pages/system/ArpTablePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
+import { CustomPage } from '@/pages/custom/CustomPage';
 
 const isDemo = import.meta.env.VITE_DEMO_MODE === 'true';
 const basename = isDemo ? '/pfsense-open-ui' : '/';
@@ -161,6 +162,11 @@ export const router = createBrowserRouter(
               path: 'ui-preferences',
               element: <SettingsPage />,
               handle: { breadcrumb: 'UI Preferences' },
+            },
+            {
+              path: 'p/:pageId',
+              element: <CustomPage />,
+              handle: { breadcrumb: 'My pages' },
             },
             {
               path: '*',

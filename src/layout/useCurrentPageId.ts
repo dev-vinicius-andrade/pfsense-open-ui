@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
+import { customPageId } from './contracts';
+
+const CUSTOM_PAGE_PATH = /^\/p\/([^/]+)\/?$/;
 
 /**
  * Maps URL path prefixes to page IDs used in the panel registry.
@@ -36,6 +39,12 @@ export function useCurrentPageId(): string | undefined {
 
   return useMemo(() => {
     const pathname = location.pathname;
+
+    // User-created pages: /p/<id> → custom:<id>
+    const customMatch = CUSTOM_PAGE_PATH.exec(pathname);
+    if (customMatch) {
+      return customPageId(decodeURIComponent(customMatch[1]));
+    }
 
     // Try exact match first
     if (PATH_TO_PAGE_ID[pathname]) {

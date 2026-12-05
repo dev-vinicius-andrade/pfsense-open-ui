@@ -1,8 +1,19 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AppConfig, CustomWidget, TemplateWidget } from '@/config/schema';
+import type { AppConfig, CustomPage, CustomWidget, TemplateWidget } from '@/config/schema';
 import { defaultConfig } from '@/config/defaults';
 import type { CustomPanelTemplate } from '@/designer/types';
+import { customPageId } from '@/layout/contracts';
+
+const LAYOUT_STORAGE_PREFIX = 'pfsense-layout-';
+
+function removeCustomPageLayout(id: string): void {
+  try {
+    localStorage.removeItem(`${LAYOUT_STORAGE_PREFIX}${customPageId(id)}`);
+  } catch {
+    // Storage may be unavailable (private mode); the page entry is still removed.
+  }
+}
 
 interface ConfigState {
   config: AppConfig;
@@ -15,6 +26,12 @@ interface ConfigState {
   removeCustomWidget: (id: string) => void;
   reorderCustomWidgets: (ids: string[]) => void;
   saveTemplateAsWidget: (template: CustomPanelTemplate) => void;
+  /** Appends a page; ignored when a page with the same id already exists. */
+  addCustomPage: (page: CustomPage) => void;
+  /** Updates title/icon of a page. The id is immutable. */
+  updateCustomPage: (id: string, updates: Partial<Omit<CustomPage, 'id'>>) => void;
+  /** Removes a page and its stored layout. */
+  removeCustomPage: (id: string) => void;
   resetToDefaults: () => void;
 }
 
@@ -130,6 +147,30 @@ export const useConfigStore = create<ConfigState>()(
             },
           };
         }),
+      addCustomPage: (page) =>
+        set((state) => {
+          const pages = state.config.customPages ?? [];
+          if (pages.some((p) => p.id === page.id)) return state;
+          return { config: { ...state.config, customPages: [...pages, page] } };
+        }),
+      updateCustomPage: (id, updates) =>
+        set((state) => ({
+          config: {
+            ...state.config,
+            customPages: (state.config.customPages ?? []).map((p) =>
+              p.id === id ? { ...p, ...updates, id: p.id } : p,
+            ),
+          },
+        })),
+      removeCustomPage: (id) => {
+        removeCustomPageLayout(id);
+        set((state) => ({
+          config: {
+            ...state.config,
+            customPages: (state.config.customPages ?? []).filter((p) => p.id !== id),
+          },
+        }));
+      },
       resetToDefaults: () => set({ config: defaultConfig }),
     }),
     {
