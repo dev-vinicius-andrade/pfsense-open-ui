@@ -22,6 +22,7 @@ import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { DhcpLeasesPage } from '@/pages/services/DhcpLeasesPage';
 import { DhcpStaticMappingsPage } from '@/pages/services/DhcpStaticMappingsPage';
 import { ArpTablePage } from '@/pages/system/ArpTablePage';
+import { NotFoundPage } from '@/pages/NotFoundPage';
 
 const isDemo = import.meta.env.VITE_DEMO_MODE === 'true';
 const basename = isDemo ? '/pfsense-open-ui' : '/';
@@ -59,6 +60,10 @@ export const router = createBrowserRouter(
                   index: true,
                   element: <FirewallRulesPage />,
                   handle: { breadcrumb: 'Rules' },
+                },
+                {
+                  path: 'rules',
+                  element: <Navigate to="/firewall" replace />,
                 },
                 {
                   path: 'aliases',
@@ -157,9 +162,15 @@ export const router = createBrowserRouter(
               element: <SettingsPage />,
               handle: { breadcrumb: 'UI Preferences' },
             },
+            {
+              path: '*',
+              element: <NotFoundPage />,
+              handle: { breadcrumb: 'Not Found' },
+            },
           ],
         },
       ],
+      errorElement: <NotFoundPage />,
     },
   ],
   { basename },
