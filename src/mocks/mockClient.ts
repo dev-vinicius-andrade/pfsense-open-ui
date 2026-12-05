@@ -37,7 +37,7 @@ const ok = <T>(data: T): MockResponse => ({ status: 'ok', data });
 const ROUTES: Record<string, () => MockResponse> = {
   // Status endpoints
   'GET /api/v2/status/system': () => ok(MOCK_SYSTEM_STATUS),
-  'GET /api/v2/status/gateways': () => ok({ items: MOCK_GATEWAYS }),
+  'GET /api/v2/status/gateways': () => ok(MOCK_GATEWAYS),
   'GET /api/v2/status/interfaces': () => ok({ items: MOCK_INTERFACES }),
   'GET /api/v2/status/services': () => ok({ items: MOCK_SERVICES }),
   'GET /api/v2/system/version': () => ok({ version: MOCK_SYSTEM_STATUS.version, platform: MOCK_SYSTEM_STATUS.platform, build_date: '2024-11-01', branch: 'RELENG_2_9_0' }),

@@ -62,8 +62,12 @@ function widgetToTemplate(widget: TemplateWidget): CustomPanelTemplate {
   };
 }
 
+/** Stable module-level fallback so the store selector never allocates per render. */
+const EMPTY_WIDGETS: TemplateWidget[] = [];
+
 export function TemplateGallery({ onLoad, onDuplicate, onDelete }: TemplateGalleryProps) {
-  const customWidgets = useConfigStore((s) => s.config.dashboard.customWidgets ?? []);
+  const customWidgetsState = useConfigStore((s) => s.config.dashboard.customWidgets);
+  const customWidgets = customWidgetsState ?? EMPTY_WIDGETS;
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
 
