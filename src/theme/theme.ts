@@ -5,8 +5,39 @@ import { components } from './components';
 import { colorSchemes } from './schemes';
 import { getLayoutOverrides, type LayoutPresetConfig } from './presets';
 import { applyFontScale } from './typographyScale';
-import type { PanelDefaults } from '@/config/schema';
+import type { PanelDefaults, PaletteOverrides, CustomTheme } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
+
+/** Deep-merges palette overrides onto a base palette. Only defined keys override. */
+function applyPaletteOverrides(
+  base: Record<string, unknown>,
+  overrides?: PaletteOverrides,
+): Record<string, unknown> {
+  if (!overrides) return base;
+  const result = { ...base };
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value === undefined) continue;
+    if (typeof value === 'object' && value !== null && typeof result[key] === 'object' && result[key] !== null) {
+      result[key] = { ...(result[key] as Record<string, unknown>), ...value };
+    } else {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+/** Resolves a custom theme's overrides for the given mode against its base scheme. */
+export function resolveCustomThemePalette(
+  customTheme: CustomTheme,
+  mode: 'light' | 'dark',
+): Record<string, unknown> | undefined {
+  const baseScheme = colorSchemes[customTheme.baseScheme];
+  if (!baseScheme) return undefined;
+  const basePalette = mode === 'light' ? baseScheme.light : baseScheme.dark;
+  if (!basePalette) return undefined;
+  const overrides = mode === 'light' ? customTheme.lightOverrides : customTheme.darkOverrides;
+  return applyPaletteOverrides(basePalette as Record<string, unknown>, overrides);
+}
 
 export interface LayoutOverrides {
   sidebarWidth?: number;
@@ -51,38 +82,56 @@ export function getTheme(
   layoutPreset?: string,
   customLayoutOptions?: Partial<LayoutPresetConfig>,
   panelDefaults?: Partial<PanelDefaults>,
+  customThemes?: CustomTheme[],
 ) {
   const resolvedScheme = schemeName ?? 'default-teal';
-  const scheme = colorSchemes[resolvedScheme];
 
-  let palette;
+  // Check if the selected scheme is a custom theme
+  const customTheme = customThemes?.find((t) => t.id === resolvedScheme);
+  let palette: Record<string, unknown>;
 
-  if (scheme) {
-    const requestedVariant = mode === 'light' ? scheme.light : scheme.dark;
-
-    if (requestedVariant) {
-      palette = requestedVariant;
-    } else if (mode === 'light' && scheme.dark) {
-      console.warn(
-        `Color scheme "${resolvedScheme}" has no light variant; falling back to dark.`,
-      );
-      palette = scheme.dark;
-    } else if (mode === 'dark' && scheme.light) {
-      console.warn(
-        `Color scheme "${resolvedScheme}" has no dark variant; falling back to light.`,
-      );
-      palette = scheme.light;
+  if (customTheme) {
+    // Custom theme: resolve base scheme + apply overrides
+    const resolved = resolveCustomThemePalette(customTheme, mode);
+    if (resolved) {
+      palette = resolved;
     } else {
       console.warn(
-        `Color scheme "${resolvedScheme}" has no palette for mode "${mode}"; using default-teal.`,
+        `Custom theme "${resolvedScheme}" base scheme "${customTheme.baseScheme}" unavailable for mode "${mode}"; falling back to default-teal.`,
       );
-      palette = mode === 'light' ? lightPalette : darkPalette;
+      palette = (mode === 'light' ? lightPalette : darkPalette) as unknown as Record<string, unknown>;
     }
   } else {
-    console.warn(
-      `Unknown color scheme "${resolvedScheme}"; falling back to default-teal.`,
-    );
-    palette = mode === 'light' ? lightPalette : darkPalette;
+    // Built-in scheme resolution (unchanged behavior)
+    const scheme = colorSchemes[resolvedScheme];
+
+    if (scheme) {
+      const requestedVariant = mode === 'light' ? scheme.light : scheme.dark;
+
+      if (requestedVariant) {
+        palette = requestedVariant as unknown as Record<string, unknown>;
+      } else if (mode === 'light' && scheme.dark) {
+        console.warn(
+          `Color scheme "${resolvedScheme}" has no light variant; falling back to dark.`,
+        );
+        palette = scheme.dark as unknown as Record<string, unknown>;
+      } else if (mode === 'dark' && scheme.light) {
+        console.warn(
+          `Color scheme "${resolvedScheme}" has no dark variant; falling back to light.`,
+        );
+        palette = scheme.light as unknown as Record<string, unknown>;
+      } else {
+        console.warn(
+          `Color scheme "${resolvedScheme}" has no palette for mode "${mode}"; using default-teal.`,
+        );
+        palette = (mode === 'light' ? lightPalette : darkPalette) as unknown as Record<string, unknown>;
+      }
+    } else {
+      console.warn(
+        `Unknown color scheme "${resolvedScheme}"; falling back to default-teal.`,
+      );
+      palette = (mode === 'light' ? lightPalette : darkPalette) as unknown as Record<string, unknown>;
+    }
   }
 
   // Resolve layout preset overrides

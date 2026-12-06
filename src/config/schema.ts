@@ -1,5 +1,40 @@
 import { z } from 'zod';
 
+/** Palette color overrides for a single MUI palette group (primary, secondary, etc.) */
+const paletteColorGroupSchema = z.object({
+  main: z.string().optional(),
+  light: z.string().optional(),
+  dark: z.string().optional(),
+  contrastText: z.string().optional(),
+});
+
+/** Full palette overrides for one mode (light or dark). All fields optional — only overridden keys apply. */
+const paletteOverridesSchema = z.object({
+  primary: paletteColorGroupSchema.optional(),
+  secondary: paletteColorGroupSchema.optional(),
+  error: paletteColorGroupSchema.optional(),
+  warning: paletteColorGroupSchema.optional(),
+  info: paletteColorGroupSchema.optional(),
+  success: paletteColorGroupSchema.optional(),
+  background: z.object({ default: z.string().optional(), paper: z.string().optional() }).optional(),
+  text: z.object({ primary: z.string().optional(), secondary: z.string().optional() }).optional(),
+  divider: z.string().optional(),
+});
+
+export type PaletteOverrides = z.infer<typeof paletteOverridesSchema>;
+export type PaletteColorGroup = z.infer<typeof paletteColorGroupSchema>;
+
+/** A user-created custom theme based on an existing scheme with palette overrides. */
+export const customThemeSchema = z.object({
+  id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,47}$/),
+  name: z.string().min(1).max(64),
+  baseScheme: z.string(),
+  lightOverrides: paletteOverridesSchema.optional(),
+  darkOverrides: paletteOverridesSchema.optional(),
+});
+
+export type CustomTheme = z.infer<typeof customThemeSchema>;
+
 const themeSchema = z.object({
   scheme: z.string().default('default-teal'),
   mode: z.enum(['light', 'dark', 'auto']).default('auto'),
@@ -152,6 +187,7 @@ export const configSchema = z.object({
   defaults: defaultsSchema.default(() => ({ landingPage: '/dashboard' })),
   layouts: z.record(z.string(), pageLayoutSchema).optional(),
   customPages: z.array(customPageSchema).optional(),
+  customThemes: z.array(customThemeSchema).optional(),
 });
 
 export type CustomPage = z.infer<typeof customPageSchema>;

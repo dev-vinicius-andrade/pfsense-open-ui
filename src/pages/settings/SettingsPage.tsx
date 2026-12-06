@@ -43,6 +43,7 @@ import { PAGE_REGISTRY, getPagesByCategory, getPageById } from '@/components/lay
 import { ThemePreviewCard } from './ThemePreviewCard';
 import { WidgetBuilderTab } from './WidgetBuilderTab';
 import { TomlConfigTab } from './TomlConfigTab';
+import { CustomThemeEditor } from './CustomThemeEditor';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
 
@@ -300,6 +301,11 @@ export function SettingsPage() {
           </Grid>
         ))}
       </Grid>
+
+      <Divider sx={{ my: 3 }} />
+
+      {/* Custom Themes */}
+      <CustomThemeEditor />
 
       <Divider sx={{ my: 3 }} />
 

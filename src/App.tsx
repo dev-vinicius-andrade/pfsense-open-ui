@@ -43,10 +43,11 @@ function useResolvedThemeMode(configMode: 'light' | 'dark' | 'auto'): 'light' | 
 function ThemedApp() {
   const scheme = useConfigStore((state) => state.config.theme.scheme);
   const configMode = useConfigStore((state) => state.config.theme.mode);
+  const customThemes = useConfigStore((state) => state.config.customThemes);
   const resolvedMode = useResolvedThemeMode(configMode);
   const theme = useMemo(
-    () => getTheme(resolvedMode, scheme),
-    [resolvedMode, scheme],
+    () => getTheme(resolvedMode, scheme, undefined, undefined, undefined, undefined, customThemes),
+    [resolvedMode, scheme, customThemes],
   );
 
   return (

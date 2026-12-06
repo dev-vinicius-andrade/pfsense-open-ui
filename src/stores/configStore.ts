@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AppConfig, CustomPage, CustomWidget, TemplateWidget } from '@/config/schema';
+import type { AppConfig, CustomPage, CustomTheme, CustomWidget, TemplateWidget } from '@/config/schema';
 import { defaultConfig } from '@/config/defaults';
 import type { CustomPanelTemplate } from '@/designer/types';
 import { customPageId } from '@/layout/contracts';
@@ -32,6 +32,10 @@ interface ConfigState {
   updateCustomPage: (id: string, updates: Partial<Omit<CustomPage, 'id'>>) => void;
   /** Removes a page and its stored layout. */
   removeCustomPage: (id: string) => void;
+  /** Adds or updates a custom theme. If a theme with the same id exists, it is replaced. */
+  saveCustomTheme: (theme: CustomTheme) => void;
+  /** Removes a custom theme by id. */
+  removeCustomTheme: (id: string) => void;
   resetToDefaults: () => void;
 }
 
@@ -171,6 +175,22 @@ export const useConfigStore = create<ConfigState>()(
           },
         }));
       },
+      saveCustomTheme: (theme) =>
+        set((state) => {
+          const existing = state.config.customThemes ?? [];
+          const idx = existing.findIndex((t) => t.id === theme.id);
+          const updated = idx >= 0
+            ? existing.map((t, i) => (i === idx ? theme : t))
+            : [...existing, theme];
+          return { config: { ...state.config, customThemes: updated } };
+        }),
+      removeCustomTheme: (id) =>
+        set((state) => ({
+          config: {
+            ...state.config,
+            customThemes: (state.config.customThemes ?? []).filter((t) => t.id !== id),
+          },
+        })),
       resetToDefaults: () => set({ config: defaultConfig }),
     }),
     {
