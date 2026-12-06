@@ -27,6 +27,10 @@ import { getIcon } from './iconRegistry';
 import { getPageById } from './pageRegistry';
 import { PRESETS } from '@/theme/presets';
 import { NewPageDialog } from '@/pages/custom/NewPageDialog';
+import type { CustomPage } from '@/config/schema';
+
+/** Stable module-level fallback so the store selector never allocates per render. */
+const EMPTY_CUSTOM_PAGES: CustomPage[] = [];
 
 export const DRAWER_WIDTH = 260;
 
@@ -328,7 +332,7 @@ function MyPagesSection({ showLabels, onNavigate, collapsed }: {
  collapsed: boolean;
 }) {
  const [dialogOpen, setDialogOpen] = useState(false);
- const customPages = useConfigStore((s) => s.config.customPages ?? []);
+ const customPages = useConfigStore((s) => s.config.customPages ?? EMPTY_CUSTOM_PAGES);
  const location = useLocation();
 
  return (
