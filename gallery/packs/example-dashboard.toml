@@ -1,0 +1,40 @@
+[pack]
+formatVersion = 1
+name = "Example Dashboard"
+author = "dev-vinicius-andrade"
+description = "A clean dashboard layout with system stats and gateway overview."
+
+[layouts.dashboard]
+pageId = "dashboard"
+version = 2
+canvasWidth = 1200
+canvasHeight = 800
+snapGridSize = 16
+
+[[layouts.dashboard.panels]]
+id = "system-stats"
+x = 0
+y = 0
+width = 580
+height = 300
+visible = true
+
+[[layouts.dashboard.panels]]
+id = "gateway-status"
+x = 600
+y = 0
+width = 580
+height = 300
+visible = true
+
+[[layouts.dashboard.panels]]
+id = "interface-traffic"
+x = 0
+y = 320
+width = 1180
+height = 400
+visible = true
+
+[theme]
+scheme = "default-teal"
+mode = "auto"

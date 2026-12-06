@@ -1,0 +1,13 @@
+{
+  "formatVersion": 1,
+  "packs": [
+    {
+      "id": "example-dashboard",
+      "name": "Example Dashboard",
+      "author": "dev-vinicius-andrade",
+      "description": "A clean dashboard layout with system stats and gateway overview.",
+      "path": "packs/example-dashboard.toml",
+      "tags": ["dashboard", "monitoring"]
+    }
+  ]
+}

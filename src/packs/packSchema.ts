@@ -52,6 +52,14 @@ export const packSchema = z.object({
   theme: themeSchema.optional(),
 });
 
+export type LayoutPackValidated = z.infer<typeof packSchema>;
+
+export interface PackValidationResult {
+  ok: boolean;
+  pack?: LayoutPackValidated;
+  error?: string;
+}
+
 export const galleryEntrySchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/),
   name: z.string().min(1).max(80),
@@ -65,3 +73,52 @@ export const galleryIndexHeaderSchema = z.object({
   formatVersion: z.number().int(),
   packs: z.array(z.unknown()).max(1000),
 });
+
+/**
+ * Validates a parsed object as a LayoutPack.
+ * Checks formatVersion matches current PACK_FORMAT_VERSION.
+ */
+export function validatePack(data: unknown): PackValidationResult {
+  if (!data || typeof data !== 'object') {
+    return { ok: false, error: 'Pack data is not an object' };
+  }
+
+  const obj = data as Record<string, unknown>;
+  const packMeta = obj.pack as Record<string, unknown> | undefined;
+
+  if (!packMeta || typeof packMeta.formatVersion !== 'number') {
+    return { ok: false, error: 'Missing or invalid pack.formatVersion' };
+  }
+
+  if (packMeta.formatVersion !== PACK_FORMAT_VERSION) {
+    return {
+      ok: false,
+      error: `Unsupported pack format version ${packMeta.formatVersion}. Expected ${PACK_FORMAT_VERSION}.`,
+    };
+  }
+
+  const result = packSchema.safeParse(data);
+  if (!result.success) {
+    const firstIssue = result.error.issues[0];
+    const path = firstIssue?.path?.join('.') ?? 'unknown';
+    const message = firstIssue?.message ?? 'Validation failed';
+    return { ok: false, error: `${message} (at ${path})` };
+  }
+
+  return { ok: true, pack: result.data };
+}
+
+/**
+ * Checks whether raw text is within the size limit for a pack.
+ */
+export function checkPackSizeLimit(text: string): { ok: boolean; error?: string } {
+  const byteLength = new TextEncoder().encode(text).byteLength;
+  if (byteLength > MAX_PACK_BYTES) {
+    const kb = Math.round(byteLength / 1024);
+    return {
+      ok: false,
+      error: `Pack exceeds size limit: ${kb} KB (max ${MAX_PACK_BYTES / 1024} KB)`,
+    };
+  }
+  return { ok: true };
+}
