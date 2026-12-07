@@ -164,6 +164,9 @@ function generateThemeId(name: string): string {
     .slice(0, 48) || `custom-${Date.now().toString(36)}`;
 }
 
+/** Stable module-level fallback so the store selector never allocates per render. */
+const EMPTY_CUSTOM_THEMES: CustomTheme[] = [];
+
 // --- Editor Dialog ---
 
 interface ThemeEditorDialogProps {
@@ -174,7 +177,7 @@ interface ThemeEditorDialogProps {
 
 function ThemeEditorDialog({ open, onClose, editingTheme }: ThemeEditorDialogProps) {
   const saveCustomTheme = useConfigStore((s) => s.saveCustomTheme);
-  const customThemes = useConfigStore((s) => s.config.customThemes ?? []);
+  const customThemes = useConfigStore((s) => s.config.customThemes ?? EMPTY_CUSTOM_THEMES);
 
   const [name, setName] = useState(editingTheme?.name ?? '');
   const [baseScheme, setBaseScheme] = useState(editingTheme?.baseScheme ?? Object.keys(colorSchemes)[0]);
@@ -339,7 +342,7 @@ function ThemeEditorDialog({ open, onClose, editingTheme }: ThemeEditorDialogPro
 // --- Main Component ---
 
 export function CustomThemeEditor() {
-  const customThemes = useConfigStore((s) => s.config.customThemes ?? []);
+  const customThemes = useConfigStore((s) => s.config.customThemes ?? EMPTY_CUSTOM_THEMES);
   const currentScheme = useConfigStore((s) => s.config.theme.scheme);
   const updateTheme = useConfigStore((s) => s.updateTheme);
   const removeCustomTheme = useConfigStore((s) => s.removeCustomTheme);
