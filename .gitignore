@@ -14,6 +14,7 @@ dist-ssr
 
 # Editor directories and files
 .vscode/*
+/.vscode
 !.vscode/extensions.json
 .idea
 .DS_Store
@@ -26,3 +27,26 @@ dist-ssr
 # Docker dev environment (local config)
 .env.docker
 .claude/worktrees/
+
+# Leaked home dotfiles (sandbox placeholders, never commit)
+/.bashrc
+/.bash_profile
+/.profile
+/.zshrc
+/.zprofile
+/.gitconfig
+/.gitmodules
+/.mcp.json
+/.ripgreprc
+/.claude/agents
+/.claude/commands
+/.claude/hooks
+/.claude/skills
+/.claude/workflows
+/.claude/routines
+/.claude/output-styles
+/.claude/loop.md
+/.claude/launch.json
+/.claude/scheduled_tasks.json
+/live_*.png
+/live-*.png

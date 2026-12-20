@@ -12,6 +12,8 @@ A modern React + Material UI web interface for [pfSense](https://www.pfsense.org
 
 **🔗 Live Demo:** [https://dev-vinicius-andrade.github.io/pfsense-open-ui/](https://dev-vinicius-andrade.github.io/pfsense-open-ui/)
 
+> **Status / handoff:** See [HANDOFF.md](HANDOFF.md) for current state, what is done, what is missing, and next steps. Requires Node 20+ to build.
+
 ## Features
 
 - **Dashboard** — System stats (CPU/memory/disk gauges), gateway status, interface overview, service status
@@ -22,15 +24,16 @@ A modern React + Material UI web interface for [pfSense](https://www.pfsense.org
 - **Services** — DHCP server, DNS resolver, NTP, SSH, cron jobs
 - **System** — User/group management, certificates, firmware updates, diagnostics, reboot/shutdown with double-confirmation
 - **Monitoring** — Live traffic graphs, real-time log viewer, state table browser, gateway latency sparklines
+- **Customization** — Canvas-based per-page layout (drag/resize panels), per-panel style & component config, custom pages, custom themes, and layout-pack export/import with a community gallery
 
 ## Tech Stack
 
 | Technology | Purpose |
 |---|---|
 | React 19 | UI framework with Compiler, Actions, `useOptimistic` |
-| TypeScript 5 | Type safety across 200+ API endpoints |
-| MUI v6 | Component library (teal/slate/amber theme, dark mode) |
-| Vite 6 | Build tool with HMR and dev proxy |
+| TypeScript 7 | Type safety across 200+ API endpoints |
+| MUI 9 | Component library (teal/slate/amber theme, dark mode) |
+| Vite 8 | Build tool with HMR and dev proxy |
 | TanStack Query v5 | Server state management with caching and optimistic updates |
 | Zustand 5 | Lightweight client state (auth, UI preferences) |
 | React Router v7 | Routing with nested layouts and auth guards |
