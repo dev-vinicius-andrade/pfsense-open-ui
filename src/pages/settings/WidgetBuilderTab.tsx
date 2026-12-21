@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useSnackbar } from 'notistack';
@@ -411,15 +411,16 @@ function ConfigWidgetForm({ initialValues, existingTitles, onSave, onCancel }: C
     })) ?? [],
   };
 
-  const { control, handleSubmit, watch, formState: { errors, isValid } } = useForm<ConfigFormValues>({
+  const { control, handleSubmit, formState: { errors, isValid } } = useForm<ConfigFormValues>({
     resolver: zodResolver(makeConfigFormSchema(existingTitles)),
     defaultValues,
     mode: 'onChange',
   });
 
-  const watchedDisplayType = watch('displayType');
-  const watchedDataSource = watch('dataSource');
-  const watchedFieldMappings = watch('fieldMappings');
+  const watchedDisplayType = useWatch({ control, name: 'displayType' });
+  const watchedDataSource = useWatch({ control, name: 'dataSource' });
+  const watchedFieldMappings = useWatch({ control, name: 'fieldMappings' });
+  const watchedRefreshInterval = useWatch({ control, name: 'refreshInterval' });
 
   const selectedDataSource = useMemo(
     () => getDataSourceById(watchedDataSource),
@@ -536,7 +537,7 @@ function ConfigWidgetForm({ initialValues, existingTitles, onSave, onCancel }: C
 
             <Box>
               <Typography variant="subtitle2" gutterBottom>
-                Refresh Interval: {watch('refreshInterval')}s
+                Refresh Interval: {watchedRefreshInterval}s
               </Typography>
               <Controller
                 name="refreshInterval"
@@ -785,15 +786,15 @@ function TemplateWidgetForm({ initialValues, existingTitles, onSave, onCancel }:
     apiEndpoints: initialValues?.apiEndpoints ?? [],
   };
 
-  const { control, handleSubmit, watch, formState: { errors, isValid } } = useForm<TemplateFormValues>({
+  const { control, handleSubmit, formState: { errors, isValid } } = useForm<TemplateFormValues>({
     resolver: zodResolver(makeTemplateFormSchema(existingTitles)),
     defaultValues,
     mode: 'onChange',
   });
 
-  const watchedTemplate = watch('template');
-  const watchedCss = watch('css');
-  const watchedApiEndpoints = watch('apiEndpoints');
+  const watchedTemplate = useWatch({ control, name: 'template' });
+  const watchedCss = useWatch({ control, name: 'css' });
+  const watchedApiEndpoints = useWatch({ control, name: 'apiEndpoints' });
 
   const availableEndpoints = useMemo(() => {
     return Array.from(DATA_SOURCE_REGISTRY.values()).map((ds) => ({

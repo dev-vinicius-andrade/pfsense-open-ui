@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -73,6 +73,7 @@ export function OneToOneNatFormDialog({
       descr: '',
     },
   });
+  const externalValue = useWatch({ control: form.control, name: 'external' });
 
   useEffect(() => {
     if (open) {
@@ -201,7 +202,7 @@ export function OneToOneNatFormDialog({
             )}
           />
 
-          {form.watch('external') === '__custom__' && (
+          {externalValue === '__custom__' && (
             <TextField
               label="Custom External IP"
               placeholder="e.g. 203.0.113.50"

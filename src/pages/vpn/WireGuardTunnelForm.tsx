@@ -1,5 +1,5 @@
 import { useEffect, useCallback } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -79,7 +79,6 @@ export function WireGuardTunnelForm({
     handleSubmit,
     reset,
     setValue,
-    watch,
     formState: { errors },
   } = useForm<WireGuardTunnelFormData>({
     resolver: zodResolver(wireGuardTunnelSchema),
@@ -110,7 +109,7 @@ export function WireGuardTunnelForm({
     }
   }, [initialData, reset]);
 
-  const privateKey = watch('private_key');
+  const privateKey = useWatch({ control, name: 'private_key' });
   const publicKey = derivePublicKey(privateKey);
 
   const handleGenerateKey = useCallback(() => {

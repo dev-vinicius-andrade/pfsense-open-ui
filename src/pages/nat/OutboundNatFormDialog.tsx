@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -134,7 +134,7 @@ export function OutboundNatFormDialog({
     }
   }, [open, initialValues, form]);
 
-  const nonat = form.watch('nonat');
+  const nonat = useWatch({ control: form.control, name: 'nonat' });
 
   const createMutation = useMutation({
     mutationFn: (data: Partial<OutboundNatMapping>) => createOutboundNatMapping(data),

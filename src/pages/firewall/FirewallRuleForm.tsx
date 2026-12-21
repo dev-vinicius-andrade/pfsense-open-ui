@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -124,7 +124,6 @@ export function FirewallRuleForm({
   const {
     control,
     handleSubmit,
-    watch,
     reset,
     formState: { errors },
   } = useForm<FirewallRuleFormData>({
@@ -166,9 +165,9 @@ export function FirewallRuleForm({
     }
   }, [initialData, reset]);
 
-  const protocol = watch('protocol');
-  const sourceType = watch('source_type');
-  const destType = watch('destination_type');
+  const protocol = useWatch({ control, name: 'protocol' });
+  const sourceType = useWatch({ control, name: 'source_type' });
+  const destType = useWatch({ control, name: 'destination_type' });
 
   return (
     <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
