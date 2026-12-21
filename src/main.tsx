@@ -6,7 +6,7 @@ import { useConfigStore } from './stores/configStore';
 
 async function bootstrap() {
   const config = await loadConfig();
-  useConfigStore.getState().setConfig(config);
+  useConfigStore.getState().initConfig(config);
 
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
