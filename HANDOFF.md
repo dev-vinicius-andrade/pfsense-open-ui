@@ -96,7 +96,7 @@ widget limits (`templateLimitErrors`).
 ### 3. Build / environment
 - Last verified 2026-12-21 on Node 22.23: `npx tsc -b` clean, `npm run build`
   succeeds (chunk-size warning only), `npx vitest run` 148/148 passing,
-  `oxlint` 0 errors, 13 warnings (see section 4).
+  `oxlint` 0 errors, 5 warnings (see section 4).
 - `npm run build` = `tsc -b && vite build`. Requires Node
   `^20.19.0 || >=22.12.0` (Vite 8 / rolldown); this is now declared in
   `package.json` `engines`. CI uses Node 22.
@@ -108,7 +108,7 @@ widget limits (`templateLimitErrors`).
 
 ### 4. Lint
 All `react-hooks/exhaustive-deps` warnings that were real are fixed (unstable
-`data ?? []` fallbacks are now memoised; missing deps added). 13 warnings
+`data ?? []` fallbacks are now memoised; missing deps added). 5 warnings
 remain, all `react` rules from the React Compiler plugin, none are bugs found
 by a test:
 - `incompatible-library` (`react-hook-form` `watch()`): fixed, all forms use
@@ -116,13 +116,15 @@ by a test:
   the other forms were only type-checked, not exercised.
 - `only-export-components`: fixed. Contexts and hooks live in `use*Context.ts`
   (nat, vpn, firewall, system), `interfacesConfig.ts`, `sidebarWidths.ts`.
-- 7 `set-state-in-effect` (`AuthProvider`, `Terminal`, `TerminalFloatingPanel`,
-  `SearchPalette` x2, `InterfaceTabsPanel`, `GalleryTab`) and 2
-  `static-components` (`Sidebar`, `ConfigWidgetRenderer`): need real
-  refactors; `AuthProvider` is the hydration gate, change with care.
-- 1 `purity` (`Date.now()` in `usePagePanels.ts`) and 2 `exhaustive-deps` on
-  timer refs in `CanvasEditWrapper.tsx` (false positive: the cleanup must read
-  the latest timer id).
+- `set-state-in-effect` and `purity`: fixed (derived state, lazy initial state,
+  adjust-state-during-render in `SearchPalette`). `AuthProvider` now seeds
+  `hydrated` lazily and only subscribes while not hydrated; checked by reload in
+  the demo browser, no test.
+- 3 `static-components` (`Sidebar` icon, `ConfigWidgetRenderer`,
+  `WidgetBuilderTab` preview): the component comes from a static lookup
+  (icon map / display-type registry), so these are false positives; left as is.
+- 2 `exhaustive-deps` on timer refs in `CanvasEditWrapper.tsx` (false positive:
+  the cleanup must read the latest timer id).
 
 ## What is done vs. missing (summary)
 
@@ -135,14 +137,14 @@ Missing / unverified:
 1. API contract (bare-array lists) and the `docker/pfsense` VM path are
    unconfirmed against a real appliance (needs Docker + KVM + Netgate ISO).
 2. Copy-config UI is covered by unit tests only, not clicked in a browser.
-3. The 13 lint warnings above.
+3. The 5 lint warnings (all false positives) above.
 4. "Save as default" in the panel editor is covered by a store test but was
    not clicked in a browser.
 
 ## Next steps (in order)
 
 1. Confirm the API contract against a real pfSense (`docker/pfsense`).
-2. Lint: the `set-state-in-effect` / `static-components` refactors.
+2. Lint: nothing left that is a real bug; the 5 warnings are false positives.
 
 ## Commands
 

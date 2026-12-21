@@ -120,17 +120,24 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
     return () => clearTimeout(timer);
   }, [query]);
 
-  // Reset state when palette opens
-  useEffect(() => {
+  // Reset state when the palette opens (adjusted during render, not in an effect)
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
     if (open) {
       setQuery('');
       setDebouncedQuery('');
       setActiveIndex(0);
-      // Focus after dialog transition
-      requestAnimationFrame(() => {
-        inputRef.current?.focus();
-      });
     }
+  }
+
+  // Focus after dialog transition
+  useEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [open]);
 
   const results = useMemo(() => filterItems(debouncedQuery), [debouncedQuery]);
@@ -138,10 +145,12 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
 
   const displayItems = debouncedQuery.trim() ? results : recentSearches;
 
-  // Keep active index in bounds
-  useEffect(() => {
+  // Keep active index in bounds: reset when the number of items changes
+  const [itemCount, setItemCount] = useState(displayItems.length);
+  if (itemCount !== displayItems.length) {
+    setItemCount(displayItems.length);
     setActiveIndex(0);
-  }, [displayItems.length]);
+  }
 
   const handleSelect = useCallback(
     (item: SearchItem) => {

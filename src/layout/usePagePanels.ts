@@ -32,7 +32,7 @@ export function usePagePanels(pageId: string, _version?: number): {
           canvasHeight: 600,
           snapGridSize: 16,
           panels: [],
-          updatedAt: Date.now(),
+          updatedAt: 0,
         },
         panels: [],
       };
