@@ -1,6 +1,6 @@
 # Handoff — pfSense Open UI
 
-Last updated: 2026-12-20 (branch `main`, HEAD `373c1df` + handoff commit).
+Last updated: 2026-12-21 (branch `claude/jolly-hawking-vglap2`).
 
 This file is the single source of truth for "where the project stands".
 `README.md` is the public-facing overview; this file is for the next
@@ -26,7 +26,7 @@ webConfigurator. Consumes the pfSense REST API v2
   (users, certificates, firmware, packages, tunables, diagnostics).
 - Mock API (`src/mocks/mockClient.ts`, `docker/mock-api/`) for demo mode.
 
-### Customization system (mostly complete)
+### Customization system (complete)
 - Canvas layout: draggable/resizable panels, overlap detection
   (`resolveOverlaps()` in `CanvasLayoutRenderer`), per-page
   `panels.ts` definitions, localStorage persistence.
@@ -37,8 +37,8 @@ webConfigurator. Consumes the pfSense REST API v2
   `layout.componentConfig` → global defaults → schema defaults.
   Resolved via `resolveComponentConfig()` in
   `src/layout/resolveComponentConfig.ts`.
-- **29 panels wired** to consume their resolved config (verified by
-  grep for `resolved.` usage in `src/pages/**/panels/*.tsx`).
+- **All page panels wired** to consume their resolved config (every file in
+  `src/pages/*/panels/*.tsx` calls `resolveComponentConfig`).
 - Custom pages: user-created pages with sidebar integration
   (`src/pages/custom/`, `configStore.customPages`).
 - Layout packs: export/import + community gallery UI
@@ -54,7 +54,6 @@ webConfigurator. Consumes the pfSense REST API v2
   dashboard data-source registry.
 - Playwright scripts in repo root (`test-*.mjs`) for demo screenshots
   and traces; Chromium at `~/.cache/ms-playwright/chromium-1255`.
-- `AGENT_HANDOFF.md` (older, Dec 2) is superseded by this file.
 
 ## What is missing / known gaps
 
@@ -77,48 +76,40 @@ Known issues found while verifying (pre-existing, not fixed):
   14 `response.data.items` call sites in `src/api/modules` assume that shape;
   if the real REST API v2 returns bare arrays, every list module is wrong, not
   just NAT. Test this with the `docker/pfsense` VM stack.
-- `layoutStorage.test.ts` "swallows storage errors" fails; `LayoutBuilder.tsx`
-  has conditional-hook lint errors.
 
-### 2. Global defaults UI (Priority 2)
-`WidgetBuilderTab.tsx` / `configStore` wiring for persisting global
-component defaults across pages is partially in place but not
-verified end-to-end. Confirm a default set in Settings actually
-applies to panels that have no per-instance override.
+### 2. Component designer
+`src/designer/ComponentDesigner.tsx` has a live preview pane but lacks
+export/import of component configs and copy-between-instances. Expand
+before advertising it as a feature.
 
-### 3. Component designer (Priority 3)
-`src/designer/ComponentDesigner.tsx` exists but lacks live preview,
-export/import of component configs, and copy-between-instances.
-Expand before advertising it as a feature.
-
-### 4. Build / environment
-- `npm run build` = `tsc -b && vite build`. `tsc -b` passes on
-  Node 18; the Vite/rolldown step requires **Node 20+**
-  (`node:util` `styleText` export). Do not run the full build on
-  Node 18 — it fails in the bundler, not in app code.
-- No `engines` field in `package.json` yet; add `"node": ">=20"`
-  when touching the manifest.
+### 3. Build / environment
+- Last verified 2026-12-21 on Node 22.23: `npx tsc -b` clean, `npm run build`
+  succeeds (chunk-size warning only), `npx vitest run` 111/111 passing,
+  `oxlint` 0 errors.
+- `npm run build` = `tsc -b && vite build`. Requires Node
+  `^20.19.0 || >=22.12.0` (Vite 8 / rolldown); this is now declared in
+  `package.json` `engines`. CI uses Node 22.
 - GitHub Pages deploy uses `VITE_DEMO_MODE=true` and base path
   `/pfsense-open-ui/`. Dev server: `VITE_DEMO_MODE=true npx vite
   --port 5173`, then open `http://localhost:5173/pfsense-open-ui/`.
+- Real-appliance testing: `docker/pfsense/` (see its README). Needs a
+  non-demo build; the pfSense VM path is untested.
 
 ## Next steps (in order)
 
-1. Fix the VLAN/Bridge routes and the NAT demo-mock shape (see above).
-2. (done) Settings → Component Defaults tab lists every panel with a schema, edits global defaults, resets one or all.
-3. Finish the component designer preview/export (Priority 3).
-4. Add `engines.node >= 20` to `package.json`; re-run
-   `npm run build` and `npm test` on Node 20+ and record results
-   here.
-5. Re-check `AGENT_HANDOFF.md` — delete it once this file is
-   confirmed canonical (it is currently still tracked).
+1. Verify the `response.data.items` list shape against a real pfSense
+   (`docker/pfsense` VM stack); fix every list module if the API returns
+   bare arrays.
+2. Finish the component designer (export/import of component configs,
+   copy between instances).
+3. Clean up remaining `oxlint` warnings.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev          # dev server (set VITE_DEMO_MODE / proxy as needed)
-npm run build        # tsc -b && vite build (Node 20+)
+npm run build        # tsc -b && vite build (Node ^20.19 or >=22.12)
 npm test             # vitest run
 npm run lint         # oxlint
 ```
