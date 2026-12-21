@@ -257,18 +257,68 @@ export async function fetchDhcpLeases(): Promise<ApiResponse<DhcpLease[]>> {
 
 // --- DNS Resolver API Functions ---
 
+const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+
+/** Real resolver settings: `active_interface`, `outgoing_interface`, `strictout`, `dnssec`, string `port`. */
+export function normalizeDnsResolverSettings(raw: Record<string, unknown>): DnsResolverSettings {
+  if ('enable_dnssec' in raw) return raw as unknown as DnsResolverSettings;
+  return {
+    enable: Boolean(raw.enable),
+    port: Number(raw.port ?? 53),
+    network_interfaces: strs(raw.active_interface),
+    outgoing_network_interfaces: strs(raw.outgoing_interface),
+    strict_interface_binding: Boolean(raw.strictout),
+    enable_dnssec: Boolean(raw.dnssec),
+    hide_identity: false,
+    hide_version: false,
+    prefetch: false,
+    prefetch_key: false,
+    harden_glue: false,
+    harden_dnssec_stripped: false,
+    harden_below_nxdomain: false,
+    harden_referral_path: false,
+    aggressive_nsec: false,
+    log_queries: false,
+    cache_size: 0,
+  };
+}
+
+export function toWireDnsResolverSettings(s: Partial<DnsResolverSettings>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...s };
+  if (s.network_interfaces !== undefined) wire.active_interface = s.network_interfaces;
+  if (s.outgoing_network_interfaces !== undefined) wire.outgoing_interface = s.outgoing_network_interfaces;
+  if (s.strict_interface_binding !== undefined) wire.strictout = s.strict_interface_binding;
+  if (s.enable_dnssec !== undefined) wire.dnssec = s.enable_dnssec;
+  return wire;
+}
+
 export async function fetchDnsResolverSettings(): Promise<ApiResponse<DnsResolverSettings>> {
-  return get<ApiResponse<DnsResolverSettings>>('/services/dns_resolver/settings');
+  const response = await get<ApiResponse<Record<string, unknown>>>('/services/dns_resolver/settings');
+  return { ...response, data: normalizeDnsResolverSettings(response.data ?? {}) };
 }
 
 export async function updateDnsResolverSettings(
   settings: Partial<DnsResolverSettings>,
 ): Promise<ApiResponse<DnsResolverSettings>> {
-  return patch<ApiResponse<DnsResolverSettings>>('/services/dns_resolver/settings', settings);
+  return patch<ApiResponse<DnsResolverSettings>>('/services/dns_resolver/settings', toWireDnsResolverSettings(settings));
+}
+
+/** Real override: `ip: string[]`, `descr`; mock/UI: `ip_address`, `description`. */
+export function normalizeHostOverride<T extends { ip_address: string; description?: string }>(raw: Record<string, unknown>): T {
+  const ip = Array.isArray(raw.ip) ? String(raw.ip[0] ?? '') : String(raw.ip ?? '');
+  return { ...raw, ip_address: String(raw.ip_address ?? ip), description: String(raw.description ?? raw.descr ?? '') } as unknown as T;
+}
+
+export function toWireHostOverride(input: Record<string, unknown>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...input };
+  if (typeof input.ip_address === 'string') wire.ip = [input.ip_address];
+  if (input.description !== undefined) wire.descr = input.description;
+  return wire;
 }
 
 export async function fetchDnsHostOverrides(): Promise<ApiResponse<DnsHostOverride[]>> {
-  return get<ApiResponse<DnsHostOverride[]>>('/services/dns_resolver/host_overrides');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/services/dns_resolver/host_overrides');
+  return { ...response, data: (response.data ?? []).map((o) => normalizeHostOverride<DnsHostOverride>(o)) };
 }
 
 export async function fetchDnsHostOverride(id: number): Promise<ApiResponse<DnsHostOverride>> {
@@ -278,14 +328,14 @@ export async function fetchDnsHostOverride(id: number): Promise<ApiResponse<DnsH
 export async function createDnsHostOverride(
   input: DnsHostOverrideCreateInput,
 ): Promise<ApiResponse<DnsHostOverride>> {
-  return post<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', input);
+  return post<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', toWireHostOverride({ ...input }));
 }
 
 export async function updateDnsHostOverride(
   id: number,
   input: Partial<DnsHostOverrideCreateInput>,
 ): Promise<ApiResponse<DnsHostOverride>> {
-  return patch<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', { id, ...input });
+  return patch<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', { id, ...toWireHostOverride({ ...input }) });
 }
 
 export async function deleteDnsHostOverride(id: number): Promise<ApiResponse<null>> {
@@ -298,14 +348,42 @@ export async function applyDnsResolverChanges(): Promise<ApiResponse<null>> {
 
 // --- NTP API Functions ---
 
+/** Real NTP settings: `orphan`, `logpeer`, `logsys`, `statsgraph`, `leapsec`, `interface`. */
+export function normalizeNtpSettings(raw: Record<string, unknown>): NtpSettings {
+  if ('orphan_mode' in raw) return raw as unknown as NtpSettings;
+  const orphan = Number(raw.orphan ?? 0);
+  return {
+    enable: Boolean(raw.enable),
+    orphan_mode: orphan > 0,
+    orphan_stratum: orphan,
+    stats_graph: Boolean(raw.statsgraph),
+    log_peer: Boolean(raw.logpeer),
+    log_sys: Boolean(raw.logsys),
+    kiss_of_death: false,
+    leap_second: Boolean(raw.leapsec),
+    interfaces: strs(raw.interface),
+  };
+}
+
+export function toWireNtpSettings(s: Partial<NtpSettings>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...s };
+  if (s.orphan_stratum !== undefined) wire.orphan = s.orphan_stratum;
+  if (s.stats_graph !== undefined) wire.statsgraph = s.stats_graph;
+  if (s.log_peer !== undefined) wire.logpeer = s.log_peer;
+  if (s.log_sys !== undefined) wire.logsys = s.log_sys;
+  if (s.interfaces !== undefined) wire.interface = s.interfaces;
+  return wire;
+}
+
 export async function fetchNtpSettings(): Promise<ApiResponse<NtpSettings>> {
-  return get<ApiResponse<NtpSettings>>('/services/ntp/settings');
+  const response = await get<ApiResponse<Record<string, unknown>>>('/services/ntp/settings');
+  return { ...response, data: normalizeNtpSettings(response.data ?? {}) };
 }
 
 export async function updateNtpSettings(
   settings: Partial<NtpSettings>,
 ): Promise<ApiResponse<NtpSettings>> {
-  return patch<ApiResponse<NtpSettings>>('/services/ntp/settings', settings);
+  return patch<ApiResponse<NtpSettings>>('/services/ntp/settings', toWireNtpSettings(settings));
 }
 
 export async function fetchNtpTimeServers(): Promise<ApiResponse<NtpTimeServer[]>> {
@@ -320,14 +398,39 @@ export async function updateTimeServers(
 
 // --- SSH API Functions ---
 
+/** Real SSH settings: string `port`, `sshdkeyonly` (null|'enabled'|'both'), `sshdagentforwarding`. */
+export function normalizeSshSettings(raw: Record<string, unknown>): SshSettings {
+  if ('password_auth' in raw) return raw as unknown as SshSettings;
+  return {
+    enable: Boolean(raw.enable),
+    port: Number(raw.port ?? 22),
+    root_login: true,
+    password_auth: raw.sshdkeyonly !== 'enabled',
+    permit_agent_forwarding: Boolean(raw.sshdagentforwarding),
+    permit_tunnel: false,
+    idle_timeout: 0,
+    login_grace_time: 0,
+    max_sessions: 0,
+    max_startups: '',
+  };
+}
+
+export function toWireSshSettings(s: Partial<SshSettings>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...s };
+  if (s.permit_agent_forwarding !== undefined) wire.sshdagentforwarding = s.permit_agent_forwarding;
+  if (s.password_auth !== undefined) wire.sshdkeyonly = s.password_auth ? null : 'enabled';
+  return wire;
+}
+
 export async function fetchSshSettings(): Promise<ApiResponse<SshSettings>> {
-  return get<ApiResponse<SshSettings>>('/services/ssh');
+  const response = await get<ApiResponse<Record<string, unknown>>>('/services/ssh');
+  return { ...response, data: normalizeSshSettings(response.data ?? {}) };
 }
 
 export async function updateSshSettings(
   settings: Partial<SshSettings>,
 ): Promise<ApiResponse<SshSettings>> {
-  return patch<ApiResponse<SshSettings>>('/services/ssh', settings);
+  return patch<ApiResponse<SshSettings>>('/services/ssh', toWireSshSettings(settings));
 }
 
 // --- Cron Jobs API Functions ---
@@ -379,20 +482,21 @@ export async function updateDnsForwarderSettings(
 }
 
 export async function fetchDnsForwarderHostOverrides(): Promise<ApiResponse<DnsForwarderHostOverride[]>> {
-  return get<ApiResponse<DnsForwarderHostOverride[]>>('/services/dns_forwarder/host_overrides');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/services/dns_forwarder/host_overrides');
+  return { ...response, data: (response.data ?? []).map((o) => normalizeHostOverride<DnsForwarderHostOverride>(o)) };
 }
 
 export async function createDnsForwarderHostOverride(
   input: DnsForwarderHostOverrideCreateInput,
 ): Promise<ApiResponse<DnsForwarderHostOverride>> {
-  return post<ApiResponse<DnsForwarderHostOverride>>('/services/dns_forwarder/host_override', input);
+  return post<ApiResponse<DnsForwarderHostOverride>>('/services/dns_forwarder/host_override', toWireHostOverride({ ...input }));
 }
 
 export async function updateDnsForwarderHostOverride(
   id: number,
   input: Partial<DnsForwarderHostOverrideCreateInput>,
 ): Promise<ApiResponse<DnsForwarderHostOverride>> {
-  return patch<ApiResponse<DnsForwarderHostOverride>>('/services/dns_forwarder/host_override', { id, ...input });
+  return patch<ApiResponse<DnsForwarderHostOverride>>('/services/dns_forwarder/host_override', { id, ...toWireHostOverride({ ...input }) });
 }
 
 export async function deleteDnsForwarderHostOverride(id: number): Promise<ApiResponse<null>> {

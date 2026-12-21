@@ -21,27 +21,54 @@ export interface PortForward {
   nosync: boolean;
 }
 
+/**
+ * Real API port forward: `destination_port`, `source_port`, `natreflection` of enable|disable|purenat
+ * (null = system default), no `local_port` mismatch. UI: `destport`, `sourceport`, 'default'.
+ */
+export function normalizePortForward(raw: Record<string, unknown>): PortForward {
+  const reflection = String(raw.natreflection ?? 'default');
+  return {
+    ...(raw as unknown as PortForward),
+    destport: String(raw.destport ?? raw.destination_port ?? ''),
+    sourceport: raw.sourceport != null ? String(raw.sourceport) : raw.source_port != null ? String(raw.source_port) : undefined,
+    natreflection: (['enable', 'purenat', 'disable'].includes(reflection) ? reflection : 'default') as PortForward['natreflection'],
+    disabled: Boolean(raw.disabled),
+    noreplyto: Boolean(raw.noreplyto),
+    nosync: Boolean(raw.nosync),
+  };
+}
+
+export function toWirePortForward(data: Partial<PortForward>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...data };
+  if (data.destport !== undefined) wire.destination_port = data.destport;
+  if (data.sourceport !== undefined) wire.source_port = data.sourceport;
+  if (data.natreflection !== undefined) {
+    if (data.natreflection === 'default') delete wire.natreflection;
+  }
+  return wire;
+}
+
 export async function fetchPortForwards(): Promise<PortForward[]> {
-  const response = await get<ApiResponse<PortForward[]>>('/firewall/nat/port_forwards');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/firewall/nat/port_forwards');
+  return (response.data ?? []).map(normalizePortForward);
 }
 
 export async function fetchPortForward(id: number): Promise<PortForward> {
-  const response = await get<ApiResponse<PortForward>>('/firewall/nat/port_forward', {
+  const response = await get<ApiResponse<Record<string, unknown>>>('/firewall/nat/port_forward', {
     params: { id },
   });
-  return response.data;
+  return normalizePortForward(response.data);
 }
 
 export async function createPortForward(data: Partial<PortForward>): Promise<PortForward> {
-  const response = await post<ApiResponse<PortForward>>('/firewall/nat/port_forward', data);
+  const response = await post<ApiResponse<PortForward>>('/firewall/nat/port_forward', toWirePortForward(data));
   return response.data;
 }
 
 export async function updatePortForward(id: number, data: Partial<PortForward>): Promise<PortForward> {
   const response = await patch<ApiResponse<PortForward>>('/firewall/nat/port_forward', {
     id,
-    ...data,
+    ...toWirePortForward(data),
   });
   return response.data;
 }
@@ -91,20 +118,46 @@ export interface OutboundNatMapping {
   descr: string;
 }
 
+/** Real outbound mapping: `static_nat_port`, `source_port`, `destination_port`, `target_port`, `protocol` null = any. */
+export function normalizeOutboundNatMapping(raw: Record<string, unknown>): OutboundNatMapping {
+  const str = (v: unknown) => (v == null || v === '' ? undefined : String(v));
+  return {
+    ...(raw as unknown as OutboundNatMapping),
+    protocol: (raw.protocol == null ? 'any' : String(raw.protocol)) as OutboundNatMapping['protocol'],
+    sourceport: str(raw.sourceport ?? raw.source_port),
+    destport: str(raw.destport ?? raw.destination_port),
+    targetport: str(raw.targetport ?? raw.target_port),
+    staticnatport: Boolean(raw.staticnatport ?? raw.static_nat_port),
+    nonat: Boolean(raw.nonat),
+    nosync: Boolean(raw.nosync),
+    disabled: Boolean(raw.disabled),
+  };
+}
+
+export function toWireOutboundNatMapping(data: Partial<OutboundNatMapping>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...data };
+  if (data.protocol !== undefined) wire.protocol = data.protocol === 'any' ? null : data.protocol;
+  if (data.staticnatport !== undefined) wire.static_nat_port = data.staticnatport;
+  if (data.sourceport !== undefined) wire.source_port = data.sourceport;
+  if (data.destport !== undefined) wire.destination_port = data.destport;
+  if (data.targetport !== undefined) wire.target_port = data.targetport;
+  return wire;
+}
+
 export async function fetchOutboundNatMappings(): Promise<OutboundNatMapping[]> {
-  const response = await get<ApiResponse<OutboundNatMapping[]>>('/firewall/nat/outbound/mappings');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/firewall/nat/outbound/mappings');
+  return (response.data ?? []).map(normalizeOutboundNatMapping);
 }
 
 export async function fetchOutboundNatMapping(id: number): Promise<OutboundNatMapping> {
-  const response = await get<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', {
+  const response = await get<ApiResponse<Record<string, unknown>>>('/firewall/nat/outbound/mapping', {
     params: { id },
   });
-  return response.data;
+  return normalizeOutboundNatMapping(response.data);
 }
 
 export async function createOutboundNatMapping(data: Partial<OutboundNatMapping>): Promise<OutboundNatMapping> {
-  const response = await post<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', data);
+  const response = await post<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', toWireOutboundNatMapping(data));
   return response.data;
 }
 
@@ -114,7 +167,7 @@ export async function updateOutboundNatMapping(
 ): Promise<OutboundNatMapping> {
   const response = await patch<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', {
     id,
-    ...data,
+    ...toWireOutboundNatMapping(data),
   });
   return response.data;
 }
@@ -143,19 +196,36 @@ export interface OneToOneNatMapping {
 }
 
 export async function fetchOneToOneNatMappings(): Promise<OneToOneNatMapping[]> {
-  const response = await get<ApiResponse<OneToOneNatMapping[]>>('/firewall/nat/one_to_one/mappings');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/firewall/nat/one_to_one/mappings');
+  return (response.data ?? []).map(normalizeOneToOneNatMapping);
 }
 
 export async function fetchOneToOneNatMapping(id: number): Promise<OneToOneNatMapping> {
-  const response = await get<ApiResponse<OneToOneNatMapping>>('/firewall/nat/one_to_one/mapping', {
+  const response = await get<ApiResponse<Record<string, unknown>>>('/firewall/nat/one_to_one/mapping', {
     params: { id },
   });
-  return response.data;
+  return normalizeOneToOneNatMapping(response.data);
+}
+
+/** Real 1:1 mapping accepts natreflection enable|disable only (omit for the system default). */
+export function toWireOneToOneNatMapping(data: Partial<OneToOneNatMapping>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...data };
+  if (data.natreflection === 'default') delete wire.natreflection;
+  return wire;
+}
+
+export function normalizeOneToOneNatMapping(raw: Record<string, unknown>): OneToOneNatMapping {
+  const r = String(raw.natreflection ?? 'default');
+  return {
+    ...(raw as unknown as OneToOneNatMapping),
+    natreflection: (r === 'enable' || r === 'disable' ? r : 'default') as OneToOneNatMapping['natreflection'],
+    disabled: Boolean(raw.disabled),
+    nosync: Boolean(raw.nosync),
+  };
 }
 
 export async function createOneToOneNatMapping(data: Partial<OneToOneNatMapping>): Promise<OneToOneNatMapping> {
-  const response = await post<ApiResponse<OneToOneNatMapping>>('/firewall/nat/one_to_one/mapping', data);
+  const response = await post<ApiResponse<OneToOneNatMapping>>('/firewall/nat/one_to_one/mapping', toWireOneToOneNatMapping(data));
   return response.data;
 }
 
@@ -165,7 +235,7 @@ export async function updateOneToOneNatMapping(
 ): Promise<OneToOneNatMapping> {
   const response = await patch<ApiResponse<OneToOneNatMapping>>('/firewall/nat/one_to_one/mapping', {
     id,
-    ...data,
+    ...toWireOneToOneNatMapping(data),
   });
   return response.data;
 }
