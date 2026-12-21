@@ -1,0 +1,6 @@
+# Adds the installer ISO to the VM. Used only for the first boot (bootstrap.sh vm --install).
+# Drop it afterwards so the VM boots from its installed disk.
+services:
+  pfsense:
+    volumes:
+      - ${PFSENSE_ISO:?set PFSENSE_ISO to the unpacked pfSense CE installer .iso}:/boot.iso:ro

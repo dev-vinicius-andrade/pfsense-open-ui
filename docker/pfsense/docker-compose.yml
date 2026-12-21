@@ -1,0 +1,80 @@
+# pfSense CE (QEMU VM) + Open UI served from a mounted dist/.
+#
+#   ./bootstrap.sh mock            UI + existing mock API (no VM, no ISO, no KVM)
+#   ./bootstrap.sh vm --install    first boot: attaches the installer ISO
+#   ./bootstrap.sh vm              later boots: installed disk only
+#
+# Profiles: `vm` (pfsense + ui) and `mock` (mock-api + ui-mock). They are exclusive:
+# both publish UI_PORT on the host.
+
+name: pfsense-open-ui
+
+x-ui: &ui
+  image: ${NGINX_IMAGE:-nginx:alpine}
+  ports:
+    - "${UI_PORT:-8080}:80"
+  volumes:
+    # dist is mounted, not baked in: rebuild with `npm run build` and just reload the browser.
+    - ${UI_DIST:-../../dist}:/usr/share/nginx/html:ro
+    - ./nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+  environment: &ui-env
+    NGINX_ENVSUBST_FILTER: "^API_"
+  healthcheck:
+    test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+    interval: 10s
+    timeout: 3s
+    retries: 5
+
+services:
+  # ---------------------------------------------------------------- real pfSense
+  pfsense:
+    profiles: ["vm"]
+    image: ${QEMU_IMAGE:-qemux/qemu}   # UNVERIFIED tag; pin one in .env after you have pulled it
+    container_name: pfsense-vm
+    environment:
+      RAM_SIZE: ${PFSENSE_RAM:-2G}
+      CPU_CORES: ${PFSENSE_CPUS:-2}
+      DISK_SIZE: ${PFSENSE_DISK:-16G}
+      KVM: ${KVM:-Y}                    # N = software emulation (very slow); see README
+    devices:
+      - /dev/kvm
+      - /dev/net/tun
+    cap_add:
+      - NET_ADMIN
+    ports:
+      - "${VM_CONSOLE_PORT:-8006}:8006" # noVNC console of the VM (installer / console menu)
+    volumes:
+      - pfsense-storage:/storage        # VM disk; survives `down`, removed by `down -v`
+    stop_grace_period: 2m
+    restart: unless-stopped
+
+  ui:
+    <<: *ui
+    profiles: ["vm"]
+    environment:
+      <<: *ui-env
+      API_UPSTREAM_URL: ${PFSENSE_UPSTREAM:-https://pfsense:443}
+      API_HOST_HEADER: ${PFSENSE_HOST_HEADER:-20.20.20.21}
+    depends_on:
+      - pfsense
+
+  # ---------------------------------------------------------------- mock (no VM)
+  mock-api:
+    profiles: ["mock"]
+    build:
+      context: ../mock-api              # reuses the existing mock, listens on plain HTTP :443
+    expose:
+      - "443"
+
+  ui-mock:
+    <<: *ui
+    profiles: ["mock"]
+    environment:
+      <<: *ui-env
+      API_UPSTREAM_URL: http://mock-api:443
+      API_HOST_HEADER: mock-api
+    depends_on:
+      - mock-api
+
+volumes:
+  pfsense-storage:
