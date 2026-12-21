@@ -163,7 +163,14 @@ export async function fetchOutboundNatMapping(id: number): Promise<OutboundNatMa
 }
 
 export async function createOutboundNatMapping(data: Partial<OutboundNatMapping>): Promise<OutboundNatMapping> {
-  const response = await post<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', toWireOutboundNatMapping(data));
+  const response = await post<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', {
+    // The API requires source and destination; a blank field in the form means "any".
+    source: 'any',
+    destination: 'any',
+    // Blank translation address = the interface address (stock GUI default); not needed for "do not NAT".
+    ...(data.nonat ? {} : { target: `${data.interface || 'wan'}:ip` }),
+    ...toWireOutboundNatMapping(data),
+  });
   return response.data;
 }
 
@@ -231,7 +238,11 @@ export function normalizeOneToOneNatMapping(raw: Record<string, unknown>): OneTo
 }
 
 export async function createOneToOneNatMapping(data: Partial<OneToOneNatMapping>): Promise<OneToOneNatMapping> {
-  const response = await post<ApiResponse<OneToOneNatMapping>>('/firewall/nat/one_to_one/mapping', toWireOneToOneNatMapping(data));
+  const response = await post<ApiResponse<OneToOneNatMapping>>('/firewall/nat/one_to_one/mapping', {
+    source: 'any',
+    destination: 'any',
+    ...toWireOneToOneNatMapping(data),
+  });
   return response.data;
 }
 

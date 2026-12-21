@@ -36,7 +36,7 @@ import { StatusChip } from '@/components/shared/StatusChip';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import {
   fetchDhcpServers,
-  updateDhcpServers,
+  updateDhcpServer,
   fetchDhcpStaticMappings,
   createDhcpStaticMapping,
   updateDhcpStaticMapping,
@@ -191,12 +191,7 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
   // --- Mutations ---
 
   const saveConfigMutation = useMutation({
-    mutationFn: () => {
-      const updatedServers = servers.map((s) =>
-        s.interface === selectedInterface ? { ...s, ...localConfig } : s,
-      );
-      return updateDhcpServers(updatedServers);
-    },
+    mutationFn: () => updateDhcpServer(selectedInterface, localConfig),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpServers });
       setLocalConfig({});
