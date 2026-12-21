@@ -48,21 +48,61 @@ export interface FirewallRuleUpdateInput extends Partial<FirewallRuleCreateInput
   position?: number;
 }
 
+export type AliasType = 'host' | 'network' | 'port';
+
 export interface Alias {
+  /** Array index on the real API; addresses the alias in PATCH/DELETE. */
+  id: number;
   name: string;
-  type: 'host' | 'network' | 'port' | 'url' | 'url_ports' | 'urltable' | 'urltable_ports';
+  type: AliasType;
   description: string;
   content: string[];
+  /** Per-entry descriptions, same order as `content`. */
+  details: string[];
+}
+
+export interface AliasInput {
+  name: string;
+  type: AliasType;
+  description?: string;
+  content: string[];
+  details?: string[];
+}
+
+export interface ScheduleTimeRange {
+  /** Array index inside the parent schedule. */
+  id: number;
+  /** Weekdays, 1 = Monday ... 7 = Sunday. Empty when the range uses specific dates. */
+  weekdays: number[];
+  /** Specific dates as parallel month/day arrays (`months[i]`/`days[i]`). */
+  months: number[];
+  days: number[];
+  /** `HH:MM-HH:MM`, 24h. */
+  hour: string;
+  description: string;
+}
+
+export interface ScheduleTimeRangeInput {
+  weekdays?: number[];
+  months?: number[];
+  days?: number[];
+  hour: string;
+  description?: string;
 }
 
 export interface Schedule {
+  /** Array index on the real API; addresses the schedule in PATCH/DELETE. */
+  id: number;
   name: string;
   description: string;
-  timerange: Array<{
-    month: string;
-    day: string;
-    hour: string;
-  }>;
+  active?: boolean;
+  timerange: ScheduleTimeRange[];
+}
+
+export interface ScheduleInput {
+  name: string;
+  description?: string;
+  timerange: ScheduleTimeRangeInput[];
 }
 
 export interface FirewallAdvancedSettings {
@@ -197,12 +237,144 @@ export async function bulkDeleteFirewallRules(ids: number[]): Promise<ApiRespons
   return del<ApiResponse<null>>('/firewall/rules', { data: { ids } });
 }
 
+const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+const numList = (v: unknown): number[] =>
+  Array.isArray(v) ? v.map(Number).filter((n) => Number.isFinite(n)) : [];
+
+/** Real API alias: `{ id, name, type, descr, address: string[], detail: string[] }`. */
+export function normalizeAlias(raw: Record<string, unknown>): Alias {
+  const content = strList(raw.address);
+  const details = strList(raw.detail);
+  return {
+    id: Number(raw.id ?? 0),
+    name: String(raw.name ?? ''),
+    type: String(raw.type ?? 'host') as AliasType,
+    description: String(raw.descr ?? ''),
+    content,
+    details: content.map((_, i) => details[i] ?? ''),
+  };
+}
+
+export function toWireAlias(input: Partial<AliasInput>): Record<string, unknown> {
+  const wire: Record<string, unknown> = {};
+  if (input.name !== undefined) wire.name = input.name;
+  if (input.type !== undefined) wire.type = input.type;
+  if (input.description !== undefined) wire.descr = input.description;
+  if (input.content !== undefined) {
+    // `detail` must line up with `address`: drop blank entries from both together.
+    const kept = input.content
+      .map((c, i) => [c.trim(), (input.details?.[i] ?? '').trim()] as const)
+      .filter(([c]) => c);
+    wire.address = kept.map(([c]) => c);
+    wire.detail = kept.map(([, d]) => d);
+  }
+  return wire;
+}
+
+export function normalizeScheduleTimeRange(raw: Record<string, unknown>, fallbackId = 0): ScheduleTimeRange {
+  return {
+    id: Number(raw.id ?? fallbackId),
+    weekdays: numList(raw.position),
+    months: numList(raw.month),
+    days: numList(raw.day),
+    hour: String(raw.hour ?? ''),
+    description: String(raw.rangedescr ?? ''),
+  };
+}
+
+export function toWireScheduleTimeRange(input: ScheduleTimeRangeInput): Record<string, unknown> {
+  const weekdays = input.weekdays ?? [];
+  const months = input.months ?? [];
+  const days = input.days ?? [];
+  // Empty optional lists go out as null (the API stores null for "unused"); `rangedescr` stays a string.
+  return {
+    position: weekdays.length > 0 ? weekdays : null,
+    month: months.length > 0 ? months : null,
+    day: days.length > 0 ? days : null,
+    hour: input.hour,
+    rangedescr: input.description ?? '',
+  };
+}
+
+/** Real API schedule: `{ id, name, descr, schedlabel, active, timerange: [{ position, month, day, hour, rangedescr }] }`. */
+export function normalizeSchedule(raw: Record<string, unknown>): Schedule {
+  const ranges = Array.isArray(raw.timerange) ? (raw.timerange as Record<string, unknown>[]) : [];
+  return {
+    id: Number(raw.id ?? 0),
+    name: String(raw.name ?? ''),
+    description: String(raw.descr ?? ''),
+    active: typeof raw.active === 'boolean' ? raw.active : undefined,
+    timerange: ranges.map((r, i) => normalizeScheduleTimeRange(r, i)),
+  };
+}
+
+export function toWireSchedule(input: Partial<ScheduleInput>): Record<string, unknown> {
+  const wire: Record<string, unknown> = {};
+  if (input.name !== undefined) wire.name = input.name;
+  if (input.description !== undefined) wire.descr = input.description;
+  if (input.timerange !== undefined) wire.timerange = input.timerange.map(toWireScheduleTimeRange);
+  return wire;
+}
+
 export async function fetchAliases(): Promise<ApiResponse<Alias[]>> {
-  return get<ApiResponse<Alias[]>>('/firewall/aliases');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/firewall/aliases');
+  return { ...response, data: (response.data ?? []).map(normalizeAlias) };
+}
+
+export async function createAlias(input: AliasInput): Promise<ApiResponse<Alias>> {
+  return post<ApiResponse<Alias>>('/firewall/alias', toWireAlias(input));
+}
+
+export async function updateAlias(id: number, input: Partial<AliasInput>): Promise<ApiResponse<Alias>> {
+  return patch<ApiResponse<Alias>>('/firewall/alias', { id, ...toWireAlias(input) });
+}
+
+// DELETE carries the id in the JSON body: the REST API answers 500 to `?id=` on these array-backed models.
+export async function deleteAlias(id: number): Promise<ApiResponse<null>> {
+  return del<ApiResponse<null>>('/firewall/alias', { data: { id } });
 }
 
 export async function fetchSchedules(): Promise<ApiResponse<Schedule[]>> {
-  return get<ApiResponse<Schedule[]>>('/firewall/schedules');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/firewall/schedules');
+  return { ...response, data: (response.data ?? []).map(normalizeSchedule) };
+}
+
+export async function createSchedule(input: ScheduleInput): Promise<ApiResponse<Schedule>> {
+  return post<ApiResponse<Schedule>>('/firewall/schedule', toWireSchedule(input));
+}
+
+export async function updateSchedule(id: number, input: Partial<ScheduleInput>): Promise<ApiResponse<Schedule>> {
+  return patch<ApiResponse<Schedule>>('/firewall/schedule', { id, ...toWireSchedule(input) });
+}
+
+export async function deleteSchedule(id: number): Promise<ApiResponse<null>> {
+  return del<ApiResponse<null>>('/firewall/schedule', { data: { id } });
+}
+
+export async function createScheduleTimeRange(
+  scheduleId: number,
+  input: ScheduleTimeRangeInput,
+): Promise<ApiResponse<ScheduleTimeRange>> {
+  return post<ApiResponse<ScheduleTimeRange>>('/firewall/schedule/time_range', {
+    parent_id: scheduleId,
+    ...toWireScheduleTimeRange(input),
+  });
+}
+
+export async function updateScheduleTimeRange(
+  scheduleId: number,
+  id: number,
+  input: ScheduleTimeRangeInput,
+): Promise<ApiResponse<ScheduleTimeRange>> {
+  return patch<ApiResponse<ScheduleTimeRange>>('/firewall/schedule/time_range', {
+    parent_id: scheduleId,
+    id,
+    ...toWireScheduleTimeRange(input),
+  });
+}
+
+export async function deleteScheduleTimeRange(scheduleId: number, id: number): Promise<ApiResponse<null>> {
+  return del<ApiResponse<null>>('/firewall/schedule/time_range', { data: { parent_id: scheduleId, id } });
 }
 
 export async function applyFirewallChanges(): Promise<ApiResponse<null>> {

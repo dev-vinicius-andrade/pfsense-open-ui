@@ -36,6 +36,71 @@ type MockResponse = any;
 /** Wrap data in ApiResponse shape to match real pfSense REST API v2 */
 const ok = <T>(data: T): MockResponse => ({ status: 'ok', data });
 
+// Session-local copies so alias/schedule create/edit/delete work in the demo.
+type Row = Record<string, unknown> & { id: number };
+const aliases: Row[] = structuredClone(MOCK_ALIASES) as unknown as Row[];
+const schedules: Row[] = structuredClone(MOCK_SCHEDULES) as unknown as Row[];
+const reindex = (list: Row[]) => list.forEach((r, i) => { r.id = i; });
+const indexRanges = (sched: Row) => {
+  ((sched.timerange as Row[]) ?? []).forEach((r, i) => { r.id = i; r.parent_id = sched.id; });
+  return sched;
+};
+
+type Body = Record<string, unknown> | undefined;
+
+/** Stateful handlers for the alias/schedule write endpoints (real REST API v2 shapes). */
+const MUTATIONS: Record<string, (body: Body) => MockResponse> = {
+  'POST /api/v2/firewall/alias': (b) => {
+    const row = { descr: '', address: [], detail: [], ...b, id: aliases.length } as Row;
+    aliases.push(row);
+    return ok(row);
+  },
+  'PATCH /api/v2/firewall/alias': (b) => {
+    const row = aliases[Number(b?.id)];
+    if (row) Object.assign(row, b);
+    return ok(row ?? null);
+  },
+  'DELETE /api/v2/firewall/alias': (b) => {
+    const [removed] = aliases.splice(Number(b?.id), 1);
+    reindex(aliases);
+    return ok(removed ?? null);
+  },
+  'POST /api/v2/firewall/schedule': (b) => {
+    const row = indexRanges({ descr: '', active: false, timerange: [], ...b, id: schedules.length } as Row);
+    schedules.push(row);
+    return ok(row);
+  },
+  'PATCH /api/v2/firewall/schedule': (b) => {
+    const row = schedules[Number(b?.id)];
+    if (row) Object.assign(row, b);
+    return ok(row ? indexRanges(row) : null);
+  },
+  'DELETE /api/v2/firewall/schedule': (b) => {
+    const [removed] = schedules.splice(Number(b?.id), 1);
+    reindex(schedules);
+    schedules.forEach(indexRanges);
+    return ok(removed ?? null);
+  },
+  'POST /api/v2/firewall/schedule/time_range': (b) => {
+    const sched = schedules[Number(b?.parent_id)];
+    const { parent_id: _p, ...range } = b ?? {};
+    if (sched) ((sched.timerange as Row[]) ??= []).push(range as Row);
+    if (sched) indexRanges(sched);
+    return ok(range);
+  },
+  'PATCH /api/v2/firewall/schedule/time_range': (b) => {
+    const range = (schedules[Number(b?.parent_id)]?.timerange as Row[] | undefined)?.[Number(b?.id)];
+    if (range) Object.assign(range, b);
+    return ok(range ?? null);
+  },
+  'DELETE /api/v2/firewall/schedule/time_range': (b) => {
+    const sched = schedules[Number(b?.parent_id)];
+    const [removed] = sched ? (sched.timerange as Row[]).splice(Number(b?.id), 1) : [];
+    if (sched) indexRanges(sched);
+    return ok(removed ?? null);
+  },
+};
+
 const ROUTES: Record<string, () => MockResponse> = {
   // Status endpoints
   'GET /api/v2/status/system': () => ok(MOCK_SYSTEM_STATUS),
@@ -49,8 +114,8 @@ const ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/firewall/nat/port_forwards': () => ok(MOCK_NAT_PORT_FORWARDS),
   'GET /api/v2/firewall/nat/outbound/mappings': () => ok(MOCK_NAT_OUTBOUND_MAPPINGS),
   'GET /api/v2/firewall/nat/one_to_one/mappings': () => ok(MOCK_NAT_ONE_TO_ONE_MAPPINGS),
-  'GET /api/v2/firewall/aliases': () => ok(MOCK_ALIASES),
-  'GET /api/v2/firewall/schedules': () => ok(MOCK_SCHEDULES),
+  'GET /api/v2/firewall/aliases': () => ok(aliases),
+  'GET /api/v2/firewall/schedules': () => ok(schedules),
   'GET /api/v2/firewall/advanced_settings': () => ok(MOCK_FIREWALL_ADVANCED_SETTINGS),
   'GET /api/v2/firewall/states': () => ok([]),
   'GET /api/v2/firewall/virtual_ips': () => ok([
@@ -154,12 +219,14 @@ const LOG_ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/status/logs/auth': () => ok(MOCK_LOGS.filter((l) => l.message.includes('logged in'))),
 };
 
-export async function mockFetch(method: string, url: string): Promise<MockResponse> {
+export async function mockFetch(method: string, url: string, body?: unknown): Promise<MockResponse> {
   await delay();
   // Normalize URL: strip query params and ensure /api/v2 prefix for matching
   const cleanUrl = url.split('?')[0];
   const normalizedUrl = cleanUrl.startsWith('/api/v2') ? cleanUrl : `/api/v2${cleanUrl}`;
   const key = `${method.toUpperCase()} ${normalizedUrl}`;
+  const mutation = MUTATIONS[key];
+  if (mutation) return mutation(body as Body);
   const handler = ROUTES[key] || LOG_ROUTES[key];
   if (handler) return handler();
   // Default: return empty data for unhandled GET routes
