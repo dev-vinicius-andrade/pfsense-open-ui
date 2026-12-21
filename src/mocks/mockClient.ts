@@ -133,11 +133,11 @@ const ROUTES: Record<string, () => MockResponse> = {
   ]),
   'GET /api/v2/interface/available_interfaces': () => ok([]),
   'GET /api/v2/interface/vlans': () => ok([
-    { id: 'vlan0', if: 'em1', tag: 10, pcp: 0, descr: 'Servers' },
-    { id: 'vlan1', if: 'em1', tag: 20, pcp: 5, descr: 'VoIP' },
+    { id: '0', if: 'em1', tag: 10, pcp: 0, descr: 'Servers' },
+    { id: '1', if: 'em1', tag: 20, pcp: 5, descr: 'VoIP' },
   ]),
   'GET /api/v2/interface/bridges': () => ok([
-    { id: 'bridge0', members: ['em2', 'em3'], descr: 'DMZ + IoT bridge', stp: true },
+    { id: '0', members: ['em2', 'em3'], descr: 'DMZ + IoT bridge', stp: true },
   ]),
   'GET /api/v2/interface/laggs': () => ok([
     { id: 'lagg0', members: ['em0', 'em1'], proto: 'lacp', descr: 'WAN LAGG', lacptimeout: 'fast' },

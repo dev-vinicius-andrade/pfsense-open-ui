@@ -47,7 +47,7 @@ const MOCK_FIREWALL_ADVANCED_SETTINGS = {
   max_src_conn_rate_seconds: 10,
 };
 
-const MOCK_VIRTUAL_IPS = [
+let virtualIps: Record<string, unknown>[] = [
   { id: 0, mode: 'carp', interface: 'wan', type: 'single', subnet: '198.51.100.10', subnet_bits: 32, descr: 'WAN CARP VIP', noexpand: false },
   { id: 1, mode: 'ipalias', interface: 'lan', type: 'single', subnet: '192.168.1.100', subnet_bits: 32, descr: 'LAN IP Alias', noexpand: false },
   { id: 2, mode: 'proxyarp', interface: 'opt1', type: 'network', subnet: '10.10.10.0', subnet_bits: 24, descr: 'DMZ Proxy ARP Range', noexpand: true },
@@ -256,7 +256,36 @@ router.patch('/firewall/advanced_settings', (req, res) => {
 // --- Virtual IPs ---
 
 router.get('/firewall/virtual_ips', (_req, res) => {
-  res.json({ status: 'ok', data: MOCK_VIRTUAL_IPS });
+  res.json({ status: 'ok', data: virtualIps });
+});
+
+const vipId = (req: { query: Record<string, unknown>; body?: Record<string, unknown> }) =>
+  Number(req.query.id ?? req.body?.id);
+
+router.post('/firewall/virtual_ip', (req, res) => {
+  const { mode, interface: iface, subnet } = req.body ?? {};
+  if (!mode || !iface || !subnet) {
+    return res.status(400).json({ status: 'bad request', message: 'mode, interface and subnet are required' });
+  }
+  const { password: _password, ...rest } = req.body;
+  virtualIps.push({ type: 'single', noexpand: false, descr: '', ...rest, id: virtualIps.length });
+  res.status(201).json({ status: 'ok', data: virtualIps[virtualIps.length - 1] });
+});
+
+router.patch('/firewall/virtual_ip', (req, res) => {
+  const row = virtualIps[vipId(req)];
+  if (!row) return res.status(404).json({ status: 'not found', message: 'Virtual IP not found' });
+  const { password: _password, ...rest } = req.body;
+  Object.assign(row, rest, { id: row.id });
+  res.json({ status: 'ok', data: row });
+});
+
+router.delete('/firewall/virtual_ip', (req, res) => {
+  const id = vipId(req);
+  if (!virtualIps[id]) return res.status(404).json({ status: 'not found', message: 'Virtual IP not found' });
+  virtualIps.splice(id, 1);
+  virtualIps.forEach((r, i) => { r.id = i; });
+  res.json({ status: 'ok', data: null });
 });
 
 export default router;

@@ -11,10 +11,12 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { fetchVlans, deleteVlan } from '@/api/modules/interfaces';
 import type { Vlan } from '@/api/modules/interfaces';
+import { VlanFormDialog } from '../dialogs/VlanFormDialog';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import type { PanelLayout } from '@/layout/types';
 import { VLANS_PANELS } from '../panels';
@@ -34,11 +36,14 @@ export function VlansPanel({ panelId, layout }: VlansPanelProps) {
     showTag: (resolved.showTag as boolean) ?? true,
     showPriority: (resolved.showPriority as boolean) ?? true,
     showDescription: (resolved.showDescription as boolean) ?? true,
+    showEditAction: (resolved.showEditAction as boolean) ?? true,
     showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
     showAddButton: (resolved.showAddButton as boolean) ?? true,
   };
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<Vlan | null>(null);
+  // `undefined` = dialog closed, `null` = adding, a row = editing.
+  const [formTarget, setFormTarget] = useState<Vlan | null | undefined>(undefined);
 
   const { data: vlans, isLoading, error, refetch } = useQuery({
     queryKey: ['vlans'],
@@ -80,11 +85,22 @@ export function VlansPanel({ panelId, layout }: VlansPanelProps) {
       key: 'actions',
       header: 'Actions',
       render: (row: Vlan) => (
-        <Tooltip title="Delete">
-          <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        <Box sx={{ display: 'flex' }}>
+          {config.showEditAction && (
+            <Tooltip title="Edit">
+              <IconButton size="small" onClick={() => setFormTarget(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {config.showDeleteAction && (
+            <Tooltip title="Delete">
+              <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
       ),
     },
   ];
@@ -94,14 +110,14 @@ export function VlansPanel({ panelId, layout }: VlansPanelProps) {
   if (!config.showTag) hiddenColumns.add('tag');
   if (!config.showPriority) hiddenColumns.add('pcp');
   if (!config.showDescription) hiddenColumns.add('descr');
-  if (!config.showDeleteAction) hiddenColumns.add('actions');
+  if (!config.showDeleteAction && !config.showEditAction) hiddenColumns.add('actions');
   const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       {config.showAddButton && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-          <Button variant="contained" startIcon={<AddIcon />} disabled>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setFormTarget(null)}>
             Add VLAN
           </Button>
         </Box>
@@ -111,6 +127,12 @@ export function VlansPanel({ panelId, layout }: VlansPanelProps) {
         columns={columns}
         rows={(vlans ?? []) as (Vlan & Record<string, unknown>)[]}
         emptyMessage="No VLANs configured."
+      />
+
+      <VlanFormDialog
+        open={formTarget !== undefined}
+        initialValues={formTarget ?? null}
+        onClose={() => setFormTarget(undefined)}
       />
 
       <ConfirmDialog

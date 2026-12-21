@@ -12,10 +12,12 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { fetchBridges, deleteBridge } from '@/api/modules/interfaces';
 import type { Bridge } from '@/api/modules/interfaces';
+import { BridgeFormDialog } from '../dialogs/BridgeFormDialog';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import type { PanelLayout } from '@/layout/types';
 import { BRIDGES_PANELS } from '../panels';
@@ -34,11 +36,14 @@ export function BridgesPanel({ panelId, layout }: BridgesPanelProps) {
     showMembers: (resolved.showMembers as boolean) ?? true,
     showDescription: (resolved.showDescription as boolean) ?? true,
     showStp: (resolved.showStp as boolean) ?? true,
+    showEditAction: (resolved.showEditAction as boolean) ?? true,
     showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
     showAddButton: (resolved.showAddButton as boolean) ?? true,
   };
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<Bridge | null>(null);
+  // `undefined` = dialog closed, `null` = adding, a row = editing.
+  const [formTarget, setFormTarget] = useState<Bridge | null | undefined>(undefined);
 
   const { data: bridges, isLoading, error, refetch } = useQuery({
     queryKey: ['bridges'],
@@ -97,11 +102,22 @@ export function BridgesPanel({ panelId, layout }: BridgesPanelProps) {
       key: 'actions',
       header: 'Actions',
       render: (row: Bridge) => (
-        <Tooltip title="Delete">
-          <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        <Box sx={{ display: 'flex' }}>
+          {config.showEditAction && (
+            <Tooltip title="Edit">
+              <IconButton size="small" onClick={() => setFormTarget(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {config.showDeleteAction && (
+            <Tooltip title="Delete">
+              <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
       ),
     },
   ];
@@ -110,14 +126,14 @@ export function BridgesPanel({ panelId, layout }: BridgesPanelProps) {
   if (!config.showMembers) hiddenColumns.add('members');
   if (!config.showDescription) hiddenColumns.add('descr');
   if (!config.showStp) hiddenColumns.add('stp');
-  if (!config.showDeleteAction) hiddenColumns.add('actions');
+  if (!config.showDeleteAction && !config.showEditAction) hiddenColumns.add('actions');
   const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       {config.showAddButton && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-          <Button variant="contained" startIcon={<AddIcon />} disabled>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setFormTarget(null)}>
             Add Bridge
           </Button>
         </Box>
@@ -127,6 +143,12 @@ export function BridgesPanel({ panelId, layout }: BridgesPanelProps) {
         columns={columns}
         rows={(bridges ?? []) as (Bridge & Record<string, unknown>)[]}
         emptyMessage="No bridge groups configured."
+      />
+
+      <BridgeFormDialog
+        open={formTarget !== undefined}
+        initialValues={formTarget ?? null}
+        onClose={() => setFormTarget(undefined)}
       />
 
       <ConfirmDialog

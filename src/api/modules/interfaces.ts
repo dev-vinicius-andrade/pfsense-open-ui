@@ -37,6 +37,7 @@ export interface AvailableInterface {
 }
 
 export interface Vlan {
+  /** Array index on the real API (`id` addresses the singular endpoint). */
   id: string;
   if: string;
   tag: number;
@@ -44,14 +45,19 @@ export interface Vlan {
   descr?: string;
 }
 
+export type VlanInput = Omit<Vlan, 'id'>;
+
 export interface Bridge {
   id: string;
   members: string[];
   descr?: string;
+  /** Real API holds the interfaces STP runs on (`stp: string[]`); the UI treats it as on/off for all members. */
   stp?: boolean;
   maxaddr?: number;
   timeout?: number;
 }
+
+export type BridgeInput = Omit<Bridge, 'id'>;
 
 export type LaggProtocol = 'lacp' | 'failover' | 'loadbalance' | 'roundrobin' | 'none';
 
@@ -211,24 +217,91 @@ export async function fetchAvailableInterfaces(): Promise<AvailableInterface[]> 
 
 // --- VLANs ---
 
+const toNum = (v: unknown): number | undefined =>
+  typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : undefined;
+const toStr = (v: unknown): string | undefined => (typeof v === 'string' && v !== '' ? v : undefined);
+
+/** Real API: `{ id, if, tag, pcp (nullable), descr, vlanif }`; mock may send string ids. */
+export function normalizeVlan(raw: Record<string, unknown>): Vlan {
+  return {
+    id: String(raw.id ?? ''),
+    if: String(raw.if ?? ''),
+    tag: toNum(raw.tag) ?? 0,
+    pcp: toNum(raw.pcp),
+    descr: toStr(raw.descr),
+  };
+}
+
+/** Optional empty strings and an unset priority must be omitted or the API rejects them. */
+export function toWireVlan(v: VlanInput): Record<string, unknown> {
+  const wire: Record<string, unknown> = { if: v.if, tag: v.tag };
+  if (v.pcp !== undefined && !Number.isNaN(v.pcp)) wire.pcp = v.pcp;
+  if (v.descr) wire.descr = v.descr;
+  return wire;
+}
+
 export async function fetchVlans(): Promise<Vlan[]> {
-  const response = await get<ApiResponse<Vlan[]>>('/interface/vlans');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/interface/vlans');
+  return (response.data ?? []).map(normalizeVlan);
+}
+
+export async function createVlan(v: VlanInput): Promise<void> {
+  await post('/interface/vlan', toWireVlan(v));
+}
+
+export async function updateVlan(id: string, v: VlanInput): Promise<void> {
+  const wire = toWireVlan(v);
+  // Clearing the optional fields on edit needs explicit nulls (omitted keys keep their old value on PATCH).
+  if (wire.pcp === undefined) wire.pcp = null;
+  if (wire.descr === undefined) wire.descr = '';
+  await patch('/interface/vlan', { id: Number(id), ...wire });
 }
 
 export async function deleteVlan(id: string): Promise<void> {
-  await del(`/interface/vlans?id=${encodeURIComponent(id)}`);
+  await del('/interface/vlan', { params: { id: Number(id) } });
 }
 
 // --- Bridges ---
 
+/** Real API: `stp` is the list of member interfaces running STP (empty/absent = off). */
+export function normalizeBridge(raw: Record<string, unknown>): Bridge {
+  const members = Array.isArray(raw.members) ? raw.members.map(String) : [];
+  const stp = Array.isArray(raw.stp) ? raw.stp.length > 0 : Boolean(raw.stp);
+  return {
+    id: String(raw.id ?? ''),
+    members,
+    descr: toStr(raw.descr),
+    stp,
+    maxaddr: toNum(raw.maxaddr),
+    timeout: toNum(raw.timeout),
+  };
+}
+
+export function toWireBridge(b: BridgeInput): Record<string, unknown> {
+  const wire: Record<string, unknown> = { members: b.members, stp: b.stp ? b.members : [] };
+  if (b.descr) wire.descr = b.descr;
+  if (b.maxaddr !== undefined && !Number.isNaN(b.maxaddr)) wire.maxaddr = b.maxaddr;
+  if (b.timeout !== undefined && !Number.isNaN(b.timeout)) wire.timeout = b.timeout;
+  return wire;
+}
+
 export async function fetchBridges(): Promise<Bridge[]> {
-  const response = await get<ApiResponse<Bridge[]>>('/interface/bridges');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/interface/bridges');
+  return (response.data ?? []).map(normalizeBridge);
+}
+
+export async function createBridge(b: BridgeInput): Promise<void> {
+  await post('/interface/bridge', toWireBridge(b));
+}
+
+export async function updateBridge(id: string, b: BridgeInput): Promise<void> {
+  const wire = toWireBridge(b);
+  if (wire.descr === undefined) wire.descr = '';
+  await patch('/interface/bridge', { id: Number(id), ...wire });
 }
 
 export async function deleteBridge(id: string): Promise<void> {
-  await del(`/interface/bridge?id=${encodeURIComponent(id)}`);
+  await del('/interface/bridge', { params: { id: Number(id) } });
 }
 
 // --- LAGGs ---
