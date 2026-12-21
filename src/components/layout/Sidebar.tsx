@@ -25,7 +25,6 @@ import { useConfigStore } from '@/stores/configStore';
 import { DEFAULT_NAV_ITEMS } from './navConfig';
 import { getIcon } from './iconRegistry';
 import { getPageById } from './pageRegistry';
-import { PRESETS } from '@/theme/presets';
 import { NewPageDialog } from '@/pages/custom/NewPageDialog';
 import type { CustomPage } from '@/config/schema';
 
@@ -33,26 +32,6 @@ import type { CustomPage } from '@/config/schema';
 const EMPTY_CUSTOM_PAGES: CustomPage[] = [];
 
 export const DRAWER_WIDTH = 260;
-
-/**
- * Returns the current sidebar widths based on the active layout preset.
- * Useful for AppShell to calculate content area margins.
- */
-export function getSidebarWidths(): { expanded: number; collapsed: number } {
-  const layoutConfig = useConfigStore.getState().config.layout;
-  const presetName = layoutConfig.preset ?? 'relaxed';
-  const base = PRESETS[presetName] ?? PRESETS.relaxed;
-
-  if (presetName === 'custom') {
-    const merged = {
-      ...base,
-      ...(layoutConfig.sidebarWidth != null ? { sidebarWidth: layoutConfig.sidebarWidth } : {}),
-    };
-    return { expanded: merged.sidebarWidth, collapsed: merged.sidebarCollapsedWidth };
-  }
-
-  return { expanded: base.sidebarWidth, collapsed: base.sidebarCollapsedWidth };
-}
 
 /**
  * Resolve nav items with config overrides applied.

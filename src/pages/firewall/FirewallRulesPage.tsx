@@ -15,10 +15,8 @@ import {
  type FirewallRule,
 } from '@/api/modules/firewall';
 import { FirewallRuleForm, type FirewallRuleFormData } from './FirewallRuleForm';
-import {
- FirewallRuleContextProvider,
- useFirewallRuleContext,
-} from './FirewallRuleContext';
+import { FirewallRuleContextProvider } from './FirewallRuleContext';
+import { useFirewallRuleContext } from './useFirewallRuleContext';
 
 // Side-effect import: registers firewall panels on module load
 import './panels';

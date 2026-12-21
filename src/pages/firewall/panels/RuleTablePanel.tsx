@@ -50,7 +50,7 @@ import {
   firewallQueryKeys,
   type FirewallRule,
 } from '@/api/modules/firewall';
-import { useFirewallRuleContext } from '../FirewallRuleContext';
+import { useFirewallRuleContext } from '../useFirewallRuleContext';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { FIREWALL_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';

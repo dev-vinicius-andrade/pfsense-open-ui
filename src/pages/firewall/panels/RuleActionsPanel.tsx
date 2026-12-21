@@ -5,7 +5,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import { firewallQueryKeys, fetchFirewallRules } from '@/api/modules/firewall';
-import { useFirewallRuleContext } from '../FirewallRuleContext';
+import { useFirewallRuleContext } from '../useFirewallRuleContext';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { FIREWALL_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';

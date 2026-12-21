@@ -1,42 +1,6 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { useState, useCallback, type ReactNode } from 'react';
 import type { PortForward, OutboundNatMapping, OneToOneNatMapping } from '@/api/modules/nat';
-
-interface NatContextValue {
-  hasPendingChanges: boolean;
-  setHasPendingChanges: (pending: boolean) => void;
-
-  // Port Forward state
-  pfEditingRule: PortForward | null;
-  setPfEditingRule: (rule: PortForward | null) => void;
-  pfDialogOpen: boolean;
-  setPfDialogOpen: (open: boolean) => void;
-  pfDeleteTarget: PortForward | null;
-  setPfDeleteTarget: (rule: PortForward | null) => void;
-  handlePfCreate: () => void;
-  handlePfEdit: (rule: PortForward) => void;
-
-  // Outbound NAT state
-  obEditingMapping: OutboundNatMapping | null;
-  setObEditingMapping: (mapping: OutboundNatMapping | null) => void;
-  obDialogOpen: boolean;
-  setObDialogOpen: (open: boolean) => void;
-  obDeleteTarget: OutboundNatMapping | null;
-  setObDeleteTarget: (mapping: OutboundNatMapping | null) => void;
-  handleObCreate: () => void;
-  handleObEdit: (mapping: OutboundNatMapping) => void;
-
-  // 1:1 NAT state
-  otoEditingMapping: OneToOneNatMapping | null;
-  setOtoEditingMapping: (mapping: OneToOneNatMapping | null) => void;
-  otoDialogOpen: boolean;
-  setOtoDialogOpen: (open: boolean) => void;
-  otoDeleteTarget: OneToOneNatMapping | null;
-  setOtoDeleteTarget: (mapping: OneToOneNatMapping | null) => void;
-  handleOtoCreate: () => void;
-  handleOtoEdit: (mapping: OneToOneNatMapping) => void;
-}
-
-const NatContext = createContext<NatContextValue | null>(null);
+import { NatContext } from './useNatContext';
 
 interface NatContextProviderProps {
   children: ReactNode;
@@ -124,12 +88,4 @@ export function NatContextProvider({ children }: NatContextProviderProps) {
       {children}
     </NatContext.Provider>
   );
-}
-
-export function useNatContext(): NatContextValue {
-  const context = useContext(NatContext);
-  if (!context) {
-    throw new Error('useNatContext must be used within a NatContextProvider');
-  }
-  return context;
 }

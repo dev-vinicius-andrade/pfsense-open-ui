@@ -96,7 +96,7 @@ widget limits (`templateLimitErrors`).
 ### 3. Build / environment
 - Last verified 2026-12-21 on Node 22.23: `npx tsc -b` clean, `npm run build`
   succeeds (chunk-size warning only), `npx vitest run` 148/148 passing,
-  `oxlint` 0 errors, 19 warnings (see section 4).
+  `oxlint` 0 errors, 13 warnings (see section 4).
 - `npm run build` = `tsc -b && vite build`. Requires Node
   `^20.19.0 || >=22.12.0` (Vite 8 / rolldown); this is now declared in
   `package.json` `engines`. CI uses Node 22.
@@ -108,15 +108,14 @@ widget limits (`templateLimitErrors`).
 
 ### 4. Lint
 All `react-hooks/exhaustive-deps` warnings that were real are fixed (unstable
-`data ?? []` fallbacks are now memoised; missing deps added). 19 warnings
+`data ?? []` fallbacks are now memoised; missing deps added). 13 warnings
 remain, all `react` rules from the React Compiler plugin, none are bugs found
 by a test:
 - `incompatible-library` (`react-hook-form` `watch()`): fixed, all forms use
   `useWatch`. Behaviour test: `src/pages/firewall/__tests__/FirewallRuleForm.test.tsx`;
   the other forms were only type-checked, not exercised.
-- 7 `only-export-components`: contexts/helpers exported next to components
-  (`VpnContext`, `Sidebar`, `FirewallRuleContext`, `SystemContext`,
-  `NatContext`, `InterfacesSection`). Fix = move hooks/constants to own files.
+- `only-export-components`: fixed. Contexts and hooks live in `use*Context.ts`
+  (nat, vpn, firewall, system), `interfacesConfig.ts`, `sidebarWidths.ts`.
 - 7 `set-state-in-effect` (`AuthProvider`, `Terminal`, `TerminalFloatingPanel`,
   `SearchPalette` x2, `InterfaceTabsPanel`, `GalleryTab`) and 2
   `static-components` (`Sidebar`, `ConfigWidgetRenderer`): need real
@@ -136,14 +135,14 @@ Missing / unverified:
 1. API contract (bare-array lists) and the `docker/pfsense` VM path are
    unconfirmed against a real appliance (needs Docker + KVM + Netgate ISO).
 2. Copy-config UI is covered by unit tests only, not clicked in a browser.
-3. The 19 lint warnings above.
+3. The 13 lint warnings above.
 4. "Save as default" in the panel editor is covered by a store test but was
    not clicked in a browser.
 
 ## Next steps (in order)
 
 1. Confirm the API contract against a real pfSense (`docker/pfsense`).
-2. Lint: move non-component exports, then the `set-state-in-effect` refactors.
+2. Lint: the `set-state-in-effect` / `static-components` refactors.
 
 ## Commands
 
