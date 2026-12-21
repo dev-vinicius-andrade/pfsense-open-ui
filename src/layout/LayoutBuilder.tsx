@@ -48,11 +48,6 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
     }
   }, []);
 
-  // If no panels registered for this page, render children normally
-  if (panels.length === 0) {
-    return <>{children}</>;
-  }
-
   const handleLayoutChange = useCallback(
     (updatedPanels: ResolvedPanel[]) => {
       const newLayout: PageLayout = {
@@ -148,6 +143,12 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
     },
     [resolvedPanels, handleLayoutChange],
   );
+
+  // If no panels registered for this page, render children normally.
+  // Must stay below every hook: an earlier return changes the hook count between renders.
+  if (panels.length === 0) {
+    return <>{children}</>;
+  }
 
   const hiddenPanels = resolvedPanels.filter((p) => !p.layout.visible);
 
