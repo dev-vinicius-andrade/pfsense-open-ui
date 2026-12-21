@@ -100,3 +100,28 @@ describe('configStore custom pages', () => {
     expect(JSON.parse(localStorage.getItem('pfsense-ui-overrides')!).state.storedOverrides).toEqual({});
   });
 });
+
+describe('configStore resilience to an invalid saved value', () => {
+  it('keeps the other saved preferences when one saved widget is invalid', async () => {
+    const bad = { id: 'bad', type: 'template', title: 'bad', template: 'x'.repeat(10241), refreshInterval: 30 };
+    useConfigStore.setState({ baseConfig: null, storedOverrides: {} }, false);
+    localStorage.setItem(
+      'pfsense-ui-overrides',
+      JSON.stringify({
+        state: { storedOverrides: { theme: { mode: 'light' }, customPages: [ops], dashboard: { customWidgets: [bad] } } },
+        version: 1,
+      }),
+    );
+    await useConfigStore.persist.rehydrate();
+    useConfigStore.getState().initConfig(defaultConfig);
+
+    const cfg = useConfigStore.getState().config;
+    expect(cfg.theme.mode).toBe('light');
+    expect(cfg.customPages).toEqual([ops]);
+    expect(cfg.dashboard.customWidgets ?? []).toEqual([]);
+    // initConfig rewrote storage without the invalid widget, so it is gone for good
+    const saved = JSON.parse(localStorage.getItem('pfsense-ui-overrides')!).state.storedOverrides;
+    expect(JSON.stringify(saved)).not.toContain('"bad"');
+    expect(saved.theme).toEqual({ mode: 'light' });
+  });
+});

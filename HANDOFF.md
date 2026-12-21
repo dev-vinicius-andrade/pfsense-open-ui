@@ -84,10 +84,11 @@ saved until the user clicks Save.
 Not done: copying a panel's component config between panel instances (that is
 the panel editor, not the designer).
 
-Known weak spot: the layered config validates the whole merged config, so one
-invalid saved value (e.g. a template over the 10 KB `template` limit saved from
-the designer, which does not enforce limits) makes startup drop **all** saved
-preferences. Consider validating per key or enforcing the limits in the designer.
+Saved preferences are validated as a whole but pruned per value: if one saved
+value no longer validates (oversized template, older schema, hand-edited file)
+only that value is discarded (`applyOverridesDetailed` in
+`src/config/layered.ts`); the designer also refuses to save a template over the
+widget limits (`templateLimitErrors`).
 
 ### 3. Build / environment
 - Last verified 2026-12-21 on Node 22.23: `npx tsc -b` clean, `npm run build`
@@ -106,9 +107,7 @@ preferences. Consider validating per key or enforcing the limits in the designer
 
 1. Confirm the bare-array list shape and the rest of the API contract
    against a real pfSense (`docker/pfsense` VM stack).
-2. Make the layered config resilient to one invalid saved value, and enforce
-   widget size limits in the designer save path.
-3. Clean up remaining `oxlint` warnings.
+2. Clean up remaining `oxlint` warnings.
 
 ## Commands
 

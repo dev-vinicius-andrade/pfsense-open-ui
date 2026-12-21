@@ -90,7 +90,7 @@ export function MyPanel({ panelId, layout }: { panelId: string; layout?: PanelLa
 
 ## Config Layers & Global Defaults
 
-- **Layered config** (`src/config/layered.ts`, `src/stores/configStore.ts`): `config.toml` (or built-in defaults) is the admin-owned *base*. Only the user's changes are saved, as a sparse override object in `localStorage` (`pfsense-ui-overrides`), and merged over the base at startup by `initConfig()` in `main.tsx`. Untouched keys keep following `config.toml`. Invalid saved overrides are dropped. `layouts` are excluded (they have their own `pfsense-layout-*` keys).
+- **Layered config** (`src/config/layered.ts`, `src/stores/configStore.ts`): `config.toml` (or built-in defaults) is the admin-owned *base*. Only the user's changes are saved, as a sparse override object in `localStorage` (`pfsense-ui-overrides`), and merged over the base at startup by `initConfig()` in `main.tsx`. Untouched keys keep following `config.toml`. A saved value that no longer validates is discarded on its own (logged as `Discarded invalid saved preferences: <path>`); every other preference is kept. `layouts` are excluded (they have their own `pfsense-layout-*` keys).
 - **Global component defaults**: stored in `config.layout.componentConfigs`, keyed `pageId:panelId` (panel ids repeat across pages, e.g. `gateways`). `PanelWrapper` layers them under per-panel overrides before handing `layout` to a panel (`src/layout/globalComponentDefaults.ts`), so panels need no extra code. Edit them in Settings → Component Defaults, or via "Save as default" in the panel editor. Resolution order: schema default → global default → per-panel override.
 
 ## Current Status
@@ -105,7 +105,6 @@ export function MyPanel({ panelId, layout }: { panelId: string; layout?: PanelLa
 
 ### Open
 - Component Designer (`src/designer/`): live preview and template export/import (JSON, `templateFile.ts`) are done. Not done: copying panel component configs between panel instances.
-- Layered config drops *all* saved preferences if the merged config fails validation (e.g. an oversized template saved from the designer). Needs per-key resilience.
 - List endpoints are bare arrays in `data` (pfSense REST API v2); modules, demo mocks and `docker/mock-api` agree. Still unconfirmed against a real appliance (`docker/pfsense`).
 - Several lint warnings remain (`oxlint`): missing hook dependencies in `SettingsPage.tsx`, set-state-in-effect in `GalleryTab.tsx`.
 

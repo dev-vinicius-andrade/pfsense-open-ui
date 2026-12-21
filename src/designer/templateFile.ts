@@ -14,7 +14,24 @@ export const TEMPLATE_FILE_FORMAT = 'pfsense-open-ui-template';
 export const TEMPLATE_FILE_VERSION = 1;
 export const MAX_TEMPLATE_FILE_CHARS = 256 * 1024;
 
-// Limits mirror templateWidgetSchema in src/config/schema.ts.
+// Limits mirror templateWidgetSchema in src/config/schema.ts; the designer enforces the same ones.
+export const TEMPLATE_LIMITS = { html: 10240, css: 5120, dataSources: 5 } as const;
+
+/** Human-readable problems that would stop a template from being stored; empty when it fits. */
+export function templateLimitErrors(t: { html: string; css: string; dataSourceCount: number }): string[] {
+  const errors: string[] = [];
+  if (t.html.length > TEMPLATE_LIMITS.html) {
+    errors.push(`HTML is ${t.html.length} characters; the limit is ${TEMPLATE_LIMITS.html}.`);
+  }
+  if (t.css.length > TEMPLATE_LIMITS.css) {
+    errors.push(`CSS is ${t.css.length} characters; the limit is ${TEMPLATE_LIMITS.css}.`);
+  }
+  if (t.dataSourceCount > TEMPLATE_LIMITS.dataSources) {
+    errors.push(`Uses ${t.dataSourceCount} data sources; the limit is ${TEMPLATE_LIMITS.dataSources}.`);
+  }
+  return errors;
+}
+
 const bindingDetailSchema = z.object({
   variableName: z.string().max(64),
   jsonPath: z.string().max(256),
@@ -25,14 +42,14 @@ const bindingDetailSchema = z.object({
 const templateBodySchema = z.object({
   title: z.string().trim().min(1).max(100),
   description: z.string().max(500).optional(),
-  html: z.string().min(1).max(10240),
-  css: z.string().max(5120).default(''),
+  html: z.string().min(1).max(TEMPLATE_LIMITS.html),
+  css: z.string().max(TEMPLATE_LIMITS.css).default(''),
   bindings: z.record(z.string().max(64), z.string().max(256)).default({}),
   bindingDetails: z.array(bindingDetailSchema).max(50).default([]),
   designerMeta: z
     .object({
       version: z.number().default(1),
-      dataSources: z.array(z.string().max(256)).max(5).default([]),
+      dataSources: z.array(z.string().max(256)).max(TEMPLATE_LIMITS.dataSources).default([]),
       cssVariables: z.record(z.string().max(64), z.string().max(256)).default({}),
     })
     .default({ version: 1, dataSources: [], cssVariables: {} }),

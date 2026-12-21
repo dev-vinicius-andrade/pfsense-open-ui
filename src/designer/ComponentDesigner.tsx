@@ -33,7 +33,7 @@ import { DataSourcePicker } from './DataSourcePicker';
 import { VariableBindingEditor } from './VariableBindingEditor';
 import { CssPropertyEditor } from './CssPropertyEditor';
 import { TemplatePreview } from './TemplatePreview';
-import { downloadTemplate, parseTemplateFile } from './templateFile';
+import { downloadTemplate, parseTemplateFile, templateLimitErrors } from './templateFile';
 
 const DEFAULT_HTML = `<div class="widget-card">
   <h2 class="widget-title">{{title}}</h2>
@@ -143,10 +143,21 @@ export function ComponentDesigner({ initialTemplate, onSave, onCancel }: Compone
     };
   }, [initialTemplate, title, description, html, css, bindings]);
 
+  const limitErrors = useMemo(
+    () =>
+      templateLimitErrors({
+        html,
+        css,
+        dataSourceCount: new Set(bindings.map((b) => b.dataSourceId).filter(Boolean)).size,
+      }),
+    [html, css, bindings],
+  );
+  const isValid = title.trim().length > 0 && html.trim().length > 0 && limitErrors.length === 0;
+
   const handleSave = useCallback(() => {
-    if (!title.trim()) return;
+    if (!isValid) return;
     onSave(buildTemplate());
-  }, [title, buildTemplate, onSave]);
+  }, [isValid, buildTemplate, onSave]);
 
   const [fileMessage, setFileMessage] = useState<{ severity: 'success' | 'error'; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -177,7 +188,6 @@ export function ComponentDesigner({ initialTemplate, onSave, onCancel }: Compone
     });
   }, []);
 
-  const isValid = title.trim().length > 0 && html.trim().length > 0;
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -220,6 +230,11 @@ export function ComponentDesigner({ initialTemplate, onSave, onCancel }: Compone
           Template files contain HTML and CSS that run in a sandbox. Only import files you trust.
         </Typography>
       </Stack>
+      {limitErrors.length > 0 && (
+        <Alert severity="error">
+          This template is too large to be saved: {limitErrors.join(' ')} Shorten it to continue.
+        </Alert>
+      )}
       {fileMessage && (
         <Alert severity={fileMessage.severity} onClose={() => setFileMessage(null)}>
           {fileMessage.text}

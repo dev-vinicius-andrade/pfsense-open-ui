@@ -81,3 +81,27 @@ describe('TemplateGallery import', () => {
     expect(screen.queryByLabelText('Import template file')).toBeNull();
   });
 });
+
+describe('ComponentDesigner size limits', () => {
+  it('blocks saving and exporting a template that exceeds the widget limits', async () => {
+    const onSave = vi.fn();
+    render(<ComponentDesigner onSave={onSave} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText(/Template Title/), { target: { value: 'Big' } });
+    const html = screen.getAllByRole('textbox').find((el) => (el as HTMLTextAreaElement).value.includes('widget-card')) as HTMLTextAreaElement;
+    fireEvent.change(html, { target: { value: '<p>' + 'x'.repeat(10300) + '</p>' } });
+    await waitFor(() => expect(screen.getByText(/too large to be saved/)).toBeTruthy());
+    expect((screen.getByRole('button', { name: /save template/i }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: /export to file/i }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /save template/i }));
+    expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it('allows a template exactly at the limit', async () => {
+    render(<ComponentDesigner onSave={() => {}} onCancel={() => {}} />);
+    fireEvent.change(screen.getByLabelText(/Template Title/), { target: { value: 'Edge' } });
+    const html = screen.getAllByRole('textbox').find((el) => (el as HTMLTextAreaElement).value.includes('widget-card')) as HTMLTextAreaElement;
+    fireEvent.change(html, { target: { value: 'x'.repeat(10240) } });
+    expect(screen.queryByText(/too large to be saved/)).toBeNull();
+    expect((screen.getByRole('button', { name: /save template/i }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
