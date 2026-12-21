@@ -38,7 +38,7 @@ describe.each([
   ['port-forwards', (l?: PanelLayout) => <PortForwardsPanel panelId="port-forwards" layout={l} />],
   ['outbound-nat', (l?: PanelLayout) => <OutboundNatPanel panelId="outbound-nat" layout={l} />],
   ['one-to-one-nat', (l?: PanelLayout) => <OneToOneNatPanel panelId="one-to-one-nat" layout={l} />],
-] as const)('%s', (id, make) => {
+] as const)('%s', (_id, make) => {
   it('shows every column with defaults', async () => {
     renderPanel(make(cfg()));
     await waitFor(() => expect(headers()).toContain('Description'));
