@@ -1,8 +1,9 @@
-import React, { useMemo } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { PanelWrapper } from './PanelWrapper';
 import type { ResolvedPanel } from './usePagePanels';
 import type { PageLayout } from './types';
+import { applyContentFit } from './fitLayout';
 
 interface CanvasLayoutRendererProps {
   resolvedPanels: ResolvedPanel[];
@@ -14,6 +15,62 @@ interface CanvasLayoutRendererProps {
 const MOBILE_BREAKPOINT = 768;
 const CANVAS_PADDING_BOTTOM = 48;
 const PANEL_GAP = 16;
+// Panels that grow to fit their content stop here; anything longer scrolls inside the panel.
+const MAX_FIT_HEIGHT = 1600;
+
+/**
+ * Wraps one absolutely positioned panel. In view mode it watches the panel's scrollable content
+ * and reports the height the panel needs, so content is never hidden behind an inner scrollbar.
+ */
+function FitSlot({
+  id,
+  isEditMode,
+  onFit,
+  children,
+  ...boxProps
+}: {
+  id: string;
+  isEditMode: boolean;
+  onFit: (id: string, height: number) => void;
+  children: React.ReactNode;
+} & React.ComponentProps<typeof Box>) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const slot = ref.current;
+    if (!slot || isEditMode) return undefined;
+    const content = slot.querySelector<HTMLElement>('[data-panel-content]');
+    if (!content) return undefined;
+    let raf = 0;
+    const check = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const overflow = content.scrollHeight - content.clientHeight;
+        if (overflow > 3) onFit(id, Math.min(MAX_FIT_HEIGHT, slot.offsetHeight + overflow));
+      });
+    };
+    const ro = new ResizeObserver(check);
+    ro.observe(content);
+    for (const child of Array.from(content.children)) ro.observe(child);
+    const mo = new MutationObserver(() => {
+      for (const child of Array.from(content.children)) ro.observe(child);
+      check();
+    });
+    mo.observe(content, { childList: true, subtree: true });
+    check();
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      mo.disconnect();
+    };
+  }, [id, isEditMode, onFit]);
+
+  return (
+    <Box ref={ref} {...boxProps}>
+      {children}
+    </Box>
+  );
+}
 
 function resolveWidth(width: number | string, containerWidth: number): number | string {
   if (typeof width === 'string') {
@@ -124,7 +181,23 @@ export const CanvasLayoutRenderer = React.memo(function CanvasLayoutRenderer({
     [resolvedPanels, containerWidth, isEditMode],
   );
 
-  const visiblePanels = adjustedPanels.filter((p) => p.layout.visible);
+  const [fit, setFit] = useState<Record<string, number>>({});
+  const handleFit = useCallback((id: string, height: number) => {
+    setFit((prev) => (height > (prev[id] ?? 0) + 1 ? { ...prev, [id]: Math.ceil(height) } : prev));
+  }, []);
+
+  const fittedPanels = useMemo(
+    () =>
+      isEditMode
+        ? adjustedPanels
+        : applyContentFit(adjustedPanels, fit, (w) => {
+            const r = resolveWidth(w, containerWidth);
+            return typeof r === 'number' ? r : containerWidth;
+          }),
+    [adjustedPanels, fit, isEditMode, containerWidth],
+  );
+
+  const visiblePanels = fittedPanels.filter((p) => p.layout.visible);
 
   if (isMobile || containerWidth < MOBILE_BREAKPOINT) {
     const sortedPanels = [...visiblePanels].sort((a, b) => a.layout.y - b.layout.y);
@@ -169,8 +242,11 @@ export const CanvasLayoutRenderer = React.memo(function CanvasLayoutRenderer({
         if (layout.textColor) styleOverrides.color = layout.textColor;
 
         return (
-          <Box
+          <FitSlot
             key={definition.id}
+            id={definition.id}
+            isEditMode={isEditMode}
+            onFit={handleFit}
             sx={{
               position: 'absolute',
               left: 0,
@@ -184,7 +260,7 @@ export const CanvasLayoutRenderer = React.memo(function CanvasLayoutRenderer({
             style={styleOverrides}
           >
             <PanelWrapper definition={definition} layout={layout} isEditMode={isEditMode} />
-          </Box>
+          </FitSlot>
         );
       })}
     </Box>

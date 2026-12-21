@@ -475,6 +475,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
 
         {/* Panel Content */}
         <Box
+          data-panel-content
           sx={{
             flexGrow: 1,
             overflow: 'auto',
