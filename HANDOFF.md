@@ -179,19 +179,34 @@ Also fixed on the second pass (UI paths checked against the package's
 - No real endpoint exists for the DNS forwarder settings or a firmware "check":
   `fetchDnsForwarderSettings` and `checkFirmwareUpdate` return neutral defaults on 404/405.
 
+Write paths exercised against the appliance (create -> update -> delete with temporary
+objects, restored afterwards; nothing applied):
+- Works as sent: firewall rules, VLAN create/delete (plural `DELETE ?id=` deletes only the
+  matching object), virtual IPs, hostname/timezone.
+- Fixed (they failed or silently dropped fields): users (`name`/`descr`/`priv`, address by
+  `id`; the UI's `scope: 'local'` made undeletable users, so scope is no longer sent), groups
+  and tunables (`id` lookup via `api/modules/resolveId.ts`; `tunable`/`descr`), DNS host
+  overrides (`ip: []`, `descr`), port forwards (`destination_port`, no `natreflection:
+  'default'`), outbound NAT (`protocol: null` for any, `static_nat_port`), 1:1 NAT
+  (`natreflection`), and the system DNS, DNS resolver, NTP and SSH settings objects (all
+  different field names; `sshdkeyonly` is null/enabled/both).
+
 Still open against the real API:
+- Not testable on this VM: DHCP static mappings (the config's `lan` DHCP server has no `lan`
+  interface; the API answers 500), cron jobs (needs `pfSense-pkg-Cron`), WireGuard (needs its
+  package), certificates, interface updates (would change the network).
+- VPN models differ deeply (IPsec phase 1 needs `remote_gateway` and a nested `encryption`
+  list; OpenVPN likewise); the VPN forms need a mapping pass of their own.
+- Firewall "advanced settings" in the API only has `aliasesresolveinterval` and
+  `checkaliasesurlcert`; the UI form fields (max states, bogons...) have no endpoint.
+- Alias and DNS forwarder settings have no write UI/endpoint respectively.
 - Dashboard Version panel: Platform is blank (`/system/version` has no platform field).
-- Interface update payload was not exercised against the appliance (only mapped + unit tested).
-- Real DNS forwarder settings and firmware check have no REST endpoint, so those forms
-  can't save.
-- Plural `DELETE ?id=` for vlans/laggs/gres/groups/bridge lists: real plural DELETE is a
-  bulk delete filtered by query; untested.
 - `status/wireguard/tunnels` is 404 without the WireGuard package.
 
 ## Next steps (in order)
 
-1. Exercise the remaining write paths (interfaces, users, groups, cron, VPN) against the
-   real appliance; see "Real-appliance run".
+1. Map the VPN forms (IPsec, OpenVPN, WireGuard) to the real models and test them on an
+   appliance with the needed packages; see "Real-appliance run".
 2. Lint: nothing left that is a real bug; the 5 warnings are false positives.
 
 ## Commands

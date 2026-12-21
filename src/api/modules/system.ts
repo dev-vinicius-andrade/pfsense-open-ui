@@ -1,3 +1,4 @@
+import { findId } from './resolveId';
 import { get, post, patch, del } from '@/api/client';
 import type { ApiResponse } from '@/api/types';
 
@@ -153,19 +154,38 @@ export async function fetchUser(username: string): Promise<ApiResponse<User>> {
   return get<ApiResponse<User>>('/user', { params: { username } });
 }
 
+const userMatch = (username: string) => (u: Record<string, unknown>) => (u.name ?? u.username) === username;
+
+/** UI user -> real API user (`name`, `descr`, `priv`). The extra UI keys are ignored by the API. */
+export function toWireUser(input: Partial<User>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...input };
+  if (input.username !== undefined) wire.name = input.username;
+  if (input.full_name !== undefined) wire.descr = input.full_name;
+  if (input.privileges !== undefined) wire.priv = input.privileges;
+  // The UI's scope is 'local'|'remote'; the real API's is 'system'|'user' (and 'local' users cannot be
+  // deleted). Let the API default new users to a normal 'user'.
+  delete wire.scope;
+  return wire;
+}
+
 export async function createUser(input: Partial<User>): Promise<ApiResponse<User>> {
-  return post<ApiResponse<User>>('/user', input);
+  return post<ApiResponse<User>>('/user', toWireUser(input));
 }
 
 export async function updateUser(
   username: string,
   input: Partial<User>,
 ): Promise<ApiResponse<User>> {
-  return patch<ApiResponse<User>>('/user', { username, ...input });
+  const id = await findId('/users', userMatch(username));
+  if (id === undefined) return patch<ApiResponse<User>>('/user', { username, ...input });
+  const wire = toWireUser(input);
+  if (input.username === undefined) delete wire.name;
+  return patch<ApiResponse<User>>('/user', { ...wire, id });
 }
 
 export async function deleteUser(username: string): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/user', { params: { username } });
+  const id = await findId('/users', userMatch(username));
+  return del<ApiResponse<null>>('/user', { params: id === undefined ? { username } : { id } });
 }
 
 // --- User Group API Functions ---
@@ -191,19 +211,32 @@ export async function fetchUserGroup(name: string): Promise<ApiResponse<UserGrou
   return get<ApiResponse<UserGroup>>('/user/group', { params: { name } });
 }
 
+const groupMatch = (name: string) => (g: Record<string, unknown>) => g.name === name;
+
+/** UI group -> real API group (`member`, `priv`). */
+export function toWireUserGroup(input: Partial<UserGroup>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...input };
+  if (input.members !== undefined) wire.member = input.members;
+  if (input.privileges !== undefined) wire.priv = input.privileges;
+  return wire;
+}
+
 export async function createUserGroup(input: Partial<UserGroup>): Promise<ApiResponse<UserGroup>> {
-  return post<ApiResponse<UserGroup>>('/user/group', input);
+  return post<ApiResponse<UserGroup>>('/user/group', toWireUserGroup(input));
 }
 
 export async function updateUserGroup(
   name: string,
   input: Partial<UserGroup>,
 ): Promise<ApiResponse<UserGroup>> {
-  return patch<ApiResponse<UserGroup>>('/user/group', { name, ...input });
+  const id = await findId('/user/groups', groupMatch(name));
+  if (id === undefined) return patch<ApiResponse<UserGroup>>('/user/group', { name, ...input });
+  return patch<ApiResponse<UserGroup>>('/user/group', { ...toWireUserGroup(input), id });
 }
 
 export async function deleteUserGroup(name: string): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/user/group', { params: { name } });
+  const id = await findId('/user/groups', groupMatch(name));
+  return del<ApiResponse<null>>('/user/group', { params: id === undefined ? { name } : { id } });
 }
 
 // --- System Settings API Functions ---
@@ -228,12 +261,34 @@ export async function updateTimezone(
   return patch<ApiResponse<SystemTimezone>>('/system/timezone', input);
 }
 
+/**
+ * Real API: `dnsserver` (array|null), `dnsallowoverride`, `dnslocalhost` ('local'|'remote').
+ * UI: `dns_servers`, `dns_allow_override`, `dns_gateway_override` ("do not use the local DNS service").
+ */
+export function normalizeSystemDns(raw: Record<string, unknown>): SystemDns {
+  if ('dns_servers' in raw) return raw as unknown as SystemDns;
+  return {
+    dns_servers: Array.isArray(raw.dnsserver) ? raw.dnsserver.map(String) : [],
+    dns_allow_override: Boolean(raw.dnsallowoverride),
+    dns_gateway_override: raw.dnslocalhost === 'remote',
+  };
+}
+
+export function toWireSystemDns(input: Partial<SystemDns>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...input };
+  if (input.dns_servers !== undefined) wire.dnsserver = input.dns_servers;
+  if (input.dns_allow_override !== undefined) wire.dnsallowoverride = input.dns_allow_override;
+  if (input.dns_gateway_override !== undefined) wire.dnslocalhost = input.dns_gateway_override ? 'remote' : 'local';
+  return wire;
+}
+
 export async function fetchDns(): Promise<ApiResponse<SystemDns>> {
-  return get<ApiResponse<SystemDns>>('/system/dns');
+  const response = await get<ApiResponse<Record<string, unknown>>>('/system/dns');
+  return { ...response, data: normalizeSystemDns(response.data ?? {}) };
 }
 
 export async function updateDns(input: Partial<SystemDns>): Promise<ApiResponse<SystemDns>> {
-  return patch<ApiResponse<SystemDns>>('/system/dns', input);
+  return patch<ApiResponse<SystemDns>>('/system/dns', toWireSystemDns(input));
 }
 
 // --- Certificate API Functions ---
@@ -297,27 +352,53 @@ export async function deletePackage(name: string): Promise<ApiResponse<null>> {
 
 // --- Tunables API Functions ---
 
+/** Real API: `tunable`/`descr`, no `type`; mock API: `name`/`description`/`type`. */
+export function normalizeTunable(raw: Record<string, unknown>): Tunable {
+  const name = String(raw.name ?? raw.tunable ?? '');
+  return {
+    name,
+    value: String(raw.value ?? ''),
+    description: String(raw.description ?? raw.descr ?? ''),
+    type: raw.type === 'loader' ? 'loader' : 'sysctl',
+  };
+}
+
 export async function fetchTunables(): Promise<ApiResponse<Tunable[]>> {
-  return get<ApiResponse<Tunable[]>>('/system/tunables');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/system/tunables');
+  return { ...response, data: (response.data ?? []).map(normalizeTunable) };
 }
 
 export async function fetchTunable(name: string): Promise<ApiResponse<Tunable>> {
   return get<ApiResponse<Tunable>>('/system/tunable', { params: { name } });
 }
 
+const tunableMatch = (name: string) => (t: Record<string, unknown>) => (t.tunable ?? t.name) === name;
+
+export function toWireTunable(input: Partial<Tunable>): Record<string, unknown> {
+  const wire: Record<string, unknown> = { ...input };
+  if (input.name !== undefined) wire.tunable = input.name;
+  if (input.description !== undefined) wire.descr = input.description;
+  return wire;
+}
+
 export async function createTunable(input: Partial<Tunable>): Promise<ApiResponse<Tunable>> {
-  return post<ApiResponse<Tunable>>('/system/tunable', input);
+  return post<ApiResponse<Tunable>>('/system/tunable', toWireTunable(input));
 }
 
 export async function updateTunable(
   name: string,
   input: Partial<Tunable>,
 ): Promise<ApiResponse<Tunable>> {
-  return patch<ApiResponse<Tunable>>('/system/tunable', { name, ...input });
+  const id = await findId('/system/tunables', tunableMatch(name));
+  if (id === undefined) return patch<ApiResponse<Tunable>>('/system/tunable', { name, ...input });
+  const wire = toWireTunable(input);
+  delete wire.name;
+  return patch<ApiResponse<Tunable>>('/system/tunable', { ...wire, id });
 }
 
 export async function deleteTunable(name: string): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/system/tunable', { params: { name } });
+  const id = await findId('/system/tunables', tunableMatch(name));
+  return del<ApiResponse<null>>('/system/tunable', { params: id === undefined ? { name } : { id } });
 }
 
 // --- Diagnostics API Functions ---
