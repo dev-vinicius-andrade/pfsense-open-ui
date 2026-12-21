@@ -81,8 +81,11 @@ Done: live preview, and export/import of templates as a JSON file
 and Import in the template gallery). Imports are validated against the same
 limits as `customWidgetSchema` and open in the designer for review; nothing is
 saved until the user clicks Save.
-Not done: copying a panel's component config between panel instances (that is
-the panel editor, not the designer).
+Copying component config between panels lives in the panel editor: "Copy
+settings from…" (`src/layout/copyComponentConfig.ts`) lists panels on any page
+and copies resolved values for keys both schemas declare with the same type
+(select values must be valid options, numbers are clamped). Unit-tested; not
+clicked in a browser.
 
 Saved preferences are validated as a whole but pruned per value: if one saved
 value no longer validates (oversized template, older schema, hand-edited file)
@@ -132,7 +135,7 @@ demo data, docs, Docker stack (written, not run).
 Missing / unverified:
 1. API contract (bare-array lists) and the `docker/pfsense` VM path are
    unconfirmed against a real appliance (needs Docker + KVM + Netgate ISO).
-2. Copying a panel's component config between panel instances: not built.
+2. Copy-config UI is covered by unit tests only, not clicked in a browser.
 3. The 30 lint warnings above.
 4. "Save as default" in the panel editor is covered by a store test but was
    not clicked in a browser.
@@ -140,8 +143,7 @@ Missing / unverified:
 ## Next steps (in order)
 
 1. Confirm the API contract against a real pfSense (`docker/pfsense`).
-2. Copy panel component config between instances.
-3. Lint: `useWatch` migration, then move non-component exports.
+2. Lint: `useWatch` migration, then move non-component exports.
 
 ## Commands
 
