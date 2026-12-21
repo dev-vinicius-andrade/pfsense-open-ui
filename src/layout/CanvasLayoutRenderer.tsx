@@ -3,6 +3,7 @@ import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { PanelWrapper } from './PanelWrapper';
 import type { ResolvedPanel } from './usePagePanels';
 import type { PageLayout } from './types';
+import { resolvePanelWidth } from './resolveWidth';
 import { applyContentFit } from './fitLayout';
 
 interface CanvasLayoutRendererProps {
@@ -72,16 +73,7 @@ function FitSlot({
   );
 }
 
-function resolveWidth(width: number | string, containerWidth: number): number | string {
-  if (typeof width === 'string') {
-    if (width.endsWith('%')) {
-      const pct = parseFloat(width) / 100;
-      return Math.round(containerWidth * pct);
-    }
-    return width;
-  }
-  return width;
-}
+const resolveWidth = resolvePanelWidth;
 
 /**
  * Detects overlapping visible panels and auto-stacks them vertically

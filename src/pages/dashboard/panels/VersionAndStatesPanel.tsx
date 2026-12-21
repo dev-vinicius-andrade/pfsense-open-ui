@@ -24,7 +24,7 @@ export function VersionAndStatesPanel({ panelId, layout }: VersionAndStatesPanel
   };
 
   return (
-    <Box sx={{ height: '100%', overflow: 'auto' }} data-panel-id={panelId}>
+    <Box data-panel-id={panelId}>
       <VersionAndStatesSection config={config} />
     </Box>
   );

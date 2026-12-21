@@ -3,15 +3,19 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
-  Grid,
   LinearProgress,
   Skeleton,
   Typography,
 } from '@mui/material';
 import { GaugeChart } from '@/components/charts/GaugeChart';
 import { fetchSystemStatus } from '@/api/modules/status';
+import { Tile, tileLabelSx } from './Tile';
+
+const gridSx = {
+  display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+  gap: 1,
+} as const;
 
 const REFRESH_INTERVAL_MS = 30_000;
 
@@ -38,7 +42,7 @@ interface SystemStatsSectionProps {
 }
 
 const DEFAULT_CONFIG: SystemStatsConfig = {
-  chartType: 'gauge',
+  chartType: 'linear',
   showCpu: true,
   showMemory: true,
   showDisk: true,
@@ -63,30 +67,13 @@ export function SystemStatsSection({ config = DEFAULT_CONFIG }: SystemStatsSecti
 
   if (isLoading || !data) {
     return (
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-        <Grid container spacing={3}>
-          {[1, 2, 3].map((i) => (
-            <Grid size={{ xs: 12, sm: 4 }} key={i}>
-              <Card>
-                <CardContent sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                  <Skeleton variant="circular" width={100} height={100} />
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
-        <Grid container spacing={3}>
-          {[1, 2].map((i) => (
-            <Grid size={{ xs: 12, sm: 6 }} key={i}>
-              <Card>
-                <CardContent>
-                  <Skeleton variant="text" width="40%" />
-                  <Skeleton variant="text" width="60%" />
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
+      <Box sx={gridSx}>
+        {[1, 2, 3, 4, 5].map((i) => (
+          <Tile key={i}>
+            <Skeleton variant="text" width="50%" />
+            <Skeleton variant="text" width="80%" />
+          </Tile>
+        ))}
       </Box>
     );
   }
@@ -94,106 +81,54 @@ export function SystemStatsSection({ config = DEFAULT_CONFIG }: SystemStatsSecti
   const isLinear = config.chartType === 'linear';
 
   const visibleMetrics = [
-    config.showCpu ? { key: 'cpu', value: data.cpu_usage, label: 'CPU Usage' } : null,
-    config.showMemory ? { key: 'memory', value: data.memory_usage, label: 'Memory Usage' } : null,
-    config.showDisk ? { key: 'disk', value: data.disk_usage, label: 'Disk Usage' } : null,
+    config.showCpu ? { key: 'cpu', value: data.cpu_usage, label: 'CPU' } : null,
+    config.showMemory ? { key: 'memory', value: data.memory_usage, label: 'Memory' } : null,
+    config.showDisk ? { key: 'disk', value: data.disk_usage, label: 'Disk' } : null,
   ].filter(Boolean) as { key: string; value: number; label: string }[];
 
-  const metricColumns = visibleMetrics.length > 0
-    ? Math.max(1, Math.floor(12 / visibleMetrics.length))
-    : 0;
-
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-      {/* Resource Usage Charts */}
-      {visibleMetrics.length > 0 && (
-        <Grid container spacing={3}>
-          {visibleMetrics.map((metric) => (
-            <Grid size={{ xs: 12, sm: metricColumns }} key={metric.key}>
-              <Card>
-                <CardContent sx={{ display: 'flex', justifyContent: 'center', py: 3 }}>
-                  {isLinear ? (
-                    <Box sx={{ width: '100%' }}>
-                      <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                        {metric.label}
-                      </Typography>
-                      <LinearProgress
-                        variant="determinate"
-                        value={Math.min(100, Math.max(0, metric.value))}
-                        sx={{ height: 10, borderRadius: 5 }}
-                      />
-                      <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
-                        {metric.value.toFixed(1)}%
-                      </Typography>
-                    </Box>
-                  ) : (
-                    <GaugeChart value={metric.value} label={metric.label} />
-                  )}
-                </CardContent>
-              </Card>
-            </Grid>
-          ))}
-        </Grid>
+    <Box sx={gridSx}>
+      {visibleMetrics.map((metric) => {
+        const pct = Math.min(100, Math.max(0, metric.value));
+        return (
+          <Tile key={metric.key} sx={isLinear ? undefined : { display: 'flex', justifyContent: 'center' }}>
+            {isLinear ? (
+              <>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 0.75 }}>
+                  <Typography sx={tileLabelSx}>{metric.label}</Typography>
+                  <Typography sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                    {metric.value.toFixed(1)}%
+                  </Typography>
+                </Box>
+                <LinearProgress
+                  variant="determinate"
+                  value={pct}
+                  color={pct >= 90 ? 'error' : pct >= 75 ? 'warning' : 'primary'}
+                  sx={{ height: 6, borderRadius: 3 }}
+                  aria-label={`${metric.label} usage`}
+                />
+              </>
+            ) : (
+              <GaugeChart value={metric.value} label={metric.label} size={72} thickness={6} />
+            )}
+          </Tile>
+        );
+      })}
+      {config.showUptime && (
+        <Tile>
+          <Typography sx={tileLabelSx}>Uptime</Typography>
+          <Typography sx={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+            {formatUptime(data.uptime)}
+          </Typography>
+        </Tile>
       )}
-
-      {/* System Info Row */}
-      {(config.showUptime || config.showLoadAverage) && (
-        <Grid container spacing={3}>
-          {config.showUptime && (
-            <Grid size={{ xs: 12, sm: config.showLoadAverage ? 6 : 12 }}>
-              <Card>
-                <CardContent sx={{ py: 2.5 }}>
-                  <Typography
-                    variant="overline"
-                    sx={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      letterSpacing: 1.2,
-                      color: 'text.secondary',
-                      mb: 0.5,
-                      display: 'block',
-                    }}
-                  >
-                    Uptime
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    sx={{ fontWeight: 700, color: 'text.primary' }}
-                  >
-                    {formatUptime(data.uptime)}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          )}
-          {config.showLoadAverage && (
-            <Grid size={{ xs: 12, sm: config.showUptime ? 6 : 12 }}>
-              <Card>
-                <CardContent sx={{ py: 2.5 }}>
-                  <Typography
-                    variant="overline"
-                    sx={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      letterSpacing: 1.2,
-                      color: 'text.secondary',
-                      mb: 0.5,
-                      display: 'block',
-                    }}
-                  >
-                    Load Average
-                  </Typography>
-                  <Typography
-                    variant="h5"
-                    sx={{ fontWeight: 700, color: 'text.primary' }}
-                  >
-                    {(data.load_average ?? []).map((v) => v.toFixed(2)).join(' / ') || '—'}
-                  </Typography>
-                </CardContent>
-              </Card>
-            </Grid>
-          )}
-        </Grid>
+      {config.showLoadAverage && (
+        <Tile>
+          <Typography sx={tileLabelSx}>Load average</Typography>
+          <Typography sx={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+            {(data.load_average ?? []).map((v) => v.toFixed(2)).join(' / ') || '—'}
+          </Typography>
+        </Tile>
       )}
     </Box>
   );

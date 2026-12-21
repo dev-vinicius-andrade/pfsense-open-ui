@@ -3,9 +3,6 @@ import {
   Alert,
   Box,
   Button,
-  Card,
-  CardContent,
-  Grid,
   List,
   ListItem,
   ListItemIcon,
@@ -13,6 +10,7 @@ import {
   Skeleton,
   Typography,
 } from '@mui/material';
+import { Tile } from './Tile';
 import { StatusChip } from '@/components/shared/StatusChip';
 import { fetchServices } from '@/api/modules/status';
 import type { Service } from '@/api/modules/status';
@@ -77,56 +75,36 @@ export function ServicesSection({ config }: ServicesSectionProps) {
   }
 
   return (
-    <Card>
-      <CardContent sx={compactMode ? { p: 1, '&:last-child': { pb: 1 } } : undefined}>
+    <>
         {isLoading ? (
-          <Skeleton variant="rectangular" height={120} />
+          <Skeleton variant="rectangular" height={80} />
         ) : !data || data.length === 0 ? (
           <Typography color="text.secondary">No services found.</Typography>
         ) : layout === 'grid' ? (
-          <Grid container spacing={compactMode ? 1 : 2}>
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 1 }}>
             {data.map((svc: Service) => (
-              <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={svc.id ?? svc.name}>
-                <Card
-                  variant="outlined"
-                  sx={{
-                    height: '100%',
-                    p: compactMode ? 1 : 1.5,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: compactMode ? 0.5 : 1,
-                  }}
-                >
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    {showStatusIcon && (
-                      svc.status === 'running' ? (
-                        <CheckCircleIcon color="success" fontSize="small" />
-                      ) : (
-                        <ErrorIcon color={svc.status === 'stopped' ? 'error' : 'disabled'} fontSize="small" />
-                      )
-                    )}
-                    <Typography
-                      variant={compactMode ? 'body2' : 'body1'}
-                      sx={{ fontWeight: 500, flex: 1 }}
-                    >
-                      {svc.name}
-                    </Typography>
-                  </Box>
-                  {showDescription && svc.description && (
-                    <Typography
-                      variant={compactMode ? 'caption' : 'body2'}
-                      color="text.secondary"
-                    >
-                      {svc.description}
-                    </Typography>
+              <Tile key={svc.id ?? svc.name} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  {showStatusIcon && (
+                    svc.status === 'running' ? (
+                      <CheckCircleIcon color="success" fontSize="small" />
+                    ) : (
+                      <ErrorIcon color={svc.status === 'stopped' ? 'error' : 'disabled'} fontSize="small" />
+                    )
                   )}
-                  <Box sx={{ mt: 'auto', pt: compactMode ? 0.5 : 1 }}>
-                    <StatusChip status={mapServiceStatus(svc.status)} />
-                  </Box>
-                </Card>
-              </Grid>
+                  <Typography noWrap sx={{ fontWeight: 500, flex: 1, minWidth: 0 }}>
+                    {svc.name}
+                  </Typography>
+                  <StatusChip status={mapServiceStatus(svc.status)} />
+                </Box>
+                {showDescription && svc.description && (
+                  <Typography variant="caption" color="text.secondary">
+                    {svc.description}
+                  </Typography>
+                )}
+              </Tile>
             ))}
-          </Grid>
+          </Box>
         ) : (
           <List dense disablePadding>
             {data.map((svc: Service, index: number) => (
@@ -165,7 +143,6 @@ export function ServicesSection({ config }: ServicesSectionProps) {
             ))}
           </List>
         )}
-      </CardContent>
-    </Card>
+    </>
   );
 }

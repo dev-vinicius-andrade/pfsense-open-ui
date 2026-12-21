@@ -1,4 +1,5 @@
-import React, { useState, useCallback, useRef } from 'react';
+import React, { useState, useCallback, useRef, useMemo } from 'react';
+import { resolvePanelX } from './resolveWidth';
 import { Box, Fab, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useUiStore } from '@/stores/uiStore';
@@ -20,10 +21,20 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
   const layoutEditMode = useUiStore((state) => state.layoutEditMode);
   // Version counter forces usePagePanels to re-read from localStorage after saves
   const [layoutVersion, setLayoutVersion] = useState(0);
-  const { resolvedPanels, pageLayout, panels } = usePagePanels(pageId, layoutVersion);
+  const { resolvedPanels: storedPanels, pageLayout, panels } = usePagePanels(pageId, layoutVersion);
   const [addDrawerOpen, setAddDrawerOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(0);
+  // Resolve percent-placed default columns to pixels at the measured canvas width.
+  const resolvedPanels = useMemo(
+    () =>
+      storedPanels.map((p) =>
+        p.layout.xPct == null
+          ? p
+          : { ...p, layout: { ...p.layout, x: resolvePanelX(p.layout.x, p.layout.xPct, containerWidth) } },
+      ),
+    [storedPanels, containerWidth],
+  );
 
   // Measure container width for responsive canvas rendering
   const measuredRef = useCallback((node: HTMLDivElement | null) => {
@@ -52,7 +63,7 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
     (updatedPanels: ResolvedPanel[]) => {
       const newLayout: PageLayout = {
         ...pageLayout,
-        panels: updatedPanels.map((p) => p.layout),
+        panels: updatedPanels.map((p) => ({ ...p.layout, xPct: undefined })),
         updatedAt: Date.now(),
       };
       savePageLayout(newLayout);

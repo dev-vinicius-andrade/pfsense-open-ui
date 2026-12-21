@@ -24,7 +24,7 @@ export function ServicesPanel({ panelId, layout }: ServicesPanelProps) {
   };
 
   return (
-    <Box sx={{ height: '100%', overflow: 'auto' }} data-panel-id={panelId}>
+    <Box data-panel-id={panelId}>
       <ServicesSection config={config} />
     </Box>
   );

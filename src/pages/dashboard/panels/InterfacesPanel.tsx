@@ -25,7 +25,7 @@ export function InterfacesPanel({ panelId, layout }: InterfacesPanelProps) {
   };
 
   return (
-    <Box sx={{ height: '100%', overflow: 'auto' }} data-panel-id={panelId}>
+    <Box data-panel-id={panelId}>
       <InterfacesSection config={config} />
     </Box>
   );

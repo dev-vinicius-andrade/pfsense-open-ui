@@ -15,16 +15,16 @@ export const PRESETS: Record<string, LayoutPresetConfig> = {
     sidebarWidth: 240,
     sidebarCollapsedWidth: 64,
     cardPadding: 12,
-    tableCellPadding: '4px 8px',
+    tableCellPadding: '6px 12px',
     containerMaxWidth: false,
-    fontScale: 0.9,
+    fontScale: 0.95,
     density: 'compact',
   },
   relaxed: {
     sidebarWidth: 260,
     sidebarCollapsedWidth: 260,
-    cardPadding: 24,
-    tableCellPadding: '12px 16px',
+    cardPadding: 16,
+    tableCellPadding: '10px 16px',
     containerMaxWidth: 'xl',
     fontScale: 1.0,
     density: 'comfortable',
@@ -40,7 +40,7 @@ export function getLayoutOverrides(
   preset: string,
   customOptions?: Partial<LayoutPresetConfig>,
 ): LayoutOverridesResult {
-  const base = PRESETS[preset] ?? PRESETS.relaxed;
+  const base = PRESETS[preset] ?? PRESETS.enterprise;
   const config =
     preset === 'custom' && customOptions
       ? { ...base, ...customOptions }
@@ -49,11 +49,6 @@ export function getLayoutOverrides(
   return {
     spacing: config,
     components: {
-      MuiCard: {
-        styleOverrides: {
-          root: { padding: config.cardPadding },
-        },
-      },
       MuiCardContent: {
         styleOverrides: {
           root: {

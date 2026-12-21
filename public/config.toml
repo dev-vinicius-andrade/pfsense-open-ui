@@ -11,7 +11,7 @@ mode = "auto"
 
 [layout]
 # Layout preset: enterprise (dense), relaxed (spacious), or custom
-preset = "relaxed"
+preset = "enterprise"
 # Custom settings (only used when preset = "custom")
 # sidebarWidth = 260
 # density = "comfortable"

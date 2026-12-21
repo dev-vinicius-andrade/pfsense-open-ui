@@ -135,7 +135,7 @@ export function getTheme(
   }
 
   // Resolve layout preset overrides
-  const resolvedPreset = layoutPreset ?? 'relaxed';
+  const resolvedPreset = layoutPreset ?? 'enterprise';
   const layoutResult = getLayoutOverrides(resolvedPreset, customLayoutOptions);
 
   // Merge base components with layout preset components

@@ -13,8 +13,8 @@ import { PRESETS, type LayoutPresetConfig } from '@/theme/presets';
 
 function useLayoutPresetConfig(): LayoutPresetConfig {
  const layoutConfig = useConfigStore((state) => state.config.layout);
- const presetName = layoutConfig.preset ?? 'relaxed';
- const base = PRESETS[presetName] ?? PRESETS.relaxed;
+ const presetName = layoutConfig.preset ?? 'enterprise';
+ const base = PRESETS[presetName] ?? PRESETS.enterprise;
 
  if (presetName === 'custom') {
  return {
@@ -39,7 +39,7 @@ export function AppShell() {
  const navigate = useNavigate();
  const { open: searchOpen, close: closeSearch, openPalette } = useCommandPalette();
 
- const presetName = layoutConfig.preset ?? 'relaxed';
+ const presetName = layoutConfig.preset ?? 'enterprise';
  const isEnterprise = presetName === 'enterprise';
  const isFloating = !isEnterprise && !isMobile;
 

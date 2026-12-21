@@ -2,8 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
   Button,
-  Card,
-  CardContent,
   Skeleton,
   Table,
   TableBody,
@@ -46,7 +44,7 @@ export function GatewaysSection({ config }: GatewaysSectionProps) {
   });
 
   const cellSx = resolved.compactMode
-    ? { py: 0.5, fontSize: '0.75rem' }
+    ? { py: 0.25, fontSize: '0.75rem' }
     : undefined;
 
   if (isError) {
@@ -58,14 +56,13 @@ export function GatewaysSection({ config }: GatewaysSectionProps) {
   }
 
   return (
-    <Card>
-      <CardContent>
+    <>
         {isLoading ? (
-          <Skeleton variant="rectangular" height={120} />
+          <Skeleton variant="rectangular" height={80} />
         ) : !data || data.length === 0 ? (
           <Typography color="text.secondary">No gateways configured.</Typography>
         ) : (
-          <TableContainer sx={{ minHeight: 120 }}>
+          <TableContainer>
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -100,7 +97,6 @@ export function GatewaysSection({ config }: GatewaysSectionProps) {
             </Table>
           </TableContainer>
         )}
-      </CardContent>
-    </Card>
+    </>
   );
 }

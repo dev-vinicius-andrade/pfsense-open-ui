@@ -285,7 +285,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
             activeResize != null
               ? 'secondary.main'
               : effectiveBorderColor ?? (isEditMode ? 'primary.main' : 'divider'),
-          borderRadius: effectiveBorderRadius != null ? `${effectiveBorderRadius}px` : 2,
+          borderRadius: effectiveBorderRadius != null ? `${effectiveBorderRadius}px` : 1,
           bgcolor: effectiveBgColor ?? undefined,
           opacity: resolvedStyle.opacity,
           transition: 'border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease',
@@ -298,10 +298,11 @@ export const PanelWrapper = React.memo(function PanelWrapper({
             display: 'flex',
             alignItems: 'center',
             px: 1.5,
-            py: 0.75,
+            minHeight: 36,
+            flexShrink: 0,
             borderBottom: '1px solid',
             borderColor: 'divider',
-            bgcolor: effectiveHeaderBgColor ?? 'action.hover',
+            bgcolor: effectiveHeaderBgColor ?? undefined,
             gap: 1,
             cursor: isEditMode ? 'grab' : 'default',
             '&:active': isEditMode ? { cursor: 'grabbing' } : {},
@@ -314,7 +315,8 @@ export const PanelWrapper = React.memo(function PanelWrapper({
             sx={{
               flexGrow: 1,
               fontWeight: 600,
-              color: effectiveTextColor ?? undefined,
+              letterSpacing: '0.01em',
+              color: effectiveTextColor ?? 'text.primary',
             }}
           >
             {definition.title}

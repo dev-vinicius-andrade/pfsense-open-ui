@@ -18,7 +18,7 @@ export function SystemStatsPanel({ panelId, layout }: SystemStatsPanelProps) {
 
   const chartTypeValue = resolved.chartType;
   const config: SystemStatsConfig = {
-    chartType: chartTypeValue === 'linear' ? 'linear' : 'gauge',
+    chartType: chartTypeValue === 'gauge' ? 'gauge' : 'linear',
     showCpu: (resolved.showCpu as boolean) ?? true,
     showMemory: (resolved.showMemory as boolean) ?? true,
     showDisk: (resolved.showDisk as boolean) ?? true,
@@ -27,7 +27,7 @@ export function SystemStatsPanel({ panelId, layout }: SystemStatsPanelProps) {
   };
 
   return (
-    <Box sx={{ height: '100%', overflow: 'auto' }} data-panel-id={panelId}>
+    <Box data-panel-id={panelId}>
       <SystemStatsSection config={config} />
     </Box>
   );

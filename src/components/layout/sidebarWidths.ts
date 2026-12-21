@@ -7,8 +7,8 @@ import { PRESETS } from '@/theme/presets';
  */
 export function getSidebarWidths(): { expanded: number; collapsed: number } {
   const layoutConfig = useConfigStore.getState().config.layout;
-  const presetName = layoutConfig.preset ?? 'relaxed';
-  const base = PRESETS[presetName] ?? PRESETS.relaxed;
+  const presetName = layoutConfig.preset ?? 'enterprise';
+  const base = PRESETS[presetName] ?? PRESETS.enterprise;
 
   if (presetName === 'custom') {
     const merged = {
