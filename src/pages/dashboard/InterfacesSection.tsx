@@ -18,21 +18,9 @@ import { StatusChip } from '@/components/shared/StatusChip';
 import { fetchInterfaces } from '@/api/modules/status';
 import type { InterfaceStatus } from '@/api/modules/status';
 
+import { INTERFACES_DEFAULT_CONFIG, type InterfacesConfig } from './interfacesConfig';
+
 const REFRESH_INTERVAL_MS = 30_000;
-
-export interface InterfacesConfig {
-  layout: 'cards' | 'table';
-  showInOut: boolean;
-  showIp: boolean;
-  showStatus: boolean;
-}
-
-export const INTERFACES_DEFAULT_CONFIG: InterfacesConfig = {
-  layout: 'cards',
-  showInOut: true,
-  showIp: true,
-  showStatus: true,
-};
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return '0 B';

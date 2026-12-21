@@ -51,7 +51,7 @@ import {
   type PortForward,
 } from '@/api/modules/nat';
 import { PortForwardFormDialog } from '../PortForwardFormDialog';
-import { useNatContext } from '../NatContext';
+import { useNatContext } from '../useNatContext';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { NAT_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';

@@ -30,7 +30,7 @@ import {
  deleteOneToOneNatMapping,
 } from '@/api/modules/nat';
 import { OneToOneNatFormDialog } from '../OneToOneNatFormDialog';
-import { useNatContext } from '../NatContext';
+import { useNatContext } from '../useNatContext';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { NAT_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';

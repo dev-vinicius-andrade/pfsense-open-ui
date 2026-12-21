@@ -1,20 +1,6 @@
-import { createContext, useContext, useState, useCallback, type ReactNode } from 'react';
+import { useState, useCallback, type ReactNode } from 'react';
 import type { FirewallRule } from '@/api/modules/firewall';
-
-interface FirewallRuleContextValue {
-  editingRule: FirewallRule | null;
-  setEditingRule: (rule: FirewallRule | null) => void;
-  dialogOpen: boolean;
-  setDialogOpen: (open: boolean) => void;
-  hasPendingChanges: boolean;
-  setHasPendingChanges: (pending: boolean) => void;
-  deleteTarget: FirewallRule | null;
-  setDeleteTarget: (rule: FirewallRule | null) => void;
-  handleCreate: () => void;
-  handleEdit: (rule: FirewallRule) => void;
-}
-
-const FirewallRuleContext = createContext<FirewallRuleContextValue | null>(null);
+import { FirewallRuleContext } from './useFirewallRuleContext';
 
 interface FirewallRuleContextProviderProps {
   children: ReactNode;
@@ -56,12 +42,4 @@ export function FirewallRuleContextProvider({
       {children}
     </FirewallRuleContext.Provider>
   );
-}
-
-export function useFirewallRuleContext(): FirewallRuleContextValue {
-  const context = useContext(FirewallRuleContext);
-  if (!context) {
-    throw new Error('useFirewallRuleContext must be used within a FirewallRuleContextProvider');
-  }
-  return context;
 }

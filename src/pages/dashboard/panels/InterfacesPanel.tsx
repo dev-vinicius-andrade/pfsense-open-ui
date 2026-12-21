@@ -1,7 +1,7 @@
 import { Box } from '@mui/material';
 import { InterfacesSection } from '../InterfacesSection';
-import type { InterfacesConfig } from '../InterfacesSection';
-import { INTERFACES_DEFAULT_CONFIG } from '../InterfacesSection';
+import type { InterfacesConfig } from '../interfacesConfig';
+import { INTERFACES_DEFAULT_CONFIG } from '../interfacesConfig';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { DASHBOARD_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';

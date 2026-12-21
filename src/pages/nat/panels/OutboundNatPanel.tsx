@@ -38,7 +38,7 @@ import {
  type NatMode,
 } from '@/api/modules/nat';
 import { OutboundNatFormDialog } from '../OutboundNatFormDialog';
-import { useNatContext } from '../NatContext';
+import { useNatContext } from '../useNatContext';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { NAT_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';
