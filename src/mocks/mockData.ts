@@ -60,8 +60,8 @@ export const MOCK_FIREWALL_RULES = [
 ];
 
 export const MOCK_NAT_PORT_FORWARDS = [
-  { id: 0, enabled: true, interface: 'wan', protocol: 'tcp', source: 'any', destination: 'wan_address', dest_port: '443', target_ip: '192.168.1.10', target_port: '443', description: 'HTTPS to web server' },
-  { id: 1, enabled: true, interface: 'wan', protocol: 'tcp', source: 'any', destination: 'wan_address', dest_port: '2222', target_ip: '192.168.1.10', target_port: '22', description: 'SSH to management (alt port)' },
+  { id: 0, disabled: false, noreplyto: false, natreflection: 'default', interface: 'wan', ipprotocol: 'inet', protocol: 'tcp', source: 'any', destination: 'wan_address', destport: '443', target: '192.168.1.10', local_port: '443', descr: 'HTTPS to web server', nosync: false },
+  { id: 1, disabled: false, noreplyto: false, natreflection: 'default', interface: 'wan', ipprotocol: 'inet', protocol: 'tcp', source: 'any', destination: 'wan_address', destport: '2222', target: '192.168.1.10', local_port: '22', descr: 'SSH to management (alt port)', nosync: false },
 ];
 
 export const MOCK_DHCP_LEASES = [
