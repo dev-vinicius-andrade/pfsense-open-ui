@@ -83,7 +83,7 @@ router.get('/interface/bridges', (_req, res) => {
   res.json({ status: 'ok', data: [] });
 });
 
-router.delete('/interface/bridges', (req, res) => {
+router.delete('/interface/bridge', (req, res) => {
   res.json({ status: 'ok', data: null });
 });
 

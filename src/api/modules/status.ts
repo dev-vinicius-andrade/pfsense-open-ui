@@ -153,9 +153,19 @@ export async function fetchServices(): Promise<Service[]> {
 
 // --- System Version ---
 
+/** Real API: `{version, base, patch, buildtime}`; mock API: `{version, build_date, platform, branch}`. */
+export function normalizeSystemVersion(raw: Record<string, unknown>): SystemVersion {
+  return {
+    version: String(raw.version ?? ''),
+    build_date: String(raw.build_date ?? raw.buildtime ?? ''),
+    platform: String(raw.platform ?? ''),
+    branch: String(raw.branch ?? raw.base ?? ''),
+  };
+}
+
 export async function fetchSystemVersion(): Promise<SystemVersion> {
-  const response = await get<ApiResponse<SystemVersion>>('/system/version');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>>>('/system/version');
+  return normalizeSystemVersion(response.data);
 }
 
 // --- Firewall States Size ---
@@ -166,7 +176,15 @@ export interface StateTableSize {
   usage_percent: number;
 }
 
+/** Real API: `{maximumstates, currentstates}`; mock API: `{count, max, usage_percent}`. */
+export function normalizeStateTableSize(raw: Record<string, unknown>): StateTableSize {
+  const count = Number(raw.count ?? raw.currentstates ?? 0);
+  const max = Number(raw.max ?? raw.maximumstates ?? 0);
+  const pct = raw.usage_percent ?? (max > 0 ? (count / max) * 100 : 0);
+  return { count, max, usage_percent: Number(pct) };
+}
+
 export async function fetchStateTableSize(): Promise<StateTableSize> {
-  const response = await get<ApiResponse<StateTableSize>>('/firewall/states/size');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>>>('/firewall/states/size');
+  return normalizeStateTableSize(response.data);
 }

@@ -352,11 +352,11 @@ router.patch('/services/ssh', (req: Request, res: Response) => {
 // Cron Jobs
 // ============================================================
 
-router.get('/services/cron_jobs', (_req: Request, res: Response) => {
+router.get('/services/cron/jobs', (_req: Request, res: Response) => {
   res.json({ status: 'ok', data: Object.values(cronJobs) });
 });
 
-router.get('/services/cron_job', (req: Request, res: Response) => {
+router.get('/services/cron/job', (req: Request, res: Response) => {
   const id = Number(req.query.id);
   const job = cronJobs[id];
   if (!job) {
@@ -365,7 +365,7 @@ router.get('/services/cron_job', (req: Request, res: Response) => {
   res.json({ status: 'ok', data: job });
 });
 
-router.post('/services/cron_job', (req: Request, res: Response) => {
+router.post('/services/cron/job', (req: Request, res: Response) => {
   const body = req.body;
   const id = nextCronJobId++;
   const job = {
@@ -383,7 +383,7 @@ router.post('/services/cron_job', (req: Request, res: Response) => {
   res.status(201).json({ status: 'ok', data: job });
 });
 
-router.patch('/services/cron_job', (req: Request, res: Response) => {
+router.patch('/services/cron/job', (req: Request, res: Response) => {
   const { id, ...updates } = req.body;
   const job = cronJobs[id];
   if (!job) {
@@ -393,7 +393,7 @@ router.patch('/services/cron_job', (req: Request, res: Response) => {
   res.json({ status: 'ok', data: job });
 });
 
-router.delete('/services/cron_job', (req: Request, res: Response) => {
+router.delete('/services/cron/job', (req: Request, res: Response) => {
   const id = Number(req.query.id);
   delete cronJobs[id];
   res.json({ status: 'ok', data: null });

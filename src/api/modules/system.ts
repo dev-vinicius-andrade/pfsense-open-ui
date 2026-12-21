@@ -170,27 +170,40 @@ export async function deleteUser(username: string): Promise<ApiResponse<null>> {
 
 // --- User Group API Functions ---
 
+/** Real API: `member`/`priv` (null when empty), `scope: 'system'`; mock API: `members`/`privileges`. */
+export function normalizeUserGroup(raw: Record<string, unknown>): UserGroup {
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  return {
+    name: String(raw.name ?? ''),
+    description: String(raw.description ?? raw.descr ?? ''),
+    members: list(raw.members ?? raw.member),
+    privileges: list(raw.privileges ?? raw.priv),
+    scope: raw.scope === 'remote' ? 'remote' : 'local',
+  };
+}
+
 export async function fetchUserGroups(): Promise<ApiResponse<UserGroup[]>> {
-  return get<ApiResponse<UserGroup[]>>('/user_groups');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/user/groups');
+  return { ...response, data: (response.data ?? []).map(normalizeUserGroup) };
 }
 
 export async function fetchUserGroup(name: string): Promise<ApiResponse<UserGroup>> {
-  return get<ApiResponse<UserGroup>>('/user_group', { params: { name } });
+  return get<ApiResponse<UserGroup>>('/user/group', { params: { name } });
 }
 
 export async function createUserGroup(input: Partial<UserGroup>): Promise<ApiResponse<UserGroup>> {
-  return post<ApiResponse<UserGroup>>('/user_group', input);
+  return post<ApiResponse<UserGroup>>('/user/group', input);
 }
 
 export async function updateUserGroup(
   name: string,
   input: Partial<UserGroup>,
 ): Promise<ApiResponse<UserGroup>> {
-  return patch<ApiResponse<UserGroup>>('/user_group', { name, ...input });
+  return patch<ApiResponse<UserGroup>>('/user/group', { name, ...input });
 }
 
 export async function deleteUserGroup(name: string): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/user_group', { params: { name } });
+  return del<ApiResponse<null>>('/user/group', { params: { name } });
 }
 
 // --- System Settings API Functions ---
@@ -255,7 +268,17 @@ export async function fetchSystemVersion(): Promise<ApiResponse<{ version: strin
 }
 
 export async function checkFirmwareUpdate(): Promise<ApiResponse<FirmwareUpdateStatus>> {
-  return get<ApiResponse<FirmwareUpdateStatus>>('/system/update');
+  try {
+    return await get<ApiResponse<FirmwareUpdateStatus>>('/system/update');
+  } catch (error) {
+    // The real REST API only exposes POST /system/update (apply); there is no
+    // "check" endpoint (GET answers 404/405). Report "no update info" instead of failing.
+    const status = (error as { response?: { status?: number } }).response?.status;
+    if (status === 404 || status === 405) {
+      return { status: 'ok', data: { update_available: false, current_version: '' } } as ApiResponse<FirmwareUpdateStatus>;
+    }
+    throw error;
+  }
 }
 
 export async function applyFirmwareUpdate(): Promise<ApiResponse<{ message: string }>> {

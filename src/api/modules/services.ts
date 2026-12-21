@@ -333,32 +333,43 @@ export async function updateSshSettings(
 // --- Cron Jobs API Functions ---
 
 export async function fetchCronJobs(): Promise<ApiResponse<CronJob[]>> {
-  return get<ApiResponse<CronJob[]>>('/services/cron_jobs');
+  return get<ApiResponse<CronJob[]>>('/services/cron/jobs');
 }
 
 export async function fetchCronJob(id: number): Promise<ApiResponse<CronJob>> {
-  return get<ApiResponse<CronJob>>('/services/cron_job', { params: { id } });
+  return get<ApiResponse<CronJob>>('/services/cron/job', { params: { id } });
 }
 
 export async function createCronJob(input: CronJobCreateInput): Promise<ApiResponse<CronJob>> {
-  return post<ApiResponse<CronJob>>('/services/cron_job', input);
+  return post<ApiResponse<CronJob>>('/services/cron/job', input);
 }
 
 export async function updateCronJob(
   id: number,
   input: Partial<CronJobCreateInput>,
 ): Promise<ApiResponse<CronJob>> {
-  return patch<ApiResponse<CronJob>>('/services/cron_job', { id, ...input });
+  return patch<ApiResponse<CronJob>>('/services/cron/job', { id, ...input });
 }
 
 export async function deleteCronJob(id: number): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/services/cron_job', { params: { id } });
+  return del<ApiResponse<null>>('/services/cron/job', { params: { id } });
 }
 
 // --- DNS Forwarder API Functions ---
 
 export async function fetchDnsForwarderSettings(): Promise<ApiResponse<DnsForwarderSettings>> {
-  return get<ApiResponse<DnsForwarderSettings>>('/services/dns_forwarder/settings');
+  try {
+    return await get<ApiResponse<DnsForwarderSettings>>('/services/dns_forwarder/settings');
+  } catch (error) {
+    // pfSense REST API v2 has no DNS forwarder settings endpoint (only host overrides + apply).
+    if ((error as { response?: { status?: number } }).response?.status === 404) {
+      return {
+        status: 'ok',
+        data: { enable: false, port: 53, network_interfaces: [], enable_dnssec: false, log_queries: false, strict_binding: false },
+      } as ApiResponse<DnsForwarderSettings>;
+    }
+    throw error;
+  }
 }
 
 export async function updateDnsForwarderSettings(
