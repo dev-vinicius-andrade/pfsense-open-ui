@@ -58,25 +58,29 @@ webConfigurator. Consumes the pfSense REST API v2
 
 ## What is missing / known gaps
 
-### 1. Unwired panels (Priority 1)
-10 panels do **not** call `resolveComponentConfig` / do not use
-`resolved.*`. Their schemas exist in some cases but are not applied:
+### 1. Panel wiring — done
+All 39 panels (every file in `src/pages/*/panels/*.tsx`) now read their
+`componentConfigSchema` through `resolveComponentConfig`. The last 10 (NAT x3,
+Interfaces sub-panels x6, ARP table) were wired with defaults that reproduce
+the previous rendering. NAT has component tests
+(`src/pages/nat/__tests__/natPanels.test.tsx`); the Interfaces/ARP panels were
+checked in the demo browser by hiding a column via global defaults.
 
-| Page | Panels |
-|---|---|
-| NAT | `PortForwardsPanel`, `OutboundNatPanel`, `OneToOneNatPanel` — no `componentConfigSchema` in `src/pages/nat/panels.ts` at all |
-| Interfaces | `VlansPanel`, `BridgesPanel`, `GreTunnelsPanel`, `LaggPanel`, `InterfaceGroupsPanel`, `VirtualIpsPanel` — only `InterfaceListPanel` has a schema |
-| System | `ArpTablePanel` — no schema in `src/pages/system/panels.ts` |
+Global component defaults are now applied (`PanelWrapper` layers them under
+per-panel overrides, keyed `pageId:panelId`) and can be saved from the panel
+editor ("Save as default"). User preferences persist as a sparse override over
+`config.toml` in localStorage (`src/config/layered.ts`).
 
-Work pattern (see `src/pages/dashboard/panels/SystemStatsPanel.tsx`
-for the reference implementation):
-1. Add `componentConfigSchema` to the panel definition in the page's
-   `panels.ts` (boolean toggles for columns/features, `select` for
-   layout style, `number` for limits).
-2. In the panel component, call `resolveComponentConfig(panelId,
-   layout, definition)` and map each key with a sensible default.
-3. Conditionally render columns/features from the resolved values.
-4. Verify the editor shows the new fields in edit mode.
+Known issues found while verifying (pre-existing, not fixed):
+- `/interfaces/vlans` and `/interfaces/bridges` have no route in
+  `src/router/router.tsx` (404), although `VlansPage`/`BridgesPage` exist and
+  the sidebar registry links to them.
+- Demo mock returns bare arrays for NAT lists (`ok([...])`) but
+  `src/api/modules/nat.ts` reads `response.data.items`, so the NAT tables fail
+  to load in demo mode. Check which shape the real REST API v2 returns before
+  deciding which side is wrong.
+- `layoutStorage.test.ts` "swallows storage errors" fails; `LayoutBuilder.tsx`
+  has conditional-hook lint errors.
 
 ### 2. Global defaults UI (Priority 2)
 `WidgetBuilderTab.tsx` / `configStore` wiring for persisting global
@@ -102,9 +106,8 @@ Expand before advertising it as a feature.
 
 ## Next steps (in order)
 
-1. Wire the 10 unwired panels listed above (start with NAT — it has
-   no schemas at all, so it needs schema + wiring together).
-2. Verify global component defaults end-to-end (Priority 2).
+1. Fix the VLAN/Bridge routes and the NAT demo-mock shape (see above).
+2. Add a Settings UI for global component defaults (the panel editor can save them; there is no central place to review them).
 3. Finish the component designer preview/export (Priority 3).
 4. Add `engines.node >= 20` to `package.json`; re-run
    `npm run build` and `npm test` on Node 20+ and record results

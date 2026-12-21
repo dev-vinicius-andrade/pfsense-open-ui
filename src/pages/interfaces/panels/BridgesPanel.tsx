@@ -16,12 +16,27 @@ import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { fetchBridges, deleteBridge } from '@/api/modules/interfaces';
 import type { Bridge } from '@/api/modules/interfaces';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import type { PanelLayout } from '@/layout/types';
+import { BRIDGES_PANELS } from '../panels';
 
 interface BridgesPanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function BridgesPanel({ panelId }: BridgesPanelProps) {
+export function BridgesPanel({ panelId, layout }: BridgesPanelProps) {
+  const definition = BRIDGES_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout
+    ? resolveComponentConfig(panelId, layout, definition)
+    : {};
+  const config = {
+    showMembers: (resolved.showMembers as boolean) ?? true,
+    showDescription: (resolved.showDescription as boolean) ?? true,
+    showStp: (resolved.showStp as boolean) ?? true,
+    showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
+    showAddButton: (resolved.showAddButton as boolean) ?? true,
+  };
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<Bridge | null>(null);
 
@@ -60,7 +75,7 @@ export function BridgesPanel({ panelId }: BridgesPanelProps) {
     );
   }
 
-  const columns = [
+  const allColumns = [
     {
       key: 'members',
       header: 'Member Interfaces',
@@ -91,13 +106,22 @@ export function BridgesPanel({ panelId }: BridgesPanelProps) {
     },
   ];
 
+  const hiddenColumns = new Set<string>();
+  if (!config.showMembers) hiddenColumns.add('members');
+  if (!config.showDescription) hiddenColumns.add('descr');
+  if (!config.showStp) hiddenColumns.add('stp');
+  if (!config.showDeleteAction) hiddenColumns.add('actions');
+  const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
+
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-        <Button variant="contained" startIcon={<AddIcon />} disabled>
-          Add Bridge
-        </Button>
-      </Box>
+      {config.showAddButton && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+          <Button variant="contained" startIcon={<AddIcon />} disabled>
+            Add Bridge
+          </Button>
+        </Box>
+      )}
 
       <DataTable
         columns={columns}

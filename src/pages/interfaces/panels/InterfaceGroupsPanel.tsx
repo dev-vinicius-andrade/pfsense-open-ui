@@ -17,12 +17,27 @@ import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { fetchInterfaceGroups, deleteInterfaceGroup } from '@/api/modules/interfaces';
 import type { InterfaceGroup } from '@/api/modules/interfaces';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import type { PanelLayout } from '@/layout/types';
+import { INTERFACE_GROUPS_PANELS } from '../panels';
 
 interface InterfaceGroupsPanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function InterfaceGroupsPanel({ panelId }: InterfaceGroupsPanelProps) {
+export function InterfaceGroupsPanel({ panelId, layout }: InterfaceGroupsPanelProps) {
+  const definition = INTERFACE_GROUPS_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout
+    ? resolveComponentConfig(panelId, layout, definition)
+    : {};
+  const config = {
+    showName: (resolved.showName as boolean) ?? true,
+    showDescription: (resolved.showDescription as boolean) ?? true,
+    showMembers: (resolved.showMembers as boolean) ?? true,
+    showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
+    showAddButton: (resolved.showAddButton as boolean) ?? true,
+  };
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<InterfaceGroup | null>(null);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -62,7 +77,7 @@ export function InterfaceGroupsPanel({ panelId }: InterfaceGroupsPanelProps) {
     );
   }
 
-  const columns = [
+  const allColumns = [
     { key: 'name', header: 'Name' },
     { key: 'descr', header: 'Description' },
     {
@@ -89,17 +104,26 @@ export function InterfaceGroupsPanel({ panelId }: InterfaceGroupsPanelProps) {
     },
   ];
 
+  const hiddenColumns = new Set<string>();
+  if (!config.showName) hiddenColumns.add('name');
+  if (!config.showDescription) hiddenColumns.add('descr');
+  if (!config.showMembers) hiddenColumns.add('members');
+  if (!config.showDeleteAction) hiddenColumns.add('actions');
+  const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
+
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => setSnackbarOpen(true)}
-        >
-          Create Group
-        </Button>
-      </Box>
+      {config.showAddButton && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setSnackbarOpen(true)}
+          >
+            Create Group
+          </Button>
+        </Box>
+      )}
 
       <DataTable
         columns={columns}

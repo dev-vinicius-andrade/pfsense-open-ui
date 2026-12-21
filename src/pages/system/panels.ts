@@ -148,6 +148,17 @@ export const ARP_TABLE_PANELS: PanelDefinition[] = [
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showMacAddress', label: 'Show MAC Address', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showInterface', label: 'Show Interface', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showType', label: 'Show Type', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showExpires', label: 'Show Expires', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showSearch', label: 'Show Search Box', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showRefreshButton', label: 'Show Refresh Button', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showEntryCount', label: 'Show Entry Count', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+      { key: 'monospaceMac', label: 'Monospace MAC Address', type: 'boolean', defaultValue: true, section: 'Display' },
+    ],
   },
 ];
 

@@ -39,15 +39,34 @@ import {
 } from '@/api/modules/nat';
 import { OutboundNatFormDialog } from '../OutboundNatFormDialog';
 import { useNatContext } from '../NatContext';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import { NAT_PANELS } from '../panels';
+import type { PanelLayout } from '@/layout/types';
 
 const MAPPINGS_QUERY_KEY = ['nat', 'outbound-mappings'];
 const MODE_QUERY_KEY = ['nat', 'outbound-mode'];
 
 interface OutboundNatPanelProps {
  panelId: string;
+ layout?: PanelLayout;
 }
 
-export function OutboundNatPanel({ panelId }: OutboundNatPanelProps) {
+export function OutboundNatPanel({ panelId, layout }: OutboundNatPanelProps) {
+ const definition = NAT_PANELS.find((p) => p.id === panelId);
+ const resolved = definition && layout ? resolveComponentConfig(panelId, layout, definition) : {};
+ const config = {
+   compactMode: (resolved.compactMode as boolean) ?? false,
+   showStatus: (resolved.showStatus as boolean) ?? true,
+   showInterface: (resolved.showInterface as boolean) ?? true,
+   showProtocol: (resolved.showProtocol as boolean) ?? true,
+   showSource: (resolved.showSource as boolean) ?? true,
+   showDestination: (resolved.showDestination as boolean) ?? true,
+   showTranslation: (resolved.showTranslation as boolean) ?? true,
+   showDescription: (resolved.showDescription as boolean) ?? true,
+   showModeSelector: (resolved.showModeSelector as boolean) ?? true,
+   showRefreshButton: (resolved.showRefreshButton as boolean) ?? true,
+   showAddButton: (resolved.showAddButton as boolean) ?? true,
+ };
  const queryClient = useQueryClient();
  const { enqueueSnackbar } = useSnackbar();
  const {
@@ -147,6 +166,7 @@ export function OutboundNatPanel({ panelId }: OutboundNatPanelProps) {
  isApplying={applyChanges.isPending}
  />
 
+ {config.showModeSelector && (
  <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3, flexWrap: 'wrap' }}>
  <FormControl size="small" sx={{ minWidth: 180 }}>
  <InputLabel id="nat-mode-label">NAT Mode</InputLabel>
@@ -166,15 +186,22 @@ export function OutboundNatPanel({ panelId }: OutboundNatPanelProps) {
  {modeDescription[natMode ?? 'automatic']}
  </Typography>
  </Box>
+ )}
 
+ {(config.showRefreshButton || config.showAddButton) && (
  <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 2 }}>
+ {config.showRefreshButton && (
  <Button startIcon={<RefreshIcon />} onClick={() => void refetch()} disabled={mappingsLoading}>
  Refresh
  </Button>
+ )}
+ {config.showAddButton && (
  <Button variant="contained" startIcon={<AddIcon />} onClick={handleObCreate}>
  Add Mapping
  </Button>
+ )}
  </Box>
+ )}
 
  {(mappings ?? []).length === 0 ? (
  <Paper>
@@ -182,22 +209,23 @@ export function OutboundNatPanel({ panelId }: OutboundNatPanelProps) {
  </Paper>
  ) : (
  <TableContainer component={Paper}>
- <Table size="small">
+ <Table size="small" sx={config.compactMode ? { '& td, & th': { py: 0.25 } } : undefined}>
  <TableHead>
  <TableRow>
- <TableCell sx={{ width: 80 }}>Status</TableCell>
- <TableCell>Interface</TableCell>
- <TableCell>Protocol</TableCell>
- <TableCell>Source</TableCell>
- <TableCell>Destination</TableCell>
- <TableCell>Translation</TableCell>
- <TableCell>Description</TableCell>
+ {config.showStatus && <TableCell sx={{ width: 80 }}>Status</TableCell>}
+ {config.showInterface && <TableCell>Interface</TableCell>}
+ {config.showProtocol && <TableCell>Protocol</TableCell>}
+ {config.showSource && <TableCell>Source</TableCell>}
+ {config.showDestination && <TableCell>Destination</TableCell>}
+ {config.showTranslation && <TableCell>Translation</TableCell>}
+ {config.showDescription && <TableCell>Description</TableCell>}
  <TableCell align="right">Actions</TableCell>
  </TableRow>
  </TableHead>
  <TableBody>
  {(mappings ?? []).map((mapping) => (
  <TableRow key={mapping.id}>
+ {config.showStatus && (
  <TableCell>
  <Chip
  label={mapping.disabled ? 'Disabled' : 'Enabled'}
@@ -206,30 +234,43 @@ export function OutboundNatPanel({ panelId }: OutboundNatPanelProps) {
  variant="outlined"
  />
  </TableCell>
+ )}
+ {config.showInterface && (
  <TableCell>{mapping.interface.toUpperCase()}</TableCell>
+ )}
+ {config.showProtocol && (
  <TableCell>{mapping.protocol.toUpperCase()}</TableCell>
+ )}
+ {config.showSource && (
  <TableCell>
  <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>
  {mapping.source || '*'}
  {mapping.sourceport ? `:${mapping.sourceport}` : ''}
  </Typography>
  </TableCell>
+ )}
+ {config.showDestination && (
  <TableCell>
  <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>
  {mapping.destination || '*'}
  {mapping.destport ? `:${mapping.destport}` : ''}
  </Typography>
  </TableCell>
+ )}
+ {config.showTranslation && (
  <TableCell>
  <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>
  {mapping.nonat ? 'Do not NAT' : `${mapping.target}${mapping.targetport ? `:${mapping.targetport}` : ''}`}
  </Typography>
  </TableCell>
+ )}
+ {config.showDescription && (
  <TableCell>
  <Typography variant="body2" noWrap sx={{ maxWidth: 200 }} title={mapping.descr}>
  {mapping.descr || '-'}
  </Typography>
  </TableCell>
+ )}
  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
  <Tooltip title="Edit">
  <IconButton size="small" onClick={() => handleObEdit(mapping)} aria-label="Edit mapping">
