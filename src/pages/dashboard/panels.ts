@@ -24,7 +24,7 @@ const ServicesPanel = lazy(() =>
 // Row 3: services full width
 const HALF_WIDTH = '50%';
 const FULL_WIDTH = '100%';
-const ROW_HEIGHT = 320;
+const ROW_HEIGHT = 200;
 const ROW_GAP = 16;
 
 export const DASHBOARD_PANELS: PanelDefinition[] = [
@@ -38,7 +38,7 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [
-      { key: 'chartType', label: 'Chart Type', type: 'select', defaultValue: 'gauge', options: [{ label: 'Gauge', value: 'gauge' }, { label: 'Linear Progress', value: 'linear' }], section: 'Display' },
+      { key: 'chartType', label: 'Chart Type', type: 'select', defaultValue: 'linear', options: [{ label: 'Gauge', value: 'gauge' }, { label: 'Linear Progress', value: 'linear' }], section: 'Display' },
       { key: 'showCpu', label: 'Show CPU Usage', type: 'boolean', defaultValue: true, section: 'Metrics' },
       { key: 'showMemory', label: 'Show Memory Usage', type: 'boolean', defaultValue: true, section: 'Metrics' },
       { key: 'showDisk', label: 'Show Disk Usage', type: 'boolean', defaultValue: true, section: 'Metrics' },
@@ -89,7 +89,7 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [
-      { key: 'layout', label: 'Layout Style', type: 'select', defaultValue: 'cards', options: [{ label: 'Cards', value: 'cards' }, { label: 'Table', value: 'table' }], section: 'Display' },
+      { key: 'layout', label: 'Layout Style', type: 'select', defaultValue: 'table', options: [{ label: 'Table', value: 'table' }, { label: 'Cards', value: 'cards' }], section: 'Display' },
       { key: 'showInOut', label: 'Show IN/OUT Traffic', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showIp', label: 'Show IP Address', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showStatus', label: 'Show Status Badge', type: 'boolean', defaultValue: true, section: 'Columns' },
@@ -105,7 +105,7 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [
-      { key: 'layout', label: 'Layout Style', type: 'select', defaultValue: 'list', options: [{ label: 'List', value: 'list' }, { label: 'Grid', value: 'grid' }], section: 'Display' },
+      { key: 'layout', label: 'Layout Style', type: 'select', defaultValue: 'grid', options: [{ label: 'Grid', value: 'grid' }, { label: 'List', value: 'list' }], section: 'Display' },
       { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'showStatusIcon', label: 'Show Status Icon', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },

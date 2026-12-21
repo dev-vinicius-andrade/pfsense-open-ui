@@ -21,16 +21,15 @@ export const components: Components<Theme> = {
         const t = theme as ThemeWithPanelDefaults;
         const pd = t.panelDefaults;
         return {
-          borderRadius: pd?.borderRadius ?? 12,
-          padding: pd?.padding ?? undefined,
+          borderRadius: pd?.borderRadius ?? 8,
           opacity: pd?.opacity ?? 1,
           letterSpacing: pd?.letterSpacing ?? undefined,
           fontSize: pd?.fontSize ?? undefined,
           border: '1px solid',
           borderColor: theme.palette.divider,
           backgroundImage: 'none',
-          boxShadow: theme.shadows[pd?.elevation ?? 2] ?? theme.shadows[2],
-          transition: 'box-shadow 0.2s ease, border-color 0.2s ease',
+          boxShadow: 'none',
+          transition: 'border-color 0.2s ease',
         };
       },
     },
@@ -99,18 +98,24 @@ export const components: Components<Theme> = {
           borderColor: theme.palette.divider,
           backgroundImage: 'none',
           borderRadius: pd?.borderRadius ?? undefined,
-          padding: pd?.padding ?? undefined,
           opacity: pd?.opacity ?? 1,
           boxShadow: pd ? theme.shadows[pd.elevation] : undefined,
         };
       },
     },
   },
+  MuiCssBaseline: {
+    styleOverrides: (theme) => ({
+      html: { colorScheme: theme.palette.mode },
+      '*': {
+        scrollbarWidth: 'thin',
+        scrollbarColor: `${theme.palette.action.disabled} transparent`,
+      },
+    }),
+  },
   MuiTypography: {
     styleOverrides: {
-      subtitle2: ({ theme }) => ({
-        color: theme.palette.text.secondary,
-      }),
+      overline: { lineHeight: 1.4 },
     },
   },
 };

@@ -14,10 +14,10 @@ export interface ResolvedPanelStyle {
 
 /** Hardcoded defaults used when no other source provides a value. */
 const HARDCODED_DEFAULTS: ResolvedPanelStyle = {
-  padding: 16,
+  padding: 8,
   fontSize: 14,
   letterSpacing: 0,
-  shadowDepth: 2,
+  shadowDepth: 0,
   opacity: 1.0,
 };
 

@@ -53,7 +53,7 @@ const panelDefaultsSchema = z.object({
 export type PanelDefaults = z.infer<typeof panelDefaultsSchema>;
 
 const layoutSchema = z.object({
-  preset: z.enum(['enterprise', 'relaxed', 'custom']).default('relaxed'),
+  preset: z.enum(['enterprise', 'relaxed', 'custom']).default('enterprise'),
   sidebarWidth: z.number().min(200).max(400).optional(),
   density: z.enum(['compact', 'comfortable']).optional(),
   fontScale: z.number().min(0.8).max(1.4).optional(),
@@ -181,7 +181,7 @@ const defaultsSchema = z.object({
 
 export const configSchema = z.object({
   theme: themeSchema.default(() => ({ scheme: 'default-teal', mode: 'auto' as const })),
-  layout: layoutSchema.default(() => ({ preset: 'relaxed' as const, tabOrientation: 'top' as const })),
+  layout: layoutSchema.default(() => ({ preset: 'enterprise' as const, tabOrientation: 'top' as const })),
   menu: menuSchema.default(() => ({})),
   dashboard: dashboardSchema.default(() => ({})),
   defaults: defaultsSchema.default(() => ({ landingPage: '/dashboard' })),

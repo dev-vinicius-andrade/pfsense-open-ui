@@ -1,13 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Box,
-  Card,
-  CardContent,
-  Grid,
   LinearProgress,
   Skeleton,
   Typography,
 } from '@mui/material';
+import { Tile, tileLabelSx } from './Tile';
 import { fetchSystemVersion, fetchStateTableSize } from '@/api/modules/status';
 
 const REFRESH_INTERVAL_MS = 30_000;
@@ -50,15 +48,10 @@ export function VersionAndStatesSection({ config: configProp }: VersionAndStates
   });
 
   return (
-    <Grid container spacing={3}>
+    <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 1 }}>
       {config.showVersion && (
-        <Grid size={{ xs: 12, sm: 6 }}>
-          <Card>
-            <CardContent sx={{ p: 2.5 }}>
-              <Typography
-                variant="overline"
-                sx={{ fontSize: 11, fontWeight: 600, letterSpacing: 1.2, color: 'text.secondary', mb: 1, display: 'block' }}
-              >
+        <Tile>
+              <Typography sx={{ ...tileLabelSx, mb: 0.5 }}>
                 System Version
               </Typography>
               {versionQuery.isLoading ? (
@@ -67,33 +60,26 @@ export function VersionAndStatesSection({ config: configProp }: VersionAndStates
                 <Typography color="error">Failed to load version info.</Typography>
               ) : (
                 <>
-                  <Typography variant="h6" sx={{ fontWeight: 700, mb: 0.5 }}>
+                  <Typography sx={{ fontSize: 16, fontWeight: 600, mb: 0.25 }}>
                     pfSense CE {versionQuery.data?.version}
                   </Typography>
                   {config.showPlatform && (
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                       Platform: {versionQuery.data?.platform}
                     </Typography>
                   )}
                   {config.showBuildDate && (
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
                       Built: {versionQuery.data?.build_date}
                     </Typography>
                   )}
                 </>
               )}
-            </CardContent>
-          </Card>
-        </Grid>
+            </Tile>
       )}
       {config.showStateTable && (
-        <Grid size={{ xs: 12, sm: 6 }}>
-          <Card>
-            <CardContent sx={{ p: 2.5 }}>
-              <Typography
-                variant="overline"
-                sx={{ fontSize: 11, fontWeight: 600, letterSpacing: 1.2, color: 'text.secondary', mb: 1, display: 'block' }}
-              >
+        <Tile>
+              <Typography sx={{ ...tileLabelSx, mb: 0.5 }}>
                 State Table
               </Typography>
               {stateQuery.isLoading ? (
@@ -120,10 +106,8 @@ export function VersionAndStatesSection({ config: configProp }: VersionAndStates
                   )}
                 </>
               )}
-            </CardContent>
-          </Card>
-        </Grid>
+            </Tile>
       )}
-    </Grid>
+    </Box>
   );
 }

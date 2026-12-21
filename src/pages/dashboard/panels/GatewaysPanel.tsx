@@ -23,7 +23,7 @@ export function GatewaysPanel({ panelId, layout }: GatewaysPanelProps) {
   };
 
   return (
-    <Box sx={{ height: '100%', overflow: 'auto' }} data-panel-id={panelId}>
+    <Box data-panel-id={panelId}>
       <GatewaysSection config={config} />
     </Box>
   );

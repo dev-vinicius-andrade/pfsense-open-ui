@@ -10,6 +10,7 @@ export type ResizeHandleAxis = 'se' | 'e' | 's' | 'n' | 'w' | 'ne' | 'nw' | 'sw'
 export interface PanelLayout {
   id: string;
   x: number; // pixels from left edge of canvas
+  xPct?: number; // default placement as % of canvas width (resolved to px by LayoutBuilder, dropped on save)
   y: number; // pixels from top edge of canvas
   width: number | string; // pixels or percentage string (e.g. '100%') for responsive
   height: number; // pixels

@@ -1,3 +1,4 @@
+import { resolvePanelWidth } from './resolveWidth';
 import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { PanelWrapper } from './PanelWrapper';
@@ -33,14 +34,8 @@ interface DragState {
 }
 
 function resolveWidth(width: number | string, containerWidth: number): number {
-  if (typeof width === 'string') {
-    if (width.endsWith('%')) {
-      const pct = parseFloat(width) / 100;
-      return Math.round(containerWidth * pct);
-    }
-    return parseInt(width, 10) || 0;
-  }
-  return width;
+  const r = resolvePanelWidth(width, containerWidth);
+  return typeof r === 'number' ? r : parseInt(r, 10) || 0;
 }
 
 function snapValue(value: number, gridSize: number, enabled: boolean): number {
