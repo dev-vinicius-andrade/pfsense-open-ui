@@ -50,3 +50,4 @@ dist-ssr
 /.claude/scheduled_tasks.json
 /live_*.png
 /live-*.png
+release

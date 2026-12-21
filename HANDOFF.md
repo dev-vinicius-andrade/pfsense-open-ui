@@ -217,6 +217,33 @@ Still open against the real API:
 - Dashboard Version panel: Platform is blank (`/system/version` has no platform field).
 - `status/wireguard/tunnels` is 404 without the WireGuard package.
 
+## On-box install (pfSense)
+
+One command installs the UI on a pfSense box (see README "Installation on pfSense"):
+`fetch -qo - https://github.com/dev-vinicius-andrade/pfsense-open-ui/releases/latest/download/install.sh | sh`.
+
+Design: static files in `/usr/local/www/ui/`, served by pfSense's own nginx, so the UI is
+same-origin with `/api/v2`. Chosen over a separate nginx port (the old `install.sh`: it edited
+`/var/etc/nginx-webConfigurator.conf`, which pfSense regenerates, and a second port is not same-origin
+with the API) and over a `pfSense-pkg-*` package (needs a hosted signed pkg repo). The installer never
+touches nginx.
+- Build knobs: `VITE_BASE_PATH` (vite `base`; release uses `./`) and `VITE_ROUTER=hash`
+  (`src/router/router.tsx` uses `createHashRouter`, since nginx cannot be given an SPA fallback).
+  `scripts/package-release.sh` (`npm run package`) builds both and writes `release/`.
+- `.github/workflows/release.yml`: tag `v*` builds, runs tests, attaches tarball, `.sha256`, `install.sh`.
+- Installer enables `JWTAuth` in the REST API settings through the package's PHP model (keeps existing
+  methods), keeps a customised `config.toml` on upgrade, only deletes folders carrying its
+  `.pfsense-open-ui` marker.
+- Verified on VM 190 (CE 2.9.2, API 2.11.1) with a tarball served from the dev machine: install (with
+  JWTAuth turned off first), upgrade (config.toml kept), uninstall, `--dir` validation; in a browser:
+  login, dashboard with live data, reload on a deep hash route. Final check of the real one-liner
+  against a published release is recorded below.
+- Test trick: `POST /api/v2/diagnostics/command_prompt` with `{"command": "..."}` runs a root shell
+  command, so no SSH is needed for lab runs. The Browser pane refuses the self-signed cert; Playwright
+  with `ignoreHTTPSErrors` (channel `msedge`) works.
+- Not done: making `/` redirect to `/ui/` (would mean editing pfSense's own `index.php`), a real
+  `pkg` package.
+
 ## Next steps (in order)
 
 1. Map the VPN forms (IPsec, OpenVPN, WireGuard) to the real models and test them on an

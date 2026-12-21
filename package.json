@@ -11,7 +11,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "package": "bash scripts/package-release.sh"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
