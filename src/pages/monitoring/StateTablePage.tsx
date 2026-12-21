@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   Box,
   Paper,
@@ -66,9 +66,9 @@ export function StateTablePage({ config }: StateTablePageProps = {}) {
   }, [page, perPage, search]);
 
   // Load on mount and when filters change
-  useState(() => {
+  useEffect(() => {
     void loadStates();
-  });
+  }, [loadStates]);
 
   const handleKillState = async () => {
     if (!killTarget) return;
