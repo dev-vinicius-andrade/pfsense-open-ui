@@ -21,6 +21,7 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import QrCode2Icon from '@mui/icons-material/QrCode2';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusChip } from '@/components/shared/StatusChip';
@@ -30,11 +31,17 @@ import {
   fetchWireGuardTunnelStatus,
   deleteWireGuardTunnel,
   deleteWireGuardPeer,
+  createWireGuardPeer,
+  updateWireGuardPeer,
+  applyWireGuardChanges,
   vpnQueryKeys,
+  type WireGuardPeer,
   type WireGuardTunnel,
   type WireGuardTunnelStatus,
 } from '@/api/modules/vpn';
 import { WireGuardTunnelForm, type WireGuardTunnelFormData } from './WireGuardTunnelForm';
+import { WireGuardPeerForm, type WireGuardPeerFormData } from './WireGuardPeerForm';
+import { WireGuardClientDialog } from './WireGuardClientDialog';
 import {
   createWireGuardTunnel,
   updateWireGuardTunnel,
@@ -54,6 +61,9 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
   const denseCellSx = compactMode ? { '& .MuiTableCell-root': { py: 0.5 } } : undefined;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTunnel, setEditingTunnel] = useState<WireGuardTunnel | null>(null);
+  const [peerDialogOpen, setPeerDialogOpen] = useState(false);
+  const [editingPeer, setEditingPeer] = useState<WireGuardPeer | null>(null);
+  const [clientTunnel, setClientTunnel] = useState<WireGuardTunnel | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'tunnel' | 'peer'; id: number; label: string } | null>(null);
 
   const { data: tunnelsData, isLoading: tunnelsLoading, isError: tunnelsError, refetch: refetchTunnels } = useQuery({
@@ -82,6 +92,7 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
   const deleteTunnelMutation = useMutation({
     mutationFn: deleteWireGuardTunnel,
     onSuccess: () => {
+      void applyWireGuardChanges().catch(() => undefined);
       void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.wireguardTunnels });
       setDeleteTarget(null);
     },
@@ -90,6 +101,7 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
   const deletePeerMutation = useMutation({
     mutationFn: deleteWireGuardPeer,
     onSuccess: () => {
+      void applyWireGuardChanges().catch(() => undefined);
       void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.wireguardPeers });
       setDeleteTarget(null);
     },
@@ -98,6 +110,7 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
   const createTunnelMutation = useMutation({
     mutationFn: createWireGuardTunnel,
     onSuccess: () => {
+      void applyWireGuardChanges().catch(() => undefined);
       void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.wireguardTunnels });
       setDialogOpen(false);
       setEditingTunnel(null);
@@ -108,9 +121,35 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
     mutationFn: ({ id, input }: { id: number; input: Parameters<typeof updateWireGuardTunnel>[1] }) =>
       updateWireGuardTunnel(id, input),
     onSuccess: () => {
+      void applyWireGuardChanges().catch(() => undefined);
       void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.wireguardTunnels });
       setDialogOpen(false);
       setEditingTunnel(null);
+    },
+  });
+
+  const peerMutation = useMutation({
+    mutationFn: async ({ id, data }: { id?: number; data: WireGuardPeerFormData }) => {
+      const input = {
+        tunnel_id: data.tunnel_id,
+        name: data.name,
+        enabled: data.enabled,
+        public_key: data.public_key,
+        preshared_key: data.preshared_key || undefined,
+        endpoint_address: data.endpoint_address || undefined,
+        endpoint_port: data.endpoint_port,
+        allowed_ips: data.allowed_ips.split(',').map((x) => x.trim()).filter(Boolean),
+        keepalive_interval: data.keepalive_interval,
+        description: data.name,
+      };
+      const result = id === undefined ? await createWireGuardPeer(input) : await updateWireGuardPeer(id, input);
+      await applyWireGuardChanges().catch(() => undefined);
+      return result;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.wireguardPeers });
+      setPeerDialogOpen(false);
+      setEditingPeer(null);
     },
   });
 
@@ -130,7 +169,6 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
       listen_port: data.listen_port,
       private_key: data.private_key,
       addresses: data.addresses.split(',').map((s) => s.trim()).filter(Boolean),
-      dns_servers: data.dns_servers ? data.dns_servers.split(',').map((s) => s.trim()).filter(Boolean) : [],
       mtu: data.mtu,
       description: data.description ?? '',
     };
@@ -152,6 +190,14 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
         <Box sx={{ display: 'flex', gap: 1 }}>
           <Button startIcon={<RefreshIcon />} onClick={() => refetchTunnels()} size="small">
             Refresh
+          </Button>
+          <Button
+            startIcon={<QrCode2Icon />}
+            disabled={tunnels.length === 0}
+            onClick={() => setClientTunnel(tunnels[0] ?? null)}
+            size="small"
+          >
+            Add Client (QR)
           </Button>
           <Button
             variant="contained"
@@ -220,6 +266,11 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
                     )}
                     <TableCell>{tunnelPeers.length}</TableCell>
                     <TableCell align="right">
+                      <Tooltip title="Add client (QR code)">
+                        <IconButton size="small" onClick={() => setClientTunnel(tunnel)}>
+                          <QrCode2Icon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Edit">
                         <IconButton size="small" onClick={() => { setEditingTunnel(tunnel); setDialogOpen(true); }}>
                           <EditIcon fontSize="small" />
@@ -241,7 +292,18 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
 
       {/* Peers Section */}
       {showPeers && (
-        <Typography variant="h6" sx={{ mb: 2 }}>WireGuard Peers</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+          <Typography variant="h6">WireGuard Peers</Typography>
+          <Button
+            variant="contained"
+            size="small"
+            startIcon={<AddIcon />}
+            disabled={tunnels.length === 0}
+            onClick={() => { setEditingPeer(null); setPeerDialogOpen(true); }}
+          >
+            Add Peer
+          </Button>
+        </Box>
       )}
 
       {showPeers && !isLoading && !tunnelsError && peers.length === 0 && (
@@ -284,6 +346,11 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
+                      <Tooltip title="Edit">
+                        <IconButton size="small" onClick={() => { setEditingPeer(peer); setPeerDialogOpen(true); }}>
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Delete">
                         <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'peer', id: peer.id, label: peer.name })}>
                           <DeleteIcon fontSize="small" />
@@ -310,6 +377,26 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
           />
         </Box>
       </Dialog>
+
+      <Dialog open={peerDialogOpen} onClose={() => setPeerDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>{editingPeer ? 'Edit WireGuard Peer' : 'Create WireGuard Peer'}</DialogTitle>
+        <Box sx={{ px: 3, pb: 3 }}>
+          <WireGuardPeerForm
+            tunnels={tunnels}
+            initialData={editingPeer}
+            onSubmit={(data) => peerMutation.mutate({ id: editingPeer?.id, data })}
+            onCancel={() => setPeerDialogOpen(false)}
+            isSubmitting={peerMutation.isPending}
+          />
+        </Box>
+      </Dialog>
+
+      <WireGuardClientDialog
+        open={clientTunnel !== null}
+        tunnel={clientTunnel}
+        peers={peers}
+        onClose={() => setClientTunnel(null)}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

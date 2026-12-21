@@ -1,5 +1,6 @@
 import { get, post, patch, del } from '@/api/client';
 import type { ApiResponse } from '@/api/types';
+import { derivePublicKey } from '@/utils/wireguard';
 
 // --- Certificates ---
 
@@ -14,7 +15,7 @@ export interface Certificate {
 
 // --- OpenVPN ---
 
-export type OpenVpnMode = 'server_tls' | 'server_tls_user' | 'p2p_tls' | 'p2p_shared_key';
+export type OpenVpnMode = 'server_tls' | 'server_tls_user' | 'server_user' | 'p2p_tls';
 export type OpenVpnProtocol = 'udp4' | 'tcp4' | 'udp6' | 'tcp6';
 export type OpenVpnCipher = 'AES-256-GCM' | 'AES-128-GCM' | 'AES-256-CBC' | 'AES-128-CBC' | 'CHACHA20-POLY1305';
 export type OpenVpnAuthDigest = 'SHA512' | 'SHA384' | 'SHA256' | 'SHA1' | 'MD5';
@@ -110,13 +111,15 @@ export interface OpenVpnServerStatus {
 
 export interface WireGuardTunnel {
   id: number;
+  /** pfSense interface name of the tunnel (`tun_wg0`); peers reference it. */
+  ifname?: string;
   name: string;
   enabled: boolean;
   listen_port: number;
   private_key: string;
   public_key: string;
   addresses: string[];
-  dns_servers: string[];
+  dns_servers?: string[];
   mtu?: number;
   description: string;
   created_at?: string;
@@ -178,10 +181,11 @@ export interface WireGuardTunnelStatus {
 
 // --- IPsec ---
 
-export type IpsecAuthMethod = 'pre_shared_key' | 'rsa_signature' | 'eap_mschapv2' | 'mutual_rsa';
-export type IpsecEncryption = 'aes' | 'aes128gcm' | 'aes192gcm' | 'aes256gcm' | '3des' | 'blowfish' | 'cast128' | 'des' | 'camellia';
-export type IpsecHash = 'sha1' | 'sha256' | 'sha384' | 'sha512' | 'md5' | 'aesxcbc';
-export type IpsecDhGroup = '1' | '2' | '5' | '14' | '15' | '16' | '17' | '18' | '19' | '20' | '21' | '22' | '23' | '24';
+/** Real API only knows `pre_shared_key` and `cert`; the UI's `rsa_signature` maps to `cert`. */
+export type IpsecAuthMethod = 'pre_shared_key' | 'rsa_signature';
+export type IpsecEncryption = 'aes' | 'aes128gcm' | 'aes192gcm' | 'aes256gcm' | 'chacha20poly1305';
+export type IpsecHash = 'sha1' | 'sha256' | 'sha384' | 'sha512' | 'aesxcbc';
+export type IpsecDhGroup = '1' | '2' | '5' | '14' | '15' | '16' | '17' | '18' | '19' | '20' | '21' | '22' | '23' | '24' | '25' | '26' | '27' | '28' | '29' | '30' | '31' | '32';
 export type IpsecPhase2Mode = 'tunnel' | 'transport' | 'tunnel_ipv6' | 'transport_ipv6';
 export type IpsecPhase2Protocol = 'esp' | 'ah';
 
@@ -282,6 +286,298 @@ export interface IpsecSaStatus {
   established_time?: string;
 }
 
+
+// --- Real pfSense REST API v2 mapping (read: normalize*, write: toWire*) ---
+
+type Raw = Record<string, unknown>;
+const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+const optStr = (v: unknown): string | undefined => (v == null || v === '' ? undefined : String(v));
+
+/** Key length the real API wants next to an IPsec algorithm: AES-CBC key bits, or the ICV length (128) for AEAD ciphers. */
+function ipsecKeyLen(name: string): number {
+  return name === 'aes' ? 256 : 128;
+}
+
+/** Real phase 1 lists its algorithms in `encryption[]`; the UI edits only the first entry. */
+export function normalizeIpsecPhase1(raw: Raw): IpsecPhase1 {
+  if ('remotegw' in raw) return raw as unknown as IpsecPhase1;
+  const enc = (Array.isArray(raw.encryption) ? raw.encryption[0] : undefined) as Raw | undefined;
+  const auth = raw.authentication_method === 'cert' ? 'rsa_signature' : 'pre_shared_key';
+  return {
+    ikeid: Number(raw.ikeid ?? raw.id ?? 0),
+    iketype: (raw.iketype as IpsecPhase1['iketype']) ?? 'auto',
+    protocol: raw.protocol === 'inet6' ? 'inet6' : 'inet',
+    interface: String(raw.interface ?? ''),
+    remotegw: String(raw.remote_gateway ?? ''),
+    authentication_method: auth,
+    encryption_algorithm: (enc?.encryption_algorithm_name as IpsecEncryption) ?? 'aes',
+    hash_algorithm: (enc?.hash_algorithm as IpsecHash) ?? 'sha256',
+    dhgroup: String(enc?.dhgroup ?? '14') as IpsecDhGroup,
+    lifetime: Number(raw.lifetime ?? 28800),
+    certref: optStr(raw.certref),
+    caref: optStr(raw.caref),
+    description: String(raw.descr ?? ''),
+    enabled: !raw.disabled,
+    disabled: Boolean(raw.disabled),
+    nattport: raw.nattport != null ? Number(raw.nattport) : undefined,
+    nat_traversal: raw.nat_traversal === 'on' || raw.nat_traversal === 'force',
+  };
+}
+
+export function toWireIpsecPhase1(input: Partial<IpsecPhase1CreateInput>): Raw {
+  const wire: Raw = {};
+  if (input.iketype !== undefined) wire.iketype = input.iketype;
+  if (input.protocol !== undefined) wire.protocol = input.protocol;
+  if (input.interface !== undefined) wire.interface = input.interface;
+  if (input.remotegw !== undefined) wire.remote_gateway = input.remotegw;
+  if (input.authentication_method !== undefined) {
+    wire.authentication_method = input.authentication_method === 'pre_shared_key' ? 'pre_shared_key' : 'cert';
+  }
+  if (input.pre_shared_key !== undefined) wire.pre_shared_key = input.pre_shared_key;
+  if (input.certref !== undefined) wire.certref = input.certref;
+  if (input.caref !== undefined) wire.caref = input.caref;
+  if (input.lifetime !== undefined) wire.lifetime = input.lifetime;
+  if (input.description !== undefined) wire.descr = input.description;
+  if (input.enabled !== undefined) wire.disabled = !input.enabled;
+  if (input.nat_traversal !== undefined) wire.nat_traversal = input.nat_traversal ? 'on' : undefined;
+  if (input.nattport !== undefined) wire.nattport = String(input.nattport);
+  if (input.encryption_algorithm !== undefined || input.hash_algorithm !== undefined || input.dhgroup !== undefined) {
+    const name = input.encryption_algorithm ?? 'aes';
+    wire.encryption = [
+      {
+        encryption_algorithm_name: name,
+        encryption_algorithm_keylen: ipsecKeyLen(name),
+        hash_algorithm: input.hash_algorithm ?? 'sha256',
+        dhgroup: Number(input.dhgroup ?? 14),
+        prf_algorithm: input.hash_algorithm ?? 'sha256',
+      },
+    ];
+  }
+  return wire;
+}
+
+const joinNet = (addr: unknown, bits: unknown) =>
+  addr == null || addr === '' ? undefined : bits == null || bits === '' ? String(addr) : `${String(addr)}/${String(bits)}`;
+const splitNet = (v: string | undefined): { address?: string; netbits?: number } => {
+  if (!v) return {};
+  const [address, bits] = v.split('/');
+  return bits ? { address, netbits: Number(bits) } : { address };
+};
+
+export function normalizeIpsecPhase2(raw: Raw): IpsecPhase2 {
+  if ('uniqid' in raw && 'encryption_algorithm' in raw) return raw as unknown as IpsecPhase2;
+  const enc = (Array.isArray(raw.encryption_algorithm_option) ? raw.encryption_algorithm_option[0] : undefined) as Raw | undefined;
+  const hash = asList(raw.hash_algorithm_option)[0] ?? 'hmac_sha256';
+  const modeMap: Record<string, IpsecPhase2Mode> = { tunnel: 'tunnel', tunnel6: 'tunnel_ipv6', transport: 'transport', vti: 'tunnel' };
+  const lt = String(raw.localid_type ?? 'network') as IpsecPhase2['localid_type'];
+  const rt = String(raw.remoteid_type ?? 'network') as IpsecPhase2['remoteid_type'];
+  return {
+    uniqid: Number(raw.id ?? 0),
+    ikeid: Number(raw.ikeid ?? 0),
+    mode: modeMap[String(raw.mode)] ?? 'tunnel',
+    protocol: raw.protocol === 'ah' ? 'ah' : 'esp',
+    encryption_algorithm: (enc?.name as IpsecEncryption) ?? 'aes',
+    hash_algorithm: hash.replace(/^hmac_/, '') as IpsecHash,
+    dhgroup: raw.pfsgroup ? (String(raw.pfsgroup) as IpsecDhGroup) : undefined,
+    lifetime: raw.lifetime != null ? Number(raw.lifetime) : undefined,
+    localid_type: lt,
+    localid_address: joinNet(raw.localid_address, raw.localid_netbits),
+    remoteid_type: rt,
+    remoteid_address: joinNet(raw.remoteid_address, raw.remoteid_netbits),
+    description: String(raw.descr ?? ''),
+    enabled: !raw.disabled,
+    disabled: Boolean(raw.disabled),
+  };
+}
+
+export function toWireIpsecPhase2(input: Partial<IpsecPhase2CreateInput>): Raw {
+  const wire: Raw = {};
+  if (input.ikeid !== undefined) wire.ikeid = input.ikeid;
+  if (input.mode !== undefined) wire.mode = input.mode === 'tunnel_ipv6' || input.mode === 'transport_ipv6' ? 'tunnel6' : input.mode;
+  if (input.protocol !== undefined) wire.protocol = input.protocol;
+  if (input.description !== undefined) wire.descr = input.description;
+  if (input.enabled !== undefined) wire.disabled = !input.enabled;
+  if (input.lifetime !== undefined) wire.lifetime = input.lifetime;
+  if (input.dhgroup !== undefined) wire.pfsgroup = Number(input.dhgroup);
+  if (input.encryption_algorithm !== undefined) {
+    wire.encryption_algorithm_option = [{ name: input.encryption_algorithm, keylen: ipsecKeyLen(input.encryption_algorithm) }];
+  }
+  if (input.hash_algorithm !== undefined) wire.hash_algorithm_option = [`hmac_${input.hash_algorithm}`];
+  if (input.localid_type !== undefined) wire.localid_type = input.localid_type;
+  if (input.remoteid_type !== undefined) wire.remoteid_type = input.remoteid_type;
+  if (input.localid_address !== undefined) {
+    const { address, netbits } = splitNet(input.localid_address);
+    wire.localid_address = address;
+    if (netbits !== undefined) wire.localid_netbits = netbits;
+  }
+  if (input.remoteid_address !== undefined) {
+    const { address, netbits } = splitNet(input.remoteid_address);
+    wire.remoteid_address = address;
+    if (netbits !== undefined) wire.remoteid_netbits = netbits;
+  }
+  return wire;
+}
+
+const OVPN_PROTO_WIRE: Record<string, string> = { udp4: 'UDP4', tcp4: 'TCP4', udp6: 'UDP6', tcp6: 'TCP6' };
+
+function normalizeOpenVpnCommon(raw: Raw) {
+  const ciphers = asList(raw.data_ciphers);
+  const proto = String(raw.protocol ?? 'UDP4').toLowerCase();
+  return {
+    vpnid: Number(raw.vpnid ?? raw.id ?? 0),
+    mode: (raw.mode as OpenVpnMode) ?? 'server_tls',
+    protocol: (['udp4', 'tcp4', 'udp6', 'tcp6'].includes(proto) ? proto : proto === 'tcp' ? 'tcp4' : 'udp4') as OpenVpnProtocol,
+    interface: String(raw.interface ?? ''),
+    description: String(raw.description ?? ''),
+    enabled: !raw.disable,
+    cipher: (ciphers[0] ?? raw.data_ciphers_fallback ?? 'AES-256-GCM') as OpenVpnCipher,
+    auth_digest: String(raw.digest ?? 'SHA256') as OpenVpnAuthDigest,
+    tlsauth_enable: Boolean(raw.tls),
+    certref: String(raw.certref ?? ''),
+    caref: optStr(raw.caref),
+  };
+}
+
+export function normalizeOpenVpnServer(raw: Raw): OpenVpnServer {
+  if ('enabled' in raw && 'cipher' in raw) return raw as unknown as OpenVpnServer;
+  return {
+    ...normalizeOpenVpnCommon(raw),
+    local_port: Number(raw.local_port ?? 1194),
+    maxclients: raw.maxclients != null ? Number(raw.maxclients) : undefined,
+    topology: raw.topology === 'net30' ? 'net30' : 'subnet',
+    server: optStr(raw.tunnel_network),
+    remote_network: asList(raw.remote_network).join(', ') || undefined,
+  };
+}
+
+export function normalizeOpenVpnClient(raw: Raw): OpenVpnClient {
+  if ('enabled' in raw && 'cipher' in raw) return raw as unknown as OpenVpnClient;
+  return {
+    ...normalizeOpenVpnCommon(raw),
+    remote_addr: String(raw.server_addr ?? ''),
+    remote_port: Number(raw.server_port ?? 1194),
+  };
+}
+
+function toWireOpenVpnCommon(input: Raw): Raw {
+  const wire: Raw = {};
+  if (input.mode !== undefined) wire.mode = input.mode;
+  if (input.protocol !== undefined) wire.protocol = OVPN_PROTO_WIRE[String(input.protocol)] ?? String(input.protocol).toUpperCase();
+  if (input.interface !== undefined) wire.interface = input.interface;
+  if (input.description !== undefined) wire.description = input.description;
+  if (input.enabled !== undefined) wire.disable = !input.enabled;
+  if (input.cipher !== undefined) {
+    wire.data_ciphers = [input.cipher];
+    wire.data_ciphers_fallback = input.cipher;
+  }
+  if (input.auth_digest !== undefined) wire.digest = input.auth_digest;
+  if (input.certref !== undefined) wire.certref = input.certref;
+  if (input.caref !== undefined) wire.caref = input.caref;
+  return wire;
+}
+
+export function toWireOpenVpnServer(input: Partial<OpenVpnServerCreateInput>): Raw {
+  const wire = toWireOpenVpnCommon(input as Raw);
+  if (input.local_port !== undefined) wire.local_port = String(input.local_port);
+  if (input.maxclients !== undefined) wire.maxclients = input.maxclients;
+  if (input.topology !== undefined) wire.topology = input.topology;
+  if (input.server !== undefined) wire.tunnel_network = input.server;
+  if (input.remote_network !== undefined) {
+    wire.remote_network = input.remote_network.split(',').map((x) => x.trim()).filter(Boolean);
+  }
+  return wire;
+}
+
+export function toWireOpenVpnClient(input: Partial<OpenVpnClientCreateInput>): Raw {
+  const wire = toWireOpenVpnCommon(input as Raw);
+  if (input.remote_addr !== undefined) wire.server_addr = input.remote_addr;
+  if (input.remote_port !== undefined) wire.server_port = String(input.remote_port);
+  return wire;
+}
+
+
+// --- WireGuard (real API: tunnel `descr`/`listenport`/`privatekey`/`addresses[{address,mask}]`,
+//     peer `tun`/`endpoint`/`port`/`publickey`/`allowedips[{address,mask}]`) ---
+
+const netList = (v: unknown): string[] =>
+  Array.isArray(v)
+    ? v.map((n) => {
+        const o = n as Raw;
+        return o.mask != null && o.mask !== '' ? `${String(o.address)}/${String(o.mask)}` : String(o.address);
+      })
+    : [];
+
+const toNetList = (cidrs: string[]) =>
+  cidrs.map((c) => {
+    const [address, mask] = c.split('/');
+    return mask ? { address, mask: Number(mask) } : { address };
+  });
+
+export function normalizeWireGuardTunnel(raw: Raw): WireGuardTunnel {
+  if ('listen_port' in raw) return raw as unknown as WireGuardTunnel;
+  const privateKey = String(raw.privatekey ?? '');
+  const descr = String(raw.descr ?? '');
+  return {
+    id: Number(raw.id ?? 0),
+    ifname: optStr(raw.name),
+    name: descr || String(raw.name ?? ''),
+    enabled: Boolean(raw.enabled ?? true),
+    listen_port: Number(raw.listenport ?? 51820),
+    private_key: privateKey,
+    public_key: String(raw.publickey ?? derivePublicKey(privateKey)),
+    addresses: netList(raw.addresses),
+    mtu: raw.mtu != null ? Number(raw.mtu) : undefined,
+    description: descr,
+  };
+}
+
+export function toWireWireGuardTunnel(input: Partial<WireGuardTunnelCreateInput>): Raw {
+  const wire: Raw = {};
+  if (input.name !== undefined || input.description !== undefined) wire.descr = input.description || input.name || '';
+  if (input.enabled !== undefined) wire.enabled = input.enabled;
+  if (input.listen_port !== undefined) wire.listenport = String(input.listen_port);
+  if (input.private_key !== undefined) wire.privatekey = input.private_key;
+  if (input.mtu !== undefined) wire.mtu = input.mtu;
+  if (input.addresses !== undefined) wire.addresses = toNetList(input.addresses);
+  return wire;
+}
+
+export function normalizeWireGuardPeer(raw: Raw, tunnels: WireGuardTunnel[] = []): WireGuardPeer {
+  if ('tunnel_id' in raw) return raw as unknown as WireGuardPeer;
+  const tunnel = tunnels.find((t) => t.ifname === raw.tun);
+  const descr = String(raw.descr ?? '');
+  return {
+    id: Number(raw.id ?? 0),
+    tunnel_id: tunnel?.id ?? -1,
+    name: descr || String(raw.publickey ?? '').slice(0, 8),
+    enabled: Boolean(raw.enabled ?? true),
+    public_key: String(raw.publickey ?? ''),
+    preshared_key: optStr(raw.presharedkey),
+    endpoint_address: optStr(raw.endpoint),
+    endpoint_port: raw.port != null && raw.port !== '' ? Number(raw.port) : undefined,
+    allowed_ips: netList(raw.allowedips),
+    keepalive_interval: raw.persistentkeepalive != null ? Number(raw.persistentkeepalive) : undefined,
+    description: descr,
+  };
+}
+
+export function toWireWireGuardPeer(input: Partial<WireGuardPeerCreateInput>, tunnels: WireGuardTunnel[] = []): Raw {
+  const wire: Raw = {};
+  if (input.tunnel_id !== undefined) {
+    const ifname = tunnels.find((t) => t.id === input.tunnel_id)?.ifname;
+    if (ifname) wire.tun = ifname;
+  }
+  if (input.name !== undefined || input.description !== undefined) wire.descr = input.description || input.name || '';
+  if (input.enabled !== undefined) wire.enabled = input.enabled;
+  if (input.public_key !== undefined) wire.publickey = input.public_key;
+  if (input.preshared_key !== undefined) wire.presharedkey = input.preshared_key;
+  if (input.endpoint_address !== undefined) wire.endpoint = input.endpoint_address;
+  if (input.endpoint_port !== undefined) wire.port = String(input.endpoint_port);
+  if (input.allowed_ips !== undefined) wire.allowedips = toNetList(input.allowed_ips);
+  if (input.keepalive_interval !== undefined) wire.persistentkeepalive = input.keepalive_interval;
+  return wire;
+}
+
 // --- Query Keys ---
 
 export const vpnQueryKeys = {
@@ -312,24 +608,31 @@ export async function fetchCertificates(): Promise<ApiResponse<Certificate[]>> {
 // --- OpenVPN Server API ---
 
 export async function fetchOpenVpnServers(): Promise<ApiResponse<OpenVpnServer[]>> {
-  return get<ApiResponse<OpenVpnServer[]>>('/vpn/openvpn/servers');
+  const response = await get<ApiResponse<Raw[]>>('/vpn/openvpn/servers');
+  return { ...response, data: (response.data ?? []).map(normalizeOpenVpnServer) };
 }
 
 export async function fetchOpenVpnServer(id: number): Promise<ApiResponse<OpenVpnServer>> {
-  return get<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', { params: { id } });
+  const response = await get<ApiResponse<Raw>>('/vpn/openvpn/server', { params: { id } });
+  return { ...response, data: normalizeOpenVpnServer(response.data) };
 }
 
 export async function createOpenVpnServer(
   input: OpenVpnServerCreateInput,
 ): Promise<ApiResponse<OpenVpnServer>> {
-  return post<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', input);
+  return post<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', {
+    dev_mode: 'tun',
+    dh_length: '2048',
+    ecdh_curve: 'prime256v1',
+    ...toWireOpenVpnServer(input),
+  });
 }
 
 export async function updateOpenVpnServer(
   id: number,
   input: OpenVpnServerUpdateInput,
 ): Promise<ApiResponse<OpenVpnServer>> {
-  return patch<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', { id, ...input });
+  return patch<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', { id, ...toWireOpenVpnServer(input) });
 }
 
 export async function deleteOpenVpnServer(id: number): Promise<ApiResponse<null>> {
@@ -339,24 +642,26 @@ export async function deleteOpenVpnServer(id: number): Promise<ApiResponse<null>
 // --- OpenVPN Client API ---
 
 export async function fetchOpenVpnClients(): Promise<ApiResponse<OpenVpnClient[]>> {
-  return get<ApiResponse<OpenVpnClient[]>>('/vpn/openvpn/clients');
+  const response = await get<ApiResponse<Raw[]>>('/vpn/openvpn/clients');
+  return { ...response, data: (response.data ?? []).map(normalizeOpenVpnClient) };
 }
 
 export async function fetchOpenVpnClient(id: number): Promise<ApiResponse<OpenVpnClient>> {
-  return get<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', { params: { id } });
+  const response = await get<ApiResponse<Raw>>('/vpn/openvpn/client', { params: { id } });
+  return { ...response, data: normalizeOpenVpnClient(response.data) };
 }
 
 export async function createOpenVpnClient(
   input: OpenVpnClientCreateInput,
 ): Promise<ApiResponse<OpenVpnClient>> {
-  return post<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', input);
+  return post<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', { dev_mode: 'tun', ...toWireOpenVpnClient(input) });
 }
 
 export async function updateOpenVpnClient(
   id: number,
   input: OpenVpnClientUpdateInput,
 ): Promise<ApiResponse<OpenVpnClient>> {
-  return patch<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', { id, ...input });
+  return patch<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', { id, ...toWireOpenVpnClient(input) });
 }
 
 export async function deleteOpenVpnClient(id: number): Promise<ApiResponse<null>> {
@@ -372,24 +677,26 @@ export async function fetchOpenVpnServerStatus(): Promise<ApiResponse<OpenVpnSer
 // --- WireGuard Tunnel API ---
 
 export async function fetchWireGuardTunnels(): Promise<ApiResponse<WireGuardTunnel[]>> {
-  return get<ApiResponse<WireGuardTunnel[]>>('/vpn/wireguard/tunnels');
+  const response = await get<ApiResponse<Raw[]>>('/vpn/wireguard/tunnels');
+  return { ...response, data: (response.data ?? []).map(normalizeWireGuardTunnel) };
 }
 
 export async function fetchWireGuardTunnel(id: number): Promise<ApiResponse<WireGuardTunnel>> {
-  return get<ApiResponse<WireGuardTunnel>>('/vpn/wireguard/tunnel', { params: { id } });
+  const response = await get<ApiResponse<Raw>>('/vpn/wireguard/tunnel', { params: { id } });
+  return { ...response, data: normalizeWireGuardTunnel(response.data) };
 }
 
 export async function createWireGuardTunnel(
   input: WireGuardTunnelCreateInput,
 ): Promise<ApiResponse<WireGuardTunnel>> {
-  return post<ApiResponse<WireGuardTunnel>>('/vpn/wireguard/tunnel', input);
+  return post<ApiResponse<WireGuardTunnel>>('/vpn/wireguard/tunnel', toWireWireGuardTunnel(input));
 }
 
 export async function updateWireGuardTunnel(
   id: number,
   input: WireGuardTunnelUpdateInput,
 ): Promise<ApiResponse<WireGuardTunnel>> {
-  return patch<ApiResponse<WireGuardTunnel>>('/vpn/wireguard/tunnel', { id, ...input });
+  return patch<ApiResponse<WireGuardTunnel>>('/vpn/wireguard/tunnel', { id, ...toWireWireGuardTunnel(input) });
 }
 
 export async function deleteWireGuardTunnel(id: number): Promise<ApiResponse<null>> {
@@ -399,28 +706,42 @@ export async function deleteWireGuardTunnel(id: number): Promise<ApiResponse<nul
 // --- WireGuard Peer API ---
 
 export async function fetchWireGuardPeers(): Promise<ApiResponse<WireGuardPeer[]>> {
-  return get<ApiResponse<WireGuardPeer[]>>('/vpn/wireguard/peers');
+  const [response, tunnels] = await Promise.all([
+    get<ApiResponse<Raw[]>>('/vpn/wireguard/peers'),
+    fetchWireGuardTunnels(),
+  ]);
+  return { ...response, data: (response.data ?? []).map((p) => normalizeWireGuardPeer(p, tunnels.data)) };
 }
 
 export async function fetchWireGuardPeer(id: number): Promise<ApiResponse<WireGuardPeer>> {
-  return get<ApiResponse<WireGuardPeer>>('/vpn/wireguard/peer', { params: { id } });
+  const [response, tunnels] = await Promise.all([
+    get<ApiResponse<Raw>>('/vpn/wireguard/peer', { params: { id } }),
+    fetchWireGuardTunnels(),
+  ]);
+  return { ...response, data: normalizeWireGuardPeer(response.data, tunnels.data) };
 }
 
 export async function createWireGuardPeer(
   input: WireGuardPeerCreateInput,
 ): Promise<ApiResponse<WireGuardPeer>> {
-  return post<ApiResponse<WireGuardPeer>>('/vpn/wireguard/peer', input);
+  const tunnels = await fetchWireGuardTunnels();
+  return post<ApiResponse<WireGuardPeer>>('/vpn/wireguard/peer', toWireWireGuardPeer(input, tunnels.data));
 }
 
 export async function updateWireGuardPeer(
   id: number,
   input: WireGuardPeerUpdateInput,
 ): Promise<ApiResponse<WireGuardPeer>> {
-  return patch<ApiResponse<WireGuardPeer>>('/vpn/wireguard/peer', { id, ...input });
+  const tunnels = await fetchWireGuardTunnels();
+  return patch<ApiResponse<WireGuardPeer>>('/vpn/wireguard/peer', { id, ...toWireWireGuardPeer(input, tunnels.data) });
 }
 
 export async function deleteWireGuardPeer(id: number): Promise<ApiResponse<null>> {
   return del<ApiResponse<null>>('/vpn/wireguard/peer', { params: { id } });
+}
+
+export async function applyWireGuardChanges(): Promise<ApiResponse<null>> {
+  return post<ApiResponse<null>>('/vpn/wireguard/apply');
 }
 
 // --- WireGuard Status API ---
@@ -432,24 +753,30 @@ export async function fetchWireGuardTunnelStatus(): Promise<ApiResponse<WireGuar
 // --- IPsec Phase 1 API ---
 
 export async function fetchIpsecPhase1s(): Promise<ApiResponse<IpsecPhase1[]>> {
-  return get<ApiResponse<IpsecPhase1[]>>('/vpn/ipsec/phase1s');
+  const response = await get<ApiResponse<Raw[]>>('/vpn/ipsec/phase1s');
+  return { ...response, data: (response.data ?? []).map(normalizeIpsecPhase1) };
 }
 
 export async function fetchIpsecPhase1(id: number): Promise<ApiResponse<IpsecPhase1>> {
-  return get<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', { params: { id } });
+  const response = await get<ApiResponse<Raw>>('/vpn/ipsec/phase1', { params: { id } });
+  return { ...response, data: normalizeIpsecPhase1(response.data) };
 }
 
 export async function createIpsecPhase1(
   input: IpsecPhase1CreateInput,
 ): Promise<ApiResponse<IpsecPhase1>> {
-  return post<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', input);
+  return post<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', {
+    myid_type: 'myaddress',
+    peerid_type: 'peeraddress',
+    ...toWireIpsecPhase1(input),
+  });
 }
 
 export async function updateIpsecPhase1(
   id: number,
   input: IpsecPhase1UpdateInput,
 ): Promise<ApiResponse<IpsecPhase1>> {
-  return patch<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', { id, ...input });
+  return patch<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', { id, ...toWireIpsecPhase1(input) });
 }
 
 export async function deleteIpsecPhase1(id: number): Promise<ApiResponse<null>> {
@@ -459,24 +786,26 @@ export async function deleteIpsecPhase1(id: number): Promise<ApiResponse<null>> 
 // --- IPsec Phase 2 API ---
 
 export async function fetchIpsecPhase2s(): Promise<ApiResponse<IpsecPhase2[]>> {
-  return get<ApiResponse<IpsecPhase2[]>>('/vpn/ipsec/phase2s');
+  const response = await get<ApiResponse<Raw[]>>('/vpn/ipsec/phase2s');
+  return { ...response, data: (response.data ?? []).map(normalizeIpsecPhase2) };
 }
 
 export async function fetchIpsecPhase2(id: number): Promise<ApiResponse<IpsecPhase2>> {
-  return get<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', { params: { id } });
+  const response = await get<ApiResponse<Raw>>('/vpn/ipsec/phase2', { params: { id } });
+  return { ...response, data: normalizeIpsecPhase2(response.data) };
 }
 
 export async function createIpsecPhase2(
   input: IpsecPhase2CreateInput,
 ): Promise<ApiResponse<IpsecPhase2>> {
-  return post<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', input);
+  return post<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', toWireIpsecPhase2(input));
 }
 
 export async function updateIpsecPhase2(
   id: number,
   input: IpsecPhase2UpdateInput,
 ): Promise<ApiResponse<IpsecPhase2>> {
-  return patch<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', { id, ...input });
+  return patch<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', { id, ...toWireIpsecPhase2(input) });
 }
 
 export async function deleteIpsecPhase2(id: number): Promise<ApiResponse<null>> {

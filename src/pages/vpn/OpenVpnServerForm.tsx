@@ -18,7 +18,7 @@ import { CertificateSelector } from '@/components/shared/CertificateSelector';
 import type { OpenVpnServer } from '@/api/modules/vpn';
 
 const openVpnServerSchema = z.object({
-  mode: z.enum(['server_tls', 'server_tls_user', 'p2p_tls', 'p2p_shared_key']),
+  mode: z.enum(['server_tls', 'server_tls_user', 'server_user', 'p2p_tls']),
   protocol: z.enum(['udp4', 'tcp4', 'udp6', 'tcp6']),
   interface: z.string().min(1, 'Interface is required'),
   local_port: z.number().int().min(1).max(65535),
@@ -46,8 +46,8 @@ interface OpenVpnServerFormProps {
 const MODE_OPTIONS = [
   { value: 'server_tls', label: 'Remote Access (SSL/TLS)' },
   { value: 'server_tls_user', label: 'Remote Access (SSL/TLS + User Auth)' },
+  { value: 'server_user', label: 'Remote Access (User Auth)' },
   { value: 'p2p_tls', label: 'Peer to Peer (SSL/TLS)' },
-  { value: 'p2p_shared_key', label: 'Peer to Peer (Shared Key)' },
 ];
 
 const PROTOCOL_OPTIONS = [
