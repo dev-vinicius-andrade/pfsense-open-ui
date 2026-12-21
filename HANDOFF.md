@@ -68,7 +68,7 @@ checked in the demo browser by hiding a column via global defaults.
 
 Global component defaults are now applied (`PanelWrapper` layers them under
 per-panel overrides, keyed `pageId:panelId`) and can be saved from the panel
-editor ("Save as default"). User preferences persist as a sparse override over
+editor ("Save as default") or reviewed/edited centrally in Settings → Component Defaults. User preferences persist as a sparse override over
 `config.toml` in localStorage (`src/config/layered.ts`).
 
 Known issues found while verifying (pre-existing, not fixed):
@@ -105,7 +105,7 @@ Expand before advertising it as a feature.
 ## Next steps (in order)
 
 1. Fix the VLAN/Bridge routes and the NAT demo-mock shape (see above).
-2. Add a Settings UI for global component defaults (the panel editor can save them; there is no central place to review them).
+2. (done) Settings → Component Defaults tab lists every panel with a schema, edits global defaults, resets one or all.
 3. Finish the component designer preview/export (Priority 3).
 4. Add `engines.node >= 20` to `package.json`; re-run
    `npm run build` and `npm test` on Node 20+ and record results
