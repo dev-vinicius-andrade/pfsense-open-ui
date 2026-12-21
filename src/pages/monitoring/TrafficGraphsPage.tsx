@@ -127,7 +127,9 @@ export function TrafficGraphsPage({ config }: TrafficGraphsPageProps = {}) {
     const minutesMap: Record<string, number> = { '5m': 5, '15m': 15, '1h': 60 };
     const minutes = minutesMap[cfg.timeRange];
     if (!minutes) return dataPoints;
-    const cutoff = Date.now() - minutes * 60 * 1000;
+    if (dataPoints.length === 0) return dataPoints;
+    // Anchor the window to the newest sample (pure; equals "now" while polling).
+    const cutoff = dataPoints[dataPoints.length - 1].timestamp - minutes * 60 * 1000;
     return dataPoints.filter((p) => p.timestamp >= cutoff);
   }, [dataPoints, cfg.timeRange]);
 

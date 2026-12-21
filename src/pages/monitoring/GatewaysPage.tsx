@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useCallback } from 'react';
 import {
   Box,
   Paper,
@@ -37,7 +37,7 @@ export function GatewaysPage({ config: _config }: GatewaysPageProps = {}) {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const latencyHistoryRef = useRef<Map<string, number[]>>(new Map());
+  const [latencyHistory, setLatencyHistory] = useState<Record<string, number[]>>({});
 
   const pollCallback = useCallback(async () => {
     try {
@@ -50,15 +50,13 @@ export function GatewaysPage({ config: _config }: GatewaysPageProps = {}) {
           ? (payload as { items: GatewayStatus[] }).items
           : [];
 
-      for (const gw of entries) {
-        const history = latencyHistoryRef.current.get(gw.name) ?? [];
-        const next = [...history, gw.latency];
-        if (next.length > MAX_LATENCY_POINTS) {
-          latencyHistoryRef.current.set(gw.name, next.slice(next.length - MAX_LATENCY_POINTS));
-        } else {
-          latencyHistoryRef.current.set(gw.name, next);
+      setLatencyHistory((prev) => {
+        const next: Record<string, number[]> = { ...prev };
+        for (const gw of entries) {
+          next[gw.name] = [...(prev[gw.name] ?? []), gw.latency].slice(-MAX_LATENCY_POINTS);
         }
-      }
+        return next;
+      });
 
       setGateways(entries);
       setError(null);
@@ -148,7 +146,7 @@ export function GatewaysPage({ config: _config }: GatewaysPageProps = {}) {
                 </Box>
 
                 <GatewaySparkline
-                  data={latencyHistoryRef.current.get(gw.name) ?? []}
+                  data={latencyHistory[gw.name] ?? []}
                   label=""
                   currentLatency={gw.latency}
                   width={160}
