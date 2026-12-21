@@ -34,7 +34,7 @@ let groups = [...MOCK_GROUPS];
 // --- Interfaces ---
 
 router.get('/interfaces', (_req, res) => {
-  res.json({ status: 'ok', data: { items: interfaces } });
+  res.json({ status: 'ok', data: interfaces });
 });
 
 router.patch('/interface', (req, res) => {
@@ -57,7 +57,7 @@ router.delete('/interfaces', (req, res) => {
 // --- Available Interfaces ---
 
 router.get('/interface/available_interfaces', (_req, res) => {
-  res.json({ status: 'ok', data: { items: [] } });
+  res.json({ status: 'ok', data: [] });
 });
 
 // --- Apply ---
@@ -69,7 +69,7 @@ router.post('/interface/apply', (_req, res) => {
 // --- VLANs ---
 
 router.get('/interface/vlans', (_req, res) => {
-  res.json({ status: 'ok', data: { items: [] } });
+  res.json({ status: 'ok', data: [] });
 });
 
 router.delete('/interface/vlans', (req, res) => {
@@ -80,7 +80,7 @@ router.delete('/interface/vlans', (req, res) => {
 // --- Bridges ---
 
 router.get('/interface/bridges', (_req, res) => {
-  res.json({ status: 'ok', data: { items: [] } });
+  res.json({ status: 'ok', data: [] });
 });
 
 router.delete('/interface/bridges', (req, res) => {
@@ -90,7 +90,7 @@ router.delete('/interface/bridges', (req, res) => {
 // --- LAGGs ---
 
 router.get('/interface/laggs', (_req, res) => {
-  res.json({ status: 'ok', data: { items: laggs } });
+  res.json({ status: 'ok', data: laggs });
 });
 
 router.delete('/interface/laggs', (req, res) => {
@@ -102,7 +102,7 @@ router.delete('/interface/laggs', (req, res) => {
 // --- GRE Tunnels ---
 
 router.get('/interface/gres', (_req, res) => {
-  res.json({ status: 'ok', data: { items: gres } });
+  res.json({ status: 'ok', data: gres });
 });
 
 router.delete('/interface/gres', (req, res) => {
@@ -114,7 +114,7 @@ router.delete('/interface/gres', (req, res) => {
 // --- Interface Groups ---
 
 router.get('/interface/groups', (_req, res) => {
-  res.json({ status: 'ok', data: { items: groups } });
+  res.json({ status: 'ok', data: groups });
 });
 
 router.delete('/interface/groups', (req, res) => {

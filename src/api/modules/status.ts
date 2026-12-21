@@ -29,13 +29,9 @@ export interface Gateway {
   description: string;
 }
 
-export interface GatewaysResponse {
-  items: Gateway[];
-}
-
 export async function fetchGateways(): Promise<Gateway[]> {
-  const response = await get<ApiResponse<GatewaysResponse>>('/status/gateways');
-  return response.data.items;
+  const response = await get<ApiResponse<Gateway[]>>('/status/gateways');
+  return response.data;
 }
 
 // --- Interface Status ---
@@ -56,13 +52,9 @@ export interface InterfaceStatus {
   media?: string;
 }
 
-export interface InterfacesResponse {
-  items: InterfaceStatus[];
-}
-
 export async function fetchInterfaces(): Promise<InterfaceStatus[]> {
-  const response = await get<ApiResponse<InterfacesResponse>>('/status/interfaces');
-  return response.data.items;
+  const response = await get<ApiResponse<InterfaceStatus[]>>('/status/interfaces');
+  return response.data;
 }
 
 // --- Services Status ---
@@ -75,13 +67,9 @@ export interface Service {
   description: string;
 }
 
-export interface ServicesResponse {
-  items: Service[];
-}
-
 export async function fetchServices(): Promise<Service[]> {
-  const response = await get<ApiResponse<ServicesResponse>>('/status/services');
-  return response.data.items;
+  const response = await get<ApiResponse<Service[]>>('/status/services');
+  return response.data;
 }
 
 // --- System Version ---

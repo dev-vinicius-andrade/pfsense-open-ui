@@ -38,8 +38,8 @@ const ROUTES: Record<string, () => MockResponse> = {
   // Status endpoints
   'GET /api/v2/status/system': () => ok(MOCK_SYSTEM_STATUS),
   'GET /api/v2/status/gateways': () => ok(MOCK_GATEWAYS),
-  'GET /api/v2/status/interfaces': () => ok({ items: MOCK_INTERFACES }),
-  'GET /api/v2/status/services': () => ok({ items: MOCK_SERVICES }),
+  'GET /api/v2/status/interfaces': () => ok(MOCK_INTERFACES),
+  'GET /api/v2/status/services': () => ok(MOCK_SERVICES),
   'GET /api/v2/system/version': () => ok({ version: MOCK_SYSTEM_STATUS.version, platform: MOCK_SYSTEM_STATUS.platform, build_date: '2024-11-01', branch: 'RELENG_2_9_0' }),
   'GET /api/v2/firewall/states/size': () => ok(MOCK_STATE_TABLE_SIZE),
   // Firewall
@@ -58,35 +58,27 @@ const ROUTES: Record<string, () => MockResponse> = {
   ]),
   'GET /api/v2/firewall/nat/outbound/mode': () => ok({ mode: 'automatic' }),
   // Interfaces
-  'GET /api/v2/interfaces': () => ok({
-    items: [
-      { id: 'wan', if: 'em0', descr: 'WAN', enable: true, ipv4_type: 'dhcp', ipv6_type: 'none', blockpriv: false, blockbogons: true, status: 'up' },
-      { id: 'lan', if: 'em1', descr: 'LAN', enable: true, ipv4_type: 'static', ipv4_address: '192.168.1.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'up' },
-      { id: 'opt1', if: 'em2', descr: 'DMZ', enable: true, ipv4_type: 'static', ipv4_address: '10.10.10.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: false, blockbogons: false, status: 'up' },
-      { id: 'opt2', if: 'em3', descr: 'IOT', enable: true, ipv4_type: 'static', ipv4_address: '172.16.0.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'down' },
-    ],
-  }),
+  'GET /api/v2/interfaces': () => ok([
+    { id: 'wan', if: 'em0', descr: 'WAN', enable: true, ipv4_type: 'dhcp', ipv6_type: 'none', blockpriv: false, blockbogons: true, status: 'up' },
+    { id: 'lan', if: 'em1', descr: 'LAN', enable: true, ipv4_type: 'static', ipv4_address: '192.168.1.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'up' },
+    { id: 'opt1', if: 'em2', descr: 'DMZ', enable: true, ipv4_type: 'static', ipv4_address: '10.10.10.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: false, blockbogons: false, status: 'up' },
+    { id: 'opt2', if: 'em3', descr: 'IOT', enable: true, ipv4_type: 'static', ipv4_address: '172.16.0.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'down' },
+  ]),
   'GET /api/v2/interface/available_interfaces': () => ok([]),
   'GET /api/v2/interface/vlans': () => ok([]),
   'GET /api/v2/interface/bridges': () => ok([]),
-  'GET /api/v2/interface/laggs': () => ok({
-    items: [
-      { id: 'lagg0', members: ['em0', 'em1'], proto: 'lacp', descr: 'WAN LAGG', lacptimeout: 'fast' },
-      { id: 'lagg1', members: ['em2', 'em3'], proto: 'failover', descr: 'LAN Failover' },
-    ],
-  }),
-  'GET /api/v2/interface/gres': () => ok({
-    items: [
-      { id: 'gre0', localaddr: '192.168.1.1', remoteaddr: '10.0.0.1', address: '172.16.0.1', subnet: 30, descr: 'Site-to-Site GRE' },
-      { id: 'gre1', localaddr: '192.168.1.1', remoteaddr: '10.0.0.2', address: '172.16.0.5', subnet: 30, descr: 'Branch Office Tunnel' },
-    ],
-  }),
-  'GET /api/v2/interface/groups': () => ok({
-    items: [
-      { id: 'grp0', name: 'WANGROUP', members: ['wan', 'opt1'], descr: 'WAN Interfaces Group' },
-      { id: 'grp1', name: 'LANGROUP', members: ['lan', 'opt2'], descr: 'LAN Interfaces Group' },
-    ],
-  }),
+  'GET /api/v2/interface/laggs': () => ok([
+    { id: 'lagg0', members: ['em0', 'em1'], proto: 'lacp', descr: 'WAN LAGG', lacptimeout: 'fast' },
+    { id: 'lagg1', members: ['em2', 'em3'], proto: 'failover', descr: 'LAN Failover' },
+  ]),
+  'GET /api/v2/interface/gres': () => ok([
+    { id: 'gre0', localaddr: '192.168.1.1', remoteaddr: '10.0.0.1', address: '172.16.0.1', subnet: 30, descr: 'Site-to-Site GRE' },
+    { id: 'gre1', localaddr: '192.168.1.1', remoteaddr: '10.0.0.2', address: '172.16.0.5', subnet: 30, descr: 'Branch Office Tunnel' },
+  ]),
+  'GET /api/v2/interface/groups': () => ok([
+    { id: 'grp0', name: 'WANGROUP', members: ['wan', 'opt1'], descr: 'WAN Interfaces Group' },
+    { id: 'grp1', name: 'LANGROUP', members: ['lan', 'opt2'], descr: 'LAN Interfaces Group' },
+  ]),
   // VPN
   'GET /api/v2/vpn/openvpn/servers': () => ok([]),
   'GET /api/v2/vpn/openvpn/clients': () => ok([]),
