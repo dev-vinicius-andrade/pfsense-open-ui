@@ -42,7 +42,8 @@ interface InterfacesSectionProps {
 
 export function InterfacesSection({ config = INTERFACES_DEFAULT_CONFIG }: InterfacesSectionProps) {
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['interfaces'],
+    // Distinct from the ['interfaces'] key: this is the status shape (id = index), the others use the config shape (id = 'wan').
+    queryKey: ['status', 'interfaces'],
     queryFn: fetchInterfaces,
     refetchInterval: REFRESH_INTERVAL_MS,
   });

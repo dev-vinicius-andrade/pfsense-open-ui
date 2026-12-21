@@ -26,6 +26,9 @@ export function PackagesTab({ config }: PackagesTabProps) {
   const packagesQuery = useQuery({
     queryKey: systemQueryKeys.packages,
     queryFn: fetchPackages,
+    // The real endpoint queries the package repo and takes 4-13 s on a small box.
+    staleTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
   });
 
   const packages = packagesQuery.data?.data ?? [];

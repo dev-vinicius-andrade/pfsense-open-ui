@@ -132,7 +132,7 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
   const showStaticMappings = (config?.showStaticMappings as boolean | undefined) ?? true;
   const compactMode = (config?.compactMode as boolean | undefined) ?? false;
   const queryClient = useQueryClient();
-  const [selectedInterface, setSelectedInterface] = useState('lan');
+  const [chosenInterface, setSelectedInterface] = useState('');
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [mappingDialogOpen, setMappingDialogOpen] = useState(false);
   const [editingMapping, setEditingMapping] = useState<DhcpStaticMapping | null>(null);
@@ -151,6 +151,8 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
   });
 
   const servers = serversData?.data ?? [];
+  // Until the user picks one, use the first configured server (a box may have no `lan`).
+  const selectedInterface = chosenInterface || servers[0]?.interface || 'lan';
   const currentConfig = servers.find((s) => s.interface === selectedInterface);
 
   const {

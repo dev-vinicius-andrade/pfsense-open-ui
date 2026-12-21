@@ -165,7 +165,17 @@ export function normalizeSystemVersion(raw: Record<string, unknown>): SystemVers
 
 export async function fetchSystemVersion(): Promise<SystemVersion> {
   const response = await get<ApiResponse<Record<string, unknown>>>('/system/version');
-  return normalizeSystemVersion(response.data);
+  const version = normalizeSystemVersion(response.data);
+  if (!version.platform) {
+    // The real /system/version has no platform; /status/system does (e.g. "QEMU Guest", "Netgate 4100").
+    try {
+      const sys = await get<ApiResponse<Record<string, unknown>>>('/status/system');
+      if (sys.data?.platform) version.platform = String(sys.data.platform);
+    } catch {
+      /* leave blank */
+    }
+  }
+  return version;
 }
 
 // --- Firewall States Size ---
