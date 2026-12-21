@@ -100,7 +100,7 @@ const ROUTES: Record<string, () => MockResponse> = {
   // System
   'GET /api/v2/system/certificates': () => ok([]),
   'GET /api/v2/users': () => ok(MOCK_USERS),
-  'GET /api/v2/user_groups': () => ok([{ name: 'admins' }, { name: 'viewers' }]),
+  'GET /api/v2/user/groups': () => ok([{ name: 'admins' }, { name: 'viewers' }]),
   'GET /api/v2/system/hostname': () => ok({ hostname: 'pfsense-demo', domain: 'localdomain' }),
   'GET /api/v2/system/timezone': () => ok({ timezone: 'America/Sao_Paulo' }),
   'GET /api/v2/system/dns': () => ok({ servers: ['1.1.1.1', '8.8.8.8'] }),
@@ -126,7 +126,7 @@ const ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/services/ntp/settings': () => ok({}),
   'GET /api/v2/services/ntp/time_servers': () => ok([]),
   'GET /api/v2/services/ssh': () => ok({}),
-  'GET /api/v2/services/cron_jobs': () => ok([]),
+  'GET /api/v2/services/cron/jobs': () => ok([]),
   // DNS Forwarder
   'GET /api/v2/services/dns_forwarder/settings': () => ok({}),
   'GET /api/v2/services/dns_forwarder/host_overrides': () => ok([]),

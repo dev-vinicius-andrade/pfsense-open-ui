@@ -1,6 +1,7 @@
 import { useMemo, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { fetchInterfaces } from '@/api/modules/interfaces';
 import { useSnackbar } from 'notistack';
 import {
   Box,
@@ -229,13 +230,19 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   );
 
-  // Determine active tab from URL search params
+  // Same query (and key) as InterfaceTabsPanel, so this is a cache hit.
+  const { data: interfacesData } = useQuery({
+    queryKey: ['interfaces'],
+    queryFn: fetchInterfaces,
+  });
+  const firstInterfaceId = interfacesData?.[0]?.id;
+
+  // Active tab from the URL; without one, InterfaceTabsPanel shows the first interface
+  // as selected, so the table falls back to the same tab instead of staying empty.
   const activeTabKey = useMemo(() => {
     const paramValue = searchParams.get(IFACE_PARAM);
-    // We need interfaces data to validate, but for filtering we can use the raw value
-    // The actual validation happens in InterfaceTabsPanel; here we just read what's set
-    return paramValue ?? '';
-  }, [searchParams]);
+    return paramValue ?? firstInterfaceId ?? '';
+  }, [searchParams, firstInterfaceId]);
 
   const {
     data: rulesData,

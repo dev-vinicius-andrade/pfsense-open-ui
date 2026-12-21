@@ -165,20 +165,33 @@ Fixed from this run:
   from the mock; `api/modules/status.ts` and `system.ts` now normalize both.
   Before this, Memory/Uptime showed NaN and the Users tab crashed `/system`.
 
-Still wrong against the real API (not fixed):
-- Groups list is `/user/groups` (UI calls `/user_groups`, 404); user/group
-  mutations also use singular paths the UI spells differently.
-- Interfaces page shows WAN as "Unknown" with a blank IPv4.
-- DNS forwarder settings fail to load; `GET /system/update` is 405.
-- Dashboard Version panel: Platform/Built blank; state table shows 0 / 0.
-- `services/cron_jobs` and `user_groups` timed out once in a curl sweep.
-- Firewall rules page rendered no rows for the 3 existing rules.
+Also fixed on the second pass (UI paths checked against the package's
+`openapi.json`: 14 of 160 calls did not exist; all addressed):
+- Groups: `/user/groups`, `/user/group` (was `user_group[s]`); cron: `/services/cron/job[s]`;
+  bridge delete: `/interface/bridge`. Mocks (`mockClient.ts`, `docker/mock-api`) renamed to match.
+- Firewall rules: real `type`/`interface[]`/`source`/`destination`/`descr`/`disabled`
+  mapped both ways (`normalizeFirewallRule`, `toWireFirewallRule`); create, update and
+  delete were exercised against the appliance. The rules table also falls back to the
+  first interface when `?iface=` is absent (it used to render empty).
+- Interfaces: real `typev4`/`ipaddr`/`subnet` plus `/status/interfaces` status/IP merged
+  (`normalizeInterfaceConfig`); updates also send the real field names.
+- Version (`buildtime`), state table size (`currentstates`/`maximumstates`), groups.
+- No real endpoint exists for the DNS forwarder settings or a firmware "check":
+  `fetchDnsForwarderSettings` and `checkFirmwareUpdate` return neutral defaults on 404/405.
+
+Still open against the real API:
+- Dashboard Version panel: Platform is blank (`/system/version` has no platform field).
+- Interface update payload was not exercised against the appliance (only mapped + unit tested).
+- Real DNS forwarder settings and firmware check have no REST endpoint, so those forms
+  can't save.
+- Plural `DELETE ?id=` for vlans/laggs/gres/groups/bridge lists: real plural DELETE is a
+  bulk delete filtered by query; untested.
 - `status/wireguard/tunnels` is 404 without the WireGuard package.
 
 ## Next steps (in order)
 
-1. Fix the remaining mismatches found on the real appliance (see
-   "Real-appliance run").
+1. Exercise the remaining write paths (interfaces, users, groups, cron, VPN) against the
+   real appliance; see "Real-appliance run".
 2. Lint: nothing left that is a real bug; the 5 warnings are false positives.
 
 ## Commands

@@ -158,13 +158,13 @@ router.delete('/user', (_req: AuthRequest, res: Response) => {
 
 // --- User group endpoints ---
 
-// GET /api/v2/user_groups
-router.get('/user_groups', (_req: AuthRequest, res: Response) => {
+// GET /api/v2/user/groups
+router.get('/user/groups', (_req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: MOCK_USER_GROUPS });
 });
 
-// GET /api/v2/user_group?name=X
-router.get('/user_group', (req: AuthRequest, res: Response) => {
+// GET /api/v2/user/group?name=X
+router.get('/user/group', (req: AuthRequest, res: Response) => {
   const name = req.query.name as string;
   const group = MOCK_USER_GROUPS.find(g => g.name === name);
   if (!group) {
@@ -174,18 +174,18 @@ router.get('/user_group', (req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: group });
 });
 
-// POST /api/v2/user_group
-router.post('/user_group', (req: AuthRequest, res: Response) => {
+// POST /api/v2/user/group
+router.post('/user/group', (req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: { ...req.body, scope: 'local' } });
 });
 
-// PATCH /api/v2/user_group
-router.patch('/user_group', (req: AuthRequest, res: Response) => {
+// PATCH /api/v2/user/group
+router.patch('/user/group', (req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: { ...req.body } });
 });
 
-// DELETE /api/v2/user_group?name=X
-router.delete('/user_group', (_req: AuthRequest, res: Response) => {
+// DELETE /api/v2/user/group?name=X
+router.delete('/user/group', (_req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: null });
 });
 
