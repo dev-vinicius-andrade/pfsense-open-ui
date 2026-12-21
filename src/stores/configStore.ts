@@ -21,6 +21,8 @@ interface ConfigState {
   updateTheme: (theme: Partial<AppConfig['theme']>) => void;
   updateLayout: (layout: Partial<AppConfig['layout']>) => void;
   updateMenu: (menu: Partial<AppConfig['menu']>) => void;
+  /** Replaces the global component defaults for one panel (key = `pageId:panelId`). An empty object clears them. */
+  setComponentDefaults: (key: string, values: Record<string, unknown>) => void;
   addCustomWidget: (widget: CustomWidget) => void;
   updateCustomWidget: (id: string, updates: Partial<CustomWidget>) => void;
   removeCustomWidget: (id: string) => void;
@@ -52,6 +54,13 @@ export const useConfigStore = create<ConfigState>()(
         set((state) => ({
           config: { ...state.config, layout: { ...state.config.layout, ...layout } },
         })),
+      setComponentDefaults: (key, values) =>
+        set((state) => {
+          const next = { ...(state.config.layout.componentConfigs ?? {}) };
+          if (Object.keys(values).length === 0) delete next[key];
+          else next[key] = values;
+          return { config: { ...state.config, layout: { ...state.config.layout, componentConfigs: next } } };
+        }),
       updateMenu: (menu) =>
         set((state) => ({
           config: { ...state.config, menu: { ...state.config.menu, ...menu } },

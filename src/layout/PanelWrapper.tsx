@@ -27,6 +27,8 @@ import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import type { PanelDefinition, PanelLayout, PageLayout } from './types';
 import { resolvePanelStyle } from './resolvePanelStyles';
+import { useConfigStore } from '@/stores/configStore';
+import { withGlobalComponentDefaults } from './globalComponentDefaults';
 
 interface PanelWrapperProps {
   definition: PanelDefinition;
@@ -89,6 +91,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   pageLayout,
   onPanelLayoutChange,
 }: PanelWrapperProps) {
+  const globalDefaults = useConfigStore((s) => s.config.layout.componentConfigs);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const [activeResize, setActiveResize] = useState<ResizeDirection | null>(null);
   const resizeStateRef = useRef<ResizeState | null>(null);
@@ -238,6 +241,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   if (!layout.visible) return null;
 
   const PanelComponent = definition.component;
+  const panelLayout = withGlobalComponentDefaults(layout, definition, globalDefaults);
   const isDefLocked = definition.locked === true;
   const isRuntimeLocked = layout.runtimeLocked === true;
   const isLocked = isDefLocked || isRuntimeLocked;
@@ -251,7 +255,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
       <Box sx={{ height: '100%' }}>
         <Suspense fallback={<PanelSkeletonFallback />}>
           {/* @ts-expect-error layout is passed for panels that accept it (e.g. InterfaceTabsPanel reads tabOrientation) */}
-          <PanelComponent panelId={definition.id} layout={layout} />
+          <PanelComponent panelId={definition.id} layout={panelLayout} />
         </Suspense>
       </Box>
     );
@@ -496,7 +500,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
           <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
             <Suspense fallback={<PanelSkeletonFallback />}>
               {/* @ts-expect-error layout is passed for panels that accept it to read componentConfig */}
-              <PanelComponent panelId={definition.id} layout={layout} />
+              <PanelComponent panelId={definition.id} layout={panelLayout} />
             </Suspense>
           </Box>
         </Box>
