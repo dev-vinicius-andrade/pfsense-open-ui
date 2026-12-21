@@ -213,7 +213,8 @@ Still open against the real API:
   `null`, not `''`.
 - Firewall "advanced settings" in the API only has `aliasesresolveinterval` and
   `checkaliasesurlcert`; the UI form fields (max states, bogons...) have no endpoint.
-- Alias and DNS forwarder settings have no write UI/endpoint respectively.
+- DNS forwarder settings have no write endpoint.
+- Firewall aliases and schedules (incl. time ranges) are fully editable, mapped to the real API (`normalizeAlias`/`toWireAlias`, `normalizeSchedule`/`toWireSchedule` in `api/modules/firewall.ts`). Verified live on the lab VM (create/edit/delete through the UI). Quirks: ids are array indexes; `DELETE` must carry the id in the JSON body (`?id=` answers 500 on these models); a time range is either weekdays (`position`) or month/day dates, the API silently drops dates when `position` is set (the form blocks mixing); empty optional lists go out as `null`; schedule edits PATCH the whole `timerange` array (add/remove/replace all work; the per-range `time_range` endpoints are wrapped too but unused by the UI); only `host|network|port` alias types exist. Each write is followed by `POST /firewall/apply` (best effort). Demo mock and `docker/mock-api` are stateful for these endpoints.
 - Dashboard Version panel: Platform is blank (`/system/version` has no platform field).
 - `status/wireguard/tunnels` is 404 without the WireGuard package.
 
@@ -227,7 +228,7 @@ monitoring page (gateways, traffic, syslog text logs, states) mapped to the real
 Works end to end: login, General Setup, users, groups, tunables, DNS host overrides, port forward, outbound + 1:1 NAT, firewall rule create, monitoring.
 
 Parity gaps vs the stock GUI (not done):
-- Read-only in the UI though the API can write: VLANs, bridges, virtual IPs (aliases/schedules: in progress in another session).
+- Read-only in the UI though the API can write: VLANs, bridges, virtual IPs.
 - User privileges: simplified hardcoded tree, not pfSense's real privilege list.
 - Dashboard Platform and Firmware build date/branch blank (API does not return them).
 - DNS forwarder settings (API has only host overrides + apply).

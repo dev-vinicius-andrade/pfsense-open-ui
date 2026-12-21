@@ -116,16 +116,15 @@ export const MOCK_LOGS = Array.from({ length: 50 }, (_, i) => ({
 export const MOCK_STATE_TABLE_SIZE = { count: 247, max: 131072, usage_percent: (247 / 131072) * 100 };
 
 export const MOCK_ALIASES = [
-  { name: 'RFC1918', type: 'network' as const, description: 'Private RFC1918 networks', content: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'] },
-  { name: 'WebServers', type: 'host' as const, description: 'Production web servers', content: ['192.168.1.10', '192.168.1.11'] },
-  { name: 'AllowedPorts', type: 'port' as const, description: 'Commonly allowed outbound ports', content: ['80', '443', '53', '22'] },
-  { name: 'BlockList', type: 'url' as const, description: 'External blocklist feed', content: ['https://example.com/blocklist.txt'] },
+  { id: 0, name: 'RFC1918', type: 'network', descr: 'Private RFC1918 networks', address: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'], detail: ['', '', ''] },
+  { id: 1, name: 'WebServers', type: 'host', descr: 'Production web servers', address: ['192.168.1.10', '192.168.1.11'], detail: ['web1', 'web2'] },
+  { id: 2, name: 'AllowedPorts', type: 'port', descr: 'Commonly allowed outbound ports', address: ['80', '443', '53', '22'], detail: ['', '', '', ''] },
 ];
 
 export const MOCK_SCHEDULES = [
-  { name: 'BusinessHours', description: 'Monday-Friday 8am-6pm', timerange: [{ month: '', day: 'Mon,Tue,Wed,Thu,Fri', hour: '8:00-18:00' }] },
-  { name: 'Weekend', description: 'Saturday and Sunday all day', timerange: [{ month: '', day: 'Sat,Sun', hour: '0:00-23:59' }] },
-  { name: 'MaintenanceWindow', description: 'Sunday 2am-4am maintenance', timerange: [{ month: '', day: 'Sun', hour: '2:00-4:00' }] },
+  { id: 0, name: 'BusinessHours', descr: 'Monday-Friday 8am-6pm', active: false, timerange: [{ id: 0, position: [1, 2, 3, 4, 5], month: null, day: null, hour: '08:00-18:00', rangedescr: '' }] },
+  { id: 1, name: 'Weekend', descr: 'Saturday and Sunday all day', active: false, timerange: [{ id: 0, position: [6, 7], month: null, day: null, hour: '00:00-23:59', rangedescr: '' }] },
+  { id: 2, name: 'Holidays', descr: 'Christmas and New Year', active: false, timerange: [{ id: 0, position: null, month: [12, 1], day: [25, 1], hour: '00:00-23:59', rangedescr: 'Fixed dates' }] },
 ];
 
 export const MOCK_FIREWALL_ADVANCED_SETTINGS = {

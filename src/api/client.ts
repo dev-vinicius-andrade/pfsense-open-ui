@@ -84,25 +84,25 @@ export async function get<T>(url: string, _config?: AxiosRequestConfig): Promise
 }
 
 export async function post<T>(url: string, data?: unknown, _config?: AxiosRequestConfig): Promise<T> {
-  if (IS_DEMO) return mockFetch('POST', url) as T;
+  if (IS_DEMO) return mockFetch('POST', url, data) as T;
   const response = await apiClient.post<T>(url, data, _config);
   return response.data;
 }
 
 export async function put<T>(url: string, data?: unknown, _config?: AxiosRequestConfig): Promise<T> {
-  if (IS_DEMO) return mockFetch('PUT', url) as T;
+  if (IS_DEMO) return mockFetch('PUT', url, data) as T;
   const response = await apiClient.put<T>(url, data, _config);
   return response.data;
 }
 
 export async function patch<T>(url: string, data?: unknown, _config?: AxiosRequestConfig): Promise<T> {
-  if (IS_DEMO) return mockFetch('PATCH', url) as T;
+  if (IS_DEMO) return mockFetch('PATCH', url, data) as T;
   const response = await apiClient.patch<T>(url, data, _config);
   return response.data;
 }
 
 export async function del<T>(url: string, _config?: AxiosRequestConfig): Promise<T> {
-  if (IS_DEMO) return mockFetch('DELETE', url) as T;
+  if (IS_DEMO) return mockFetch('DELETE', url, _config?.data ?? _config?.params) as T;
   const response = await apiClient.delete<T>(url, _config);
   return response.data;
 }
