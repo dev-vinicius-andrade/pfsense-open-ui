@@ -19,3 +19,22 @@ describe('NAT API module vs demo mock shape', () => {
     expect(vips.length).toBeGreaterThan(0);
   });
 });
+
+describe('status/interfaces API modules vs demo mock shape', () => {
+  it('return arrays', async () => {
+    const status = await import('@/api/modules/status');
+    const ifaces = await import('@/api/modules/interfaces');
+    for (const result of [
+      await status.fetchGateways(),
+      await status.fetchInterfaces(),
+      await status.fetchServices(),
+      await ifaces.fetchInterfaces(),
+      await ifaces.fetchLaggs(),
+      await ifaces.fetchGres(),
+      await ifaces.fetchInterfaceGroups(),
+    ]) {
+      expect(Array.isArray(result)).toBe(true);
+      expect(result.length).toBeGreaterThan(0);
+    }
+  });
+});

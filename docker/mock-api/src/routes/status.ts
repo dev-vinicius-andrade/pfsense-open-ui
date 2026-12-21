@@ -54,17 +54,17 @@ router.get('/system', (_req: AuthRequest, res: Response) => {
 
 // GET /api/v2/status/gateways
 router.get('/gateways', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: { items: MOCK_GATEWAYS } });
+  res.json({ status: 'ok', data: MOCK_GATEWAYS });
 });
 
 // GET /api/v2/status/interfaces
 router.get('/interfaces', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: { items: MOCK_INTERFACES } });
+  res.json({ status: 'ok', data: MOCK_INTERFACES });
 });
 
 // GET /api/v2/status/services
 router.get('/services', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: { items: MOCK_SERVICES } });
+  res.json({ status: 'ok', data: MOCK_SERVICES });
 });
 
 // GET /api/v2/firewall/states/size (mounted under /firewall but handled here for WP-1)
