@@ -75,10 +75,11 @@ Known issues found while verifying (pre-existing, not fixed):
 - `/interfaces/vlans` and `/interfaces/bridges` have no route in
   `src/router/router.tsx` (404), although `VlansPage`/`BridgesPage` exist and
   the sidebar registry links to them.
-- Demo mock returns bare arrays for NAT lists (`ok([...])`) but
-  `src/api/modules/nat.ts` reads `response.data.items`, so the NAT tables fail
-  to load in demo mode. Check which shape the real REST API v2 returns before
-  deciding which side is wrong.
+- NAT list shape: the demo mock now returns `{ items }` like the other list
+  endpoints and `docker/mock-api`. Still unverified against a real pfSense: all
+  14 `response.data.items` call sites in `src/api/modules` assume that shape;
+  if the real REST API v2 returns bare arrays, every list module is wrong, not
+  just NAT. Test this with the `docker/pfsense` VM stack.
 - `layoutStorage.test.ts` "swallows storage errors" fails; `LayoutBuilder.tsx`
   has conditional-hook lint errors.
 

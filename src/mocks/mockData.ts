@@ -59,9 +59,20 @@ export const MOCK_FIREWALL_RULES = [
   { id: 15, position: 1, enabled: true, action: 'block', interface: '', address_family: 'inet', protocol: 'any', source_type: 'alias', source_address: 'BlockList', destination_type: 'any', description: 'Block known bad IPs globally' },
 ];
 
+// Field names follow PortForward / OutboundNatMapping / OneToOneNatMapping in src/api/modules/nat.ts
+// (and docker/mock-api/src/routes/nat.ts).
 export const MOCK_NAT_PORT_FORWARDS = [
-  { id: 0, enabled: true, interface: 'wan', protocol: 'tcp', source: 'any', destination: 'wan_address', dest_port: '443', target_ip: '192.168.1.10', target_port: '443', description: 'HTTPS to web server' },
-  { id: 1, enabled: true, interface: 'wan', protocol: 'tcp', source: 'any', destination: 'wan_address', dest_port: '2222', target_ip: '192.168.1.10', target_port: '22', description: 'SSH to management (alt port)' },
+  { id: 0, disabled: false, noreplyto: false, natreflection: 'default', interface: 'wan', ipprotocol: 'inet', protocol: 'tcp', source: 'any', destination: 'wan_address', destport: '443', target: '192.168.1.10', local_port: '443', descr: 'HTTPS to web server', nosync: false },
+  { id: 1, disabled: false, noreplyto: false, natreflection: 'default', interface: 'wan', ipprotocol: 'inet', protocol: 'tcp', source: 'any', destination: 'wan_address', destport: '2222', target: '192.168.1.10', local_port: '22', descr: 'SSH to management (alt port)', nosync: false },
+];
+
+export const MOCK_NAT_OUTBOUND_MAPPINGS = [
+  { id: 0, disabled: false, nonat: false, interface: 'wan', ipprotocol: 'inet', protocol: 'any', source: '192.168.1.0/24', destination: 'any', target: 'wan_address', staticnatport: false, nosync: false, descr: 'LAN to WAN' },
+  { id: 1, disabled: false, nonat: false, interface: 'wan', ipprotocol: 'inet', protocol: 'any', source: '10.10.10.0/24', destination: 'any', target: 'wan_address', staticnatport: true, nosync: false, descr: 'DMZ to WAN (static port)' },
+];
+
+export const MOCK_NAT_ONE_TO_ONE_MAPPINGS = [
+  { id: 0, disabled: false, interface: 'wan', ipprotocol: 'inet', external: '198.51.100.20', source: '192.168.1.20', destination: 'any', natreflection: 'default', nosync: false, descr: 'Mail server' },
 ];
 
 export const MOCK_DHCP_LEASES = [
