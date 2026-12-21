@@ -1,5 +1,6 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
+  MenuItem,
   Box,
   Typography,
   Slider,
@@ -17,6 +18,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import type { PanelLayout, PanelDefinition } from './types';
 import { ComponentConfigEditor } from './ComponentConfigEditor';
 import { resolveComponentConfig } from './resolveComponentConfig';
+import type { CopySource } from './copyComponentConfig';
 
 interface PanelStyleEditorProps {
   panelId: string;
@@ -29,6 +31,8 @@ interface PanelStyleEditorProps {
   onSaveAsGlobalDefault?: (values: Record<string, unknown>) => void;
   /** Remove the saved global default for this panel. */
   onClearGlobalDefault?: () => void;
+  /** Other panels whose compatible component config can be copied onto this one. */
+  copySources?: CopySource[];
   onClose: () => void;
 }
 
@@ -108,8 +112,11 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
   globalComponentDefaults,
   onSaveAsGlobalDefault,
   onClearGlobalDefault,
+  copySources,
   onClose,
 }: PanelStyleEditorProps) {
+  const [copyFrom, setCopyFrom] = useState('');
+  const copySource = copySources?.find((s) => s.key === copyFrom);
   const currentPadding = layout.padding ?? definition.defaultStyle?.padding ?? 16;
   const currentFontSize = layout.fontSize ?? definition.defaultStyle?.fontSize ?? 14;
   const currentLetterSpacing = layout.letterSpacing ?? definition.defaultStyle?.letterSpacing ?? 0;
@@ -274,6 +281,32 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
                 schema={definition.componentConfigSchema}
                 onConfigChange={onComponentConfigChange ?? (() => {})}
               />
+              {copySources && copySources.length > 0 && onComponentConfigChange && (
+                <Box sx={{ display: 'flex', gap: 1, mt: 1.5, alignItems: 'center' }}>
+                  <TextField
+                    select
+                    size="small"
+                    label="Copy settings from"
+                    value={copySource ? copyFrom : ''}
+                    onChange={(e) => setCopyFrom(e.target.value)}
+                    sx={{ flex: 1 }}
+                  >
+                    {copySources.map((s) => (
+                      <MenuItem key={s.key} value={s.key}>
+                        {s.label}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    disabled={!copySource}
+                    onClick={() => copySource && onComponentConfigChange(panelId, copySource.values)}
+                  >
+                    Copy
+                  </Button>
+                </Box>
+              )}
               {(onSaveAsGlobalDefault || onClearGlobalDefault) && (
                 <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
                   {onSaveAsGlobalDefault && (

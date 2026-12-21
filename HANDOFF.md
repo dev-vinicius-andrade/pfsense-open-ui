@@ -81,8 +81,12 @@ Done: live preview, and export/import of templates as a JSON file
 and Import in the template gallery). Imports are validated against the same
 limits as `customWidgetSchema` and open in the designer for review; nothing is
 saved until the user clicks Save.
-Not done: copying a panel's component config between panel instances (that is
-the panel editor, not the designer).
+Copying component config between panels: done in the panel editor
+("Copy settings from" in the Component section, `src/layout/copyComponentConfig.ts`).
+Only same-key, same-type, valid values are copied (numbers clamped, select
+options checked). Sources are panels on registered pages; pages not yet
+visited in the session are only registered once their `panels.ts` is imported.
+Covered by unit tests; not clicked in a browser.
 
 Saved preferences are validated as a whole but pruned per value: if one saved
 value no longer validates (oversized template, older schema, hand-edited file)
@@ -92,7 +96,7 @@ widget limits (`templateLimitErrors`).
 
 ### 3. Build / environment
 - Last verified 2026-12-21 on Node 22.23: `npx tsc -b` clean, `npm run build`
-  succeeds (chunk-size warning only), `npx vitest run` 148/148 passing,
+  succeeds (chunk-size warning only), `npx vitest run` 151/151 passing,
   `oxlint` 0 errors, 30 warnings (see section 4).
 - `npm run build` = `tsc -b && vite build`. Requires Node
   `^20.19.0 || >=22.12.0` (Vite 8 / rolldown); this is now declared in
@@ -132,7 +136,7 @@ demo data, docs, Docker stack (written, not run).
 Missing / unverified:
 1. API contract (bare-array lists) and the `docker/pfsense` VM path are
    unconfirmed against a real appliance (needs Docker + KVM + Netgate ISO).
-2. Copying a panel's component config between panel instances: not built.
+2. Copy-between-panels UI is unit-tested only, not clicked in a browser.
 3. The 30 lint warnings above.
 4. "Save as default" in the panel editor is covered by a store test but was
    not clicked in a browser.
@@ -140,8 +144,7 @@ Missing / unverified:
 ## Next steps (in order)
 
 1. Confirm the API contract against a real pfSense (`docker/pfsense`).
-2. Copy panel component config between instances.
-3. Lint: `useWatch` migration, then move non-component exports.
+2. Lint: `useWatch` migration, then move non-component exports.
 
 ## Commands
 

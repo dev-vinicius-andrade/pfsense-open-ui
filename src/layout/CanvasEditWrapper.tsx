@@ -3,6 +3,7 @@ import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { PanelWrapper } from './PanelWrapper';
 import { GridOverlay } from './GridOverlay';
 import { PanelStyleEditor } from './PanelStyleEditor';
+import { listCopySources } from './copyComponentConfig';
 import { globalDefaultsKey } from './globalComponentDefaults';
 import { useConfigStore } from '@/stores/configStore';
 import type { ResolvedPanel } from './usePagePanels';
@@ -492,6 +493,11 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
             globalComponentDefaults={globalForPanel ? { [selectedPanel.definition.id]: globalForPanel } : undefined}
             onSaveAsGlobalDefault={(values) => setComponentDefaults(defaultsKey, values)}
             onClearGlobalDefault={() => setComponentDefaults(defaultsKey, {})}
+            copySources={listCopySources(
+              { pageId: pageLayout.pageId, definition: selectedPanel.definition },
+              { [pageLayout.pageId]: resolvedPanels.map((p) => p.layout) },
+              globalDefaults,
+            )}
             layout={selectedPanel.layout}
             definition={selectedPanel.definition}
             onStyleChange={handlePanelLayoutChange}
