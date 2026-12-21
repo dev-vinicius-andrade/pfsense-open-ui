@@ -4,6 +4,7 @@ import { PanelWrapper } from './PanelWrapper';
 import { GridOverlay } from './GridOverlay';
 import { PanelStyleEditor } from './PanelStyleEditor';
 import { globalDefaultsKey } from './globalComponentDefaults';
+import { listCopySources } from './copyComponentConfig';
 import { useConfigStore } from '@/stores/configStore';
 import type { ResolvedPanel } from './usePagePanels';
 import type { PageLayout, PanelLayout } from './types';
@@ -486,6 +487,11 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
         if (!selectedPanel) return null;
         const defaultsKey = globalDefaultsKey(selectedPanel.definition);
         const globalForPanel = globalDefaults?.[defaultsKey];
+        const copySources = listCopySources(
+          pageLayout.pageId,
+          selectedPanel.definition,
+          globalDefaults,
+        );
         return (
           <PanelStyleEditor
             panelId={selectedPanel.definition.id}
@@ -496,6 +502,8 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
             definition={selectedPanel.definition}
             onStyleChange={handlePanelLayoutChange}
             onComponentConfigChange={handleComponentConfigChange}
+            copySources={copySources}
+            onCopyFrom={(src) => handleComponentConfigChange(selectedPanel.definition.id, src.values)}
             onClose={() => setSelectedPanelId(null)}
           />
         );
