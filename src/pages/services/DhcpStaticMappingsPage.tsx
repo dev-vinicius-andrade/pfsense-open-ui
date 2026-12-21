@@ -668,8 +668,8 @@ export function DhcpStaticMappingsPage() {
     queryFn: fetchDhcpLeases,
   });
 
-  const mappings = mappingsData?.data ?? [];
-  const leases = leasesData?.data ?? [];
+  const mappings = useMemo(() => mappingsData?.data ?? [], [mappingsData]);
+  const leases = useMemo(() => leasesData?.data ?? [], [leasesData]);
 
   // Derive unique interfaces from data
   const availableInterfaces = useMemo(() => {

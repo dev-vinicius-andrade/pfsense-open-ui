@@ -134,7 +134,7 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
   }, [open]);
 
   const results = useMemo(() => filterItems(debouncedQuery), [debouncedQuery]);
-  const recentSearches = useMemo(() => getRecentSearches(), [open]);
+  const recentSearches = useMemo(() => getRecentSearches(), [open]) // oxlint-disable-line react-hooks/exhaustive-deps -- re-read on every open;
 
   const displayItems = debouncedQuery.trim() ? results : recentSearches;
 

@@ -252,7 +252,7 @@ export function SettingsPage() {
         config: { ...state.config, dashboard: { ...state.config.dashboard, widgets } },
       }));
     },
-    [config.dashboard.widgets],
+    [config.dashboard.widgets, updateMenu],
   );
 
   const handleMoveWidget = useCallback(

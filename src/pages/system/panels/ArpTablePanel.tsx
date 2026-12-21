@@ -57,7 +57,7 @@ export function ArpTablePanel({ panelId, layout }: ArpTablePanelProps) {
     queryFn: fetchArpTable,
   });
 
-  const entries = arpData?.data ?? [];
+  const entries = useMemo(() => arpData?.data ?? [], [arpData]);
 
   const filteredEntries = useMemo(() => {
     if (!searchText.trim()) return entries;

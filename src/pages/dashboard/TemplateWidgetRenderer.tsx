@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Box, CircularProgress } from '@mui/material';
 import type { TemplateWidget } from '@/config/schema';
 import { DATA_SOURCE_REGISTRY } from './dataSourceRegistry';
@@ -97,7 +97,7 @@ export function TemplateWidgetRenderer({ widget }: TemplateWidgetRendererProps) 
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
 
-  const whitelistedEndpoints = widget.apiEndpoints ?? [];
+  const whitelistedEndpoints = useMemo(() => widget.apiEndpoints ?? [], [widget.apiEndpoints]);
 
   const handleMessage = useCallback(
     async (event: MessageEvent) => {

@@ -248,7 +248,7 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
     queryFn: fetchFirewallRules,
   });
 
-  const allRules = rulesData?.data ?? [];
+  const allRules = useMemo(() => rulesData?.data ?? [], [rulesData]);
 
   // Filter rules for the active tab — if no tab is set yet, show empty
   const filteredRules = useMemo(() => {

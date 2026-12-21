@@ -95,7 +95,7 @@ export function DhcpLeasesPage() {
     refetchInterval: 30000,
   });
 
-  const leases = leasesData?.data ?? [];
+  const leases = useMemo(() => leasesData?.data ?? [], [leasesData]);
 
   const handleSort = useCallback(
     (field: SortField) => {

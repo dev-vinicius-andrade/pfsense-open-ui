@@ -92,8 +92,8 @@ widget limits (`templateLimitErrors`).
 
 ### 3. Build / environment
 - Last verified 2026-12-21 on Node 22.23: `npx tsc -b` clean, `npm run build`
-  succeeds (chunk-size warning only), `npx vitest run` 111/111 passing,
-  `oxlint` 0 errors.
+  succeeds (chunk-size warning only), `npx vitest run` 148/148 passing,
+  `oxlint` 0 errors, 30 warnings (see section 4).
 - `npm run build` = `tsc -b && vite build`. Requires Node
   `^20.19.0 || >=22.12.0` (Vite 8 / rolldown); this is now declared in
   `package.json` `engines`. CI uses Node 22.
@@ -103,11 +103,45 @@ widget limits (`templateLimitErrors`).
 - Real-appliance testing: `docker/pfsense/` (see its README). Needs a
   non-demo build; the pfSense VM path is untested.
 
+### 4. Lint
+All `react-hooks/exhaustive-deps` warnings that were real are fixed (unstable
+`data ?? []` fallbacks are now memoised; missing deps added). 30 warnings
+remain, all `react` rules from the React Compiler plugin, none are bugs found
+by a test:
+- 11 `incompatible-library`: `react-hook-form` `watch()` in forms (VPN, NAT,
+  firewall, interfaces, DHCP, system, widget builder). Fix = switch to
+  `useWatch`; behaviour-sensitive, needs form tests first.
+- 7 `only-export-components`: contexts/helpers exported next to components
+  (`VpnContext`, `Sidebar`, `FirewallRuleContext`, `SystemContext`,
+  `NatContext`, `InterfacesSection`). Fix = move hooks/constants to own files.
+- 7 `set-state-in-effect` (`AuthProvider`, `Terminal`, `TerminalFloatingPanel`,
+  `SearchPalette` x2, `InterfaceTabsPanel`, `GalleryTab`) and 2
+  `static-components` (`Sidebar`, `ConfigWidgetRenderer`): need real
+  refactors; `AuthProvider` is the hydration gate, change with care.
+- 1 `purity` (`Date.now()` in `usePagePanels.ts`) and 2 `exhaustive-deps` on
+  timer refs in `CanvasEditWrapper.tsx` (false positive: the cleanup must read
+  the latest timer id).
+
+## What is done vs. missing (summary)
+
+Done: canvas layouts, all 39 panels wired to schemas, global component
+defaults (+ Settings tab), layered persisted preferences with per-value
+pruning, designer export/import + size limits, VLAN/Bridge routes, NAT/VLAN
+demo data, docs, Docker stack (written, not run).
+
+Missing / unverified:
+1. API contract (bare-array lists) and the `docker/pfsense` VM path are
+   unconfirmed against a real appliance (needs Docker + KVM + Netgate ISO).
+2. Copying a panel's component config between panel instances: not built.
+3. The 30 lint warnings above.
+4. "Save as default" in the panel editor is covered by a store test but was
+   not clicked in a browser.
+
 ## Next steps (in order)
 
-1. Confirm the bare-array list shape and the rest of the API contract
-   against a real pfSense (`docker/pfsense` VM stack).
-2. Clean up remaining `oxlint` warnings.
+1. Confirm the API contract against a real pfSense (`docker/pfsense`).
+2. Copy panel component config between instances.
+3. Lint: `useWatch` migration, then move non-component exports.
 
 ## Commands
 
