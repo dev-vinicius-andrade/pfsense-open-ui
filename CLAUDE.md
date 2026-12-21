@@ -105,7 +105,7 @@ export function MyPanel({ panelId, layout }: { panelId: string; layout?: PanelLa
 
 ### Open
 - Component Designer (`src/designer/`): live preview and template export/import (JSON, `templateFile.ts`) are done. Not done: copying panel component configs between panel instances.
-- List endpoints are bare arrays in `data` (pfSense REST API v2); modules, demo mocks and `docker/mock-api` agree. Still unconfirmed against a real appliance (`docker/pfsense`).
+- List endpoints are bare arrays in `data` (pfSense REST API v2); modules, demo mocks and `docker/mock-api` agree. Confirmed against a real pfSense CE 2.9.2 + REST API 2.11.1; other UI/API shape mismatches remain (`HANDOFF.md`, "Real-appliance run").
 - 30 `oxlint` warnings remain (React Compiler rules: `watch()` incompatible-library, only-export-components, set-state-in-effect). No errors; details in `HANDOFF.md` §4.
 
 `HANDOFF.md` is the detailed status document; keep it current instead of adding status here.

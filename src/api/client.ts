@@ -9,6 +9,9 @@ const apiClient: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_PFSENSE_API_URL || '/api/v2',
   headers: {
     'Content-Type': 'application/json',
+    // pfSense REST API v2 answers 406 to axios's default
+    // "application/json, text/plain, */*"; it only accepts a plain JSON media type.
+    Accept: 'application/json',
   },
 });
 
