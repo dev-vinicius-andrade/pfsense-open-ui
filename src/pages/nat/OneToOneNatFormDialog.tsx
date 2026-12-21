@@ -133,6 +133,10 @@ export function OneToOneNatFormDialog({
     value: vip.subnet,
     label: `${vip.subnet}/${vip.subnet_bits} (${vip.descr || vip.mode})`,
   }));
+  // A typed address replaces the '__custom__' sentinel, so custom mode is any non-empty value that is not a VIP.
+  const isCustomExternal =
+    externalValue === '__custom__' ||
+    (!!externalValue && !vipOptions.some((opt) => opt.value === externalValue));
 
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
@@ -187,8 +191,14 @@ export function OneToOneNatFormDialog({
             control={form.control}
             render={({ field, fieldState }) => (
               <FormControl fullWidth error={!!fieldState.error}>
-                <InputLabel>External IP</InputLabel>
-                <Select {...field} label="External IP" displayEmpty>
+                <InputLabel shrink>External IP</InputLabel>
+                <Select
+                  {...field}
+                  value={isCustomExternal ? '__custom__' : field.value}
+                  label="External IP"
+                  displayEmpty
+                  notched
+                >
                   <MenuItem value="">-- Select Virtual IP --</MenuItem>
                   {vipOptions.map((opt) => (
                     <MenuItem key={opt.value} value={opt.value}>
@@ -202,9 +212,10 @@ export function OneToOneNatFormDialog({
             )}
           />
 
-          {externalValue === '__custom__' && (
+          {isCustomExternal && (
             <TextField
               label="Custom External IP"
+              value={externalValue === '__custom__' ? '' : externalValue}
               placeholder="e.g. 203.0.113.50"
               fullWidth
               autoFocus

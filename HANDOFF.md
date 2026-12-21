@@ -217,6 +217,24 @@ Still open against the real API:
 - Dashboard Version panel: Platform is blank (`/system/version` has no platform field).
 - `status/wireguard/tunnels` is 404 without the WireGuard package.
 
+## Live UI sweep (against the lab VM, dev server proxied to it)
+
+Driven through the real UI, not API scripts (`VITE_DEV_PROXY_TARGET=https://<vm> npx vite`). Fixed in PRs #20 and the follow-up sweep:
+new firewall rule form defaults + blank ports; blank optional NAT fields; outbound NAT default destination/target; 1:1 external-IP custom field;
+blank DNS server rows; tunable/group edit payloads; DHCP save via per-interface PATCH; DNS forwarder settings 404 now a clear error;
+monitoring page (gateways, traffic, syslog text logs, states) mapped to the real shapes; failed writes now toast the API message.
+
+Works end to end: login, General Setup, users, groups, tunables, DNS host overrides, port forward, outbound + 1:1 NAT, firewall rule create, monitoring.
+
+Parity gaps vs the stock GUI (not done):
+- Read-only in the UI though the API can write: VLANs, bridges, virtual IPs (aliases/schedules: in progress in another session).
+- User privileges: simplified hardcoded tree, not pfSense's real privilege list.
+- Dashboard Platform and Firmware build date/branch blank (API does not return them).
+- DNS forwarder settings (API has only host overrides + apply).
+- DHCP: lab VM has a stale `lan` entry (no LAN interface), so DHCP save fails there; not retested on a box with a LAN.
+- State kill, IPsec/OpenVPN dialogs, interface edit pages, settings pages were not exercised live.
+- Disabled `uitest` user left on the lab VM (local users cannot be deleted via the API).
+
 ## On-box install (pfSense)
 
 One command installs the UI on a pfSense box (see README "Installation on pfSense"):

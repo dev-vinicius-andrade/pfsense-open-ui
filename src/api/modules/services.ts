@@ -212,6 +212,14 @@ export async function fetchDhcpServers(): Promise<ApiResponse<DhcpServerConfig[]
   return get<ApiResponse<DhcpServerConfig[]>>('/services/dhcp_servers');
 }
 
+/** Updates one interface's DHCP server; avoids a full-list PUT that fails if any other entry is invalid. */
+export async function updateDhcpServer(
+  id: string,
+  config: Partial<DhcpServerConfig>,
+): Promise<ApiResponse<DhcpServerConfig>> {
+  return patch<ApiResponse<DhcpServerConfig>>('/services/dhcp_server', { ...config, id });
+}
+
 export async function updateDhcpServers(
   configs: DhcpServerConfig[],
 ): Promise<ApiResponse<DhcpServerConfig[]>> {
@@ -478,7 +486,14 @@ export async function fetchDnsForwarderSettings(): Promise<ApiResponse<DnsForwar
 export async function updateDnsForwarderSettings(
   settings: Partial<DnsForwarderSettings>,
 ): Promise<ApiResponse<DnsForwarderSettings>> {
-  return patch<ApiResponse<DnsForwarderSettings>>('/services/dns_forwarder/settings', settings);
+  try {
+    return await patch<ApiResponse<DnsForwarderSettings>>('/services/dns_forwarder/settings', settings);
+  } catch (error) {
+    if ((error as { response?: { status?: number } }).response?.status === 404) {
+      throw new Error('This pfSense REST API has no DNS forwarder settings endpoint; only host overrides can be changed here.');
+    }
+    throw error;
+  }
 }
 
 export async function fetchDnsForwarderHostOverrides(): Promise<ApiResponse<DnsForwarderHostOverride[]>> {
