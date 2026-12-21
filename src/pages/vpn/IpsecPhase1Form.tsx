@@ -22,10 +22,10 @@ const ipsecPhase1Schema = z.object({
   protocol: z.enum(['inet', 'inet6']),
   interface: z.string().min(1, 'Interface is required'),
   remotegw: z.string().min(1, 'Remote gateway is required'),
-  authentication_method: z.enum(['pre_shared_key', 'rsa_signature', 'eap_mschapv2', 'mutual_rsa']),
-  encryption_algorithm: z.enum(['aes', 'aes128gcm', 'aes192gcm', 'aes256gcm', '3des', 'blowfish', 'cast128', 'des', 'camellia']),
-  hash_algorithm: z.enum(['sha1', 'sha256', 'sha384', 'sha512', 'md5', 'aesxcbc']),
-  dhgroup: z.enum(['1', '2', '5', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24']),
+  authentication_method: z.enum(['pre_shared_key', 'rsa_signature']),
+  encryption_algorithm: z.enum(['aes', 'aes128gcm', 'aes192gcm', 'aes256gcm', 'chacha20poly1305']),
+  hash_algorithm: z.enum(['sha1', 'sha256', 'sha384', 'sha512', 'aesxcbc']),
+  dhgroup: z.enum(['1', '2', '5', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32']),
   lifetime: z.number().int().min(60).optional(),
   pre_shared_key: z.string().optional(),
   certref: z.string().optional(),
@@ -57,9 +57,7 @@ const PROTOCOL_OPTIONS = [
 
 const AUTH_METHOD_OPTIONS = [
   { value: 'pre_shared_key', label: 'Pre-Shared Key' },
-  { value: 'rsa_signature', label: 'RSA Signature' },
-  { value: 'eap_mschapv2', label: 'EAP-MSCHAPv2' },
-  { value: 'mutual_rsa', label: 'Mutual RSA' },
+  { value: 'rsa_signature', label: 'Certificate' },
 ];
 
 const ENCRYPTION_OPTIONS = [
@@ -67,11 +65,7 @@ const ENCRYPTION_OPTIONS = [
   { value: 'aes128gcm', label: 'AES-128-GCM' },
   { value: 'aes192gcm', label: 'AES-192-GCM' },
   { value: 'aes256gcm', label: 'AES-256-GCM' },
-  { value: '3des', label: '3DES' },
-  { value: 'blowfish', label: 'Blowfish' },
-  { value: 'cast128', label: 'CAST128' },
-  { value: 'des', label: 'DES' },
-  { value: 'camellia', label: 'Camellia' },
+  { value: 'chacha20poly1305', label: 'ChaCha20-Poly1305' },
 ];
 
 const HASH_OPTIONS = [
@@ -79,7 +73,6 @@ const HASH_OPTIONS = [
   { value: 'sha256', label: 'SHA-256' },
   { value: 'sha384', label: 'SHA-384' },
   { value: 'sha512', label: 'SHA-512' },
-  { value: 'md5', label: 'MD5' },
   { value: 'aesxcbc', label: 'AES-XCBC' },
 ];
 
@@ -98,6 +91,14 @@ const DH_GROUP_OPTIONS = [
   { value: '22', label: 'Group 22 (MODP 1024+160)' },
   { value: '23', label: 'Group 23 (MODP 2048+224)' },
   { value: '24', label: 'Group 24 (MODP 2048+256)' },
+  { value: '25', label: 'Group 25' },
+  { value: '26', label: 'Group 26' },
+  { value: '27', label: 'Group 27' },
+  { value: '28', label: 'Group 28' },
+  { value: '29', label: 'Group 29' },
+  { value: '30', label: 'Group 30' },
+  { value: '31', label: 'Group 31' },
+  { value: '32', label: 'Group 32' },
 ];
 
 export function IpsecPhase1Form({
@@ -156,7 +157,7 @@ export function IpsecPhase1Form({
 
   const authMethod = useWatch({ control, name: 'authentication_method' });
   const showPsk = authMethod === 'pre_shared_key';
-  const showCert = authMethod === 'rsa_signature' || authMethod === 'mutual_rsa';
+  const showCert = authMethod === 'rsa_signature';
 
   return (
     <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>

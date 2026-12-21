@@ -6,21 +6,27 @@ import {
   Box,
   Button,
   FormControlLabel,
+  IconButton,
   InputAdornment,
+  Tooltip,
   Switch,
   TextField,
   Typography,
 } from '@mui/material';
 import KeyIcon from '@mui/icons-material/Key';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import type { WireGuardTunnel } from '@/api/modules/vpn';
+import { derivePublicKey, generatePrivateKey, isValidWireGuardKey } from '@/utils/wireguard';
 
 const wireGuardTunnelSchema = z.object({
   name: z.string().min(1, 'Name is required').max(64),
   enabled: z.boolean(),
   listen_port: z.number().int().min(1).max(65535),
-  private_key: z.string().min(1, 'Private key is required'),
-  addresses: z.string().min(1, 'At least one address is required'),
-  dns_servers: z.string().optional(),
+  private_key: z.string().refine(isValidWireGuardKey, 'Must be a 32-byte base64 key (use Generate)'),
+  addresses: z.string().refine(
+    (v) => v.split(',').map((x) => x.trim()).filter(Boolean).length > 0 && v.split(',').map((x) => x.trim()).filter(Boolean).every((x) => /^[0-9a-fA-F:.]+\/\d{1,3}$/.test(x)),
+    'Comma-separated CIDR addresses, e.g. 10.0.0.1/24',
+  ),
   mtu: z.number().int().min(1280).max(9000).optional(),
   description: z.string().max(255).optional(),
 });
@@ -32,40 +38,6 @@ interface WireGuardTunnelFormProps {
   onSubmit: (data: WireGuardTunnelFormData) => void;
   onCancel: () => void;
   isSubmitting: boolean;
-}
-
-function generateWireGuardKey(): string {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
-function derivePublicKey(privateKeyBase64: string): string {
-  // In a real implementation this would use Curve25519 scalar multiplication.
-  // For UI purposes we show a placeholder derived from the private key hash
-  // to indicate where the public key would appear. The actual public key is
-  // computed server-side or via a proper crypto library.
-  if (!privateKeyBase64) return '';
-  try {
-    const bytes = Uint8Array.from(atob(privateKeyBase64), (c) => c.charCodeAt(0));
-    if (bytes.length !== 32) return '';
-    // Simple deterministic transform for display only
-    const pubBytes = new Uint8Array(32);
-    for (let i = 0; i < 32; i++) {
-      pubBytes[i] = bytes[i] ^ 0xff;
-    }
-    let binary = '';
-    for (let i = 0; i < pubBytes.length; i++) {
-      binary += String.fromCharCode(pubBytes[i]);
-    }
-    return btoa(binary);
-  } catch {
-    return '';
-  }
 }
 
 export function WireGuardTunnelForm({
@@ -88,7 +60,6 @@ export function WireGuardTunnelForm({
       listen_port: 51820,
       private_key: '',
       addresses: '',
-      dns_servers: '',
       mtu: 1420,
       description: '',
     },
@@ -102,7 +73,6 @@ export function WireGuardTunnelForm({
         listen_port: initialData.listen_port,
         private_key: initialData.private_key,
         addresses: initialData.addresses.join(', '),
-        dns_servers: initialData.dns_servers.join(', '),
         mtu: initialData.mtu,
         description: initialData.description ?? '',
       });
@@ -113,7 +83,7 @@ export function WireGuardTunnelForm({
   const publicKey = derivePublicKey(privateKey);
 
   const handleGenerateKey = useCallback(() => {
-    const key = generateWireGuardKey();
+    const key = generatePrivateKey();
     setValue('private_key', key, { shouldValidate: true });
   }, [setValue]);
 
@@ -161,6 +131,7 @@ export function WireGuardTunnelForm({
             error={!!errors.private_key}
             helperText={errors.private_key?.message}
             type="password"
+            autoComplete="off"
             slotProps={{
               input: {
                 endAdornment: (
@@ -179,13 +150,26 @@ export function WireGuardTunnelForm({
       {publicKey && (
         <Box>
           <Typography variant="caption" color="text.secondary">
-            Public Key (derived)
+            Public Key (share this with peers)
           </Typography>
           <TextField
             value={publicKey}
             fullWidth
-            disabled
             size="small"
+            slotProps={{
+              input: {
+                readOnly: true,
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <Tooltip title="Copy">
+                      <IconButton size="small" onClick={() => void navigator.clipboard?.writeText(publicKey)}>
+                        <ContentCopyIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </InputAdornment>
+                ),
+              },
+            }}
             sx={{ '& .MuiInputBase-input': { fontFamily: 'monospace', fontSize: '0.8rem' } }}
           />
         </Box>
@@ -202,20 +186,6 @@ export function WireGuardTunnelForm({
             error={!!errors.addresses}
             helperText={errors.addresses?.message ?? 'Comma-separated CIDR addresses (e.g., 10.0.0.1/24)'}
             placeholder="10.0.0.1/24, fd00::1/64"
-          />
-        )}
-      />
-
-      <Controller
-        name="dns_servers"
-        control={control}
-        render={({ field }) => (
-          <TextField
-            {...field}
-            label="DNS Servers"
-            fullWidth
-            helperText="Comma-separated DNS servers (optional)"
-            placeholder="1.1.1.1, 8.8.8.8"
           />
         )}
       />

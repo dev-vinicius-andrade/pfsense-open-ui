@@ -89,8 +89,22 @@ const ROUTES: Record<string, () => MockResponse> = {
   // VPN
   'GET /api/v2/vpn/openvpn/servers': () => ok([]),
   'GET /api/v2/vpn/openvpn/clients': () => ok([]),
-  'GET /api/v2/vpn/wireguard/tunnels': () => ok([]),
-  'GET /api/v2/vpn/wireguard/peers': () => ok([]),
+  // Real pfSense REST API v2 shapes (normalized by api/modules/vpn.ts); the private key is a throwaway sample.
+  'GET /api/v2/vpn/wireguard/tunnels': () =>
+    ok([
+      {
+        id: 0, name: 'tun_wg0', descr: 'Office VPN', enabled: true, listenport: '51820', mtu: 1420,
+        privatekey: 'yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=',
+        addresses: [{ address: '10.200.0.1', mask: 24, descr: '' }],
+      },
+    ]),
+  'GET /api/v2/vpn/wireguard/peers': () =>
+    ok([
+      {
+        id: 0, tun: 'tun_wg0', enabled: true, descr: 'Alice phone', publickey: 'xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg=',
+        presharedkey: '', endpoint: '', port: '', persistentkeepalive: 25, allowedips: [{ address: '10.200.0.2', mask: 32, descr: '' }],
+      },
+    ]),
   'GET /api/v2/vpn/wireguard/settings': () => ok({}),
   'GET /api/v2/vpn/ipsec/phase1s': () => ok([]),
   'GET /api/v2/vpn/ipsec/phase2s': () => ok([]),
