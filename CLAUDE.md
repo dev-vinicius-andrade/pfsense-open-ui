@@ -104,7 +104,8 @@ export function MyPanel({ panelId, layout }: { panelId: string; layout?: PanelLa
 - ✅ Docker stack for a real pfSense VM + mounted `dist/` (`docker/pfsense/`, VM path untested)
 
 ### Open
-- Component Designer (`src/designer/ComponentDesigner.tsx`): has a live preview pane; still lacks export/import of component configs and copy-between-instances.
+- Component Designer (`src/designer/`): live preview and template export/import (JSON, `templateFile.ts`) are done. Not done: copying panel component configs between panel instances.
+- Layered config drops *all* saved preferences if the merged config fails validation (e.g. an oversized template saved from the designer). Needs per-key resilience.
 - Verify the `response.data.items` list shape against a real pfSense REST API v2 (14 call sites in `src/api/modules`). The demo mocks and `docker/mock-api` all use `{ items }`.
 - Several lint warnings remain (`oxlint`): missing hook dependencies in `SettingsPage.tsx`, set-state-in-effect in `GalleryTab.tsx`.
 

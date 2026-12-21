@@ -78,9 +78,18 @@ Known issues found while verifying (pre-existing, not fixed):
   just NAT. Test this with the `docker/pfsense` VM stack.
 
 ### 2. Component designer
-`src/designer/ComponentDesigner.tsx` has a live preview pane but lacks
-export/import of component configs and copy-between-instances. Expand
-before advertising it as a feature.
+Done: live preview, and export/import of templates as a JSON file
+(`src/designer/templateFile.ts`; Export/Import in the designer, per-card Export
+and Import in the template gallery). Imports are validated against the same
+limits as `customWidgetSchema` and open in the designer for review; nothing is
+saved until the user clicks Save.
+Not done: copying a panel's component config between panel instances (that is
+the panel editor, not the designer).
+
+Known weak spot: the layered config validates the whole merged config, so one
+invalid saved value (e.g. a template over the 10 KB `template` limit saved from
+the designer, which does not enforce limits) makes startup drop **all** saved
+preferences. Consider validating per key or enforcing the limits in the designer.
 
 ### 3. Build / environment
 - Last verified 2026-12-21 on Node 22.23: `npx tsc -b` clean, `npm run build`
@@ -100,8 +109,8 @@ before advertising it as a feature.
 1. Verify the `response.data.items` list shape against a real pfSense
    (`docker/pfsense` VM stack); fix every list module if the API returns
    bare arrays.
-2. Finish the component designer (export/import of component configs,
-   copy between instances).
+2. Make the layered config resilient to one invalid saved value, and enforce
+   widget size limits in the designer save path.
 3. Clean up remaining `oxlint` warnings.
 
 ## Commands

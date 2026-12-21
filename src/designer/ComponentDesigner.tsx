@@ -7,8 +7,9 @@
  * Calls onSave with complete CustomPanelTemplate.
  */
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Divider,
@@ -19,6 +20,8 @@ import {
 } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
+import DownloadIcon from '@mui/icons-material/Download';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import type {
   ComponentDesignerProps,
   CustomPanelTemplate,
@@ -30,6 +33,7 @@ import { DataSourcePicker } from './DataSourcePicker';
 import { VariableBindingEditor } from './VariableBindingEditor';
 import { CssPropertyEditor } from './CssPropertyEditor';
 import { TemplatePreview } from './TemplatePreview';
+import { downloadTemplate, parseTemplateFile } from './templateFile';
 
 const DEFAULT_HTML = `<div class="widget-card">
   <h2 class="widget-title">{{title}}</h2>
@@ -112,9 +116,7 @@ export function ComponentDesigner({ initialTemplate, onSave, onCancel }: Compone
     setSelectedDataSourceId(descriptor.id);
   }, []);
 
-  const handleSave = useCallback(() => {
-    if (!title.trim()) return;
-
+  const buildTemplate = useCallback((): CustomPanelTemplate => {
     const dataSourceIds = [...new Set(bindings.map((b) => b.dataSourceId).filter(Boolean))];
     const bindingsRecord: Record<string, string> = {};
     for (const b of bindings) {
@@ -123,7 +125,7 @@ export function ComponentDesigner({ initialTemplate, onSave, onCancel }: Compone
       }
     }
 
-    const template: CustomPanelTemplate = {
+    return {
       id: initialTemplate?.id ?? generateId(),
       title: title.trim(),
       description: description.trim() || undefined,
@@ -139,9 +141,41 @@ export function ComponentDesigner({ initialTemplate, onSave, onCancel }: Compone
       },
       refreshInterval: 30,
     };
+  }, [initialTemplate, title, description, html, css, bindings]);
 
-    onSave(template);
-  }, [initialTemplate, title, description, html, css, bindings, onSave]);
+  const handleSave = useCallback(() => {
+    if (!title.trim()) return;
+    onSave(buildTemplate());
+  }, [title, buildTemplate, onSave]);
+
+  const [fileMessage, setFileMessage] = useState<{ severity: 'success' | 'error'; text: string } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleExport = useCallback(() => {
+    downloadTemplate(buildTemplate());
+  }, [buildTemplate]);
+
+  const handleImportFile = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = ''; // allow re-importing the same file
+    if (!file) return;
+    const result = parseTemplateFile(await file.text());
+    if (!result.ok) {
+      setFileMessage({ severity: 'error', text: result.error });
+      return;
+    }
+    const t = result.template;
+    setTitle(t.title);
+    setDescription(t.description ?? '');
+    setHtml(t.html);
+    setCss(t.css);
+    setBindings(t.bindingDetails);
+    setSelectedDataSourceId(t.designerMeta.dataSources[0] ?? null);
+    setFileMessage({
+      severity: 'success',
+      text: `Imported "${t.title}". The editor now shows the imported content; review it, then click Save Template.`,
+    });
+  }, []);
 
   const isValid = title.trim().length > 0 && html.trim().length > 0;
 
@@ -166,6 +200,31 @@ export function ComponentDesigner({ initialTemplate, onSave, onCancel }: Compone
           sx={{ flex: 1 }}
         />
       </Stack>
+
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Button size="small" startIcon={<UploadFileIcon />} onClick={() => fileInputRef.current?.click()}>
+          Import from file
+        </Button>
+        <Button size="small" startIcon={<DownloadIcon />} onClick={handleExport} disabled={!isValid}>
+          Export to file
+        </Button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          aria-label="Import template file"
+          onChange={(e) => void handleImportFile(e)}
+        />
+        <Typography variant="caption" color="text.secondary">
+          Template files contain HTML and CSS that run in a sandbox. Only import files you trust.
+        </Typography>
+      </Stack>
+      {fileMessage && (
+        <Alert severity={fileMessage.severity} onClose={() => setFileMessage(null)}>
+          {fileMessage.text}
+        </Alert>
+      )}
 
       <Divider />
 
