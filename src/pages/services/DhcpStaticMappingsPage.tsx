@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useSnackbar } from 'notistack';
@@ -139,7 +139,6 @@ function CreateMappingDialog({
     control,
     handleSubmit,
     reset,
-    watch,
     formState: { errors },
   } = useForm<MappingFormData>({
     resolver: zodResolver(mappingSchema),
@@ -153,7 +152,7 @@ function CreateMappingDialog({
   });
 
   // Watch interface field to update context preview
-  const watchedInterface = watch('interface');
+  const watchedInterface = useWatch({ control, name: 'interface' });
 
   const interfaceContextMappings = useMemo(() => {
     return allMappings.filter((m) => m.interface === watchedInterface);
@@ -456,7 +455,6 @@ function EditMappingDialog({
     control,
     handleSubmit,
     reset,
-    watch,
     formState: { errors },
   } = useForm<MappingFormData>({
     resolver: zodResolver(mappingSchema),
@@ -469,7 +467,7 @@ function EditMappingDialog({
     },
   });
 
-  const watchedInterface = watch('interface');
+  const watchedInterface = useWatch({ control, name: 'interface' });
 
   // Show existing mappings for the selected interface, excluding the one being edited
   const interfaceContextMappings = useMemo(() => {

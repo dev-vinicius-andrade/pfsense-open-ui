@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -110,7 +110,6 @@ export function IpsecPhase1Form({
     control,
     handleSubmit,
     reset,
-    watch,
     formState: { errors },
   } = useForm<IpsecPhase1FormData>({
     resolver: zodResolver(ipsecPhase1Schema),
@@ -155,7 +154,7 @@ export function IpsecPhase1Form({
     }
   }, [initialData, reset]);
 
-  const authMethod = watch('authentication_method');
+  const authMethod = useWatch({ control, name: 'authentication_method' });
   const showPsk = authMethod === 'pre_shared_key';
   const showCert = authMethod === 'rsa_signature' || authMethod === 'mutual_rsa';
 

@@ -17,7 +17,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -92,6 +92,7 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
       dns_allow_override: true,
     },
   });
+  const dnsServers = useWatch({ control: dnsForm.control, name: 'dns_servers' });
 
   useEffect(() => {
     if (hostnameQuery.data?.data) {
@@ -306,7 +307,7 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
               DNS Servers
             </Typography>
             <Stack spacing={1}>
-              {(dnsForm.watch('dns_servers') ?? []).map((server: string, index: number) => (
+              {(dnsServers ?? []).map((server: string, index: number) => (
                 <Box key={index} sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                   <TextField
                     label={`DNS Server ${index + 1}`}

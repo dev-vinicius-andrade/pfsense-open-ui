@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useSnackbar } from 'notistack';
@@ -87,7 +87,7 @@ export function InterfaceConfigPage() {
 
   const existingInterface = interfaces?.find((i) => i.id === id);
 
-  const { control, handleSubmit, watch, reset } = useForm<FormValues>({
+  const { control, handleSubmit, reset } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
       descr: '',
@@ -122,8 +122,8 @@ export function InterfaceConfigPage() {
     }
   }, [existingInterface, reset]);
 
-  const ipv4Type = watch('ipv4_type');
-  const ipv6Type = watch('ipv6_type');
+  const ipv4Type = useWatch({ control, name: 'ipv4_type' });
+  const ipv6Type = useWatch({ control, name: 'ipv6_type' });
 
   const applyMutation = useApplyChanges({
     endpoint: '/interface/apply',
