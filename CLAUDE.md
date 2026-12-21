@@ -106,7 +106,7 @@ export function MyPanel({ panelId, layout }: { panelId: string; layout?: PanelLa
 ### Open
 - Component Designer (`src/designer/`): live preview and template export/import (JSON, `templateFile.ts`) are done. Not done: copying panel component configs between panel instances.
 - Layered config drops *all* saved preferences if the merged config fails validation (e.g. an oversized template saved from the designer). Needs per-key resilience.
-- Verify the `response.data.items` list shape against a real pfSense REST API v2 (14 call sites in `src/api/modules`). The demo mocks and `docker/mock-api` all use `{ items }`.
+- List endpoints are bare arrays in `data` (pfSense REST API v2); modules, demo mocks and `docker/mock-api` agree. Still unconfirmed against a real appliance (`docker/pfsense`).
 - Several lint warnings remain (`oxlint`): missing hook dependencies in `SettingsPage.tsx`, set-state-in-effect in `GalleryTab.tsx`.
 
 `HANDOFF.md` is the detailed status document; keep it current instead of adding status here.

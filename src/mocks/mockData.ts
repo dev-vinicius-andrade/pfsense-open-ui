@@ -27,12 +27,12 @@ export const MOCK_INTERFACES = [
 ];
 
 export const MOCK_SERVICES = [
-  { name: 'dhcpd', description: 'DHCP Server', status: 'running' },
-  { name: 'unbound', description: 'DNS Resolver', status: 'running' },
-  { name: 'ntpd', description: 'NTP Service', status: 'running' },
-  { name: 'sshd', description: 'Secure Shell', status: 'running' },
-  { name: 'openvpn', description: 'OpenVPN Server', status: 'running' },
-  { name: 'wireguard', description: 'WireGuard', status: 'stopped' },
+  { id: 'dhcpd', name: 'dhcpd', category: 'DHCP', description: 'DHCP Server', status: 'running' },
+  { id: 'unbound', name: 'unbound', category: 'DNS', description: 'DNS Resolver', status: 'running' },
+  { id: 'ntpd', name: 'ntpd', category: 'NTP', description: 'NTP Service', status: 'running' },
+  { id: 'sshd', name: 'sshd', category: 'SSH', description: 'Secure Shell', status: 'running' },
+  { id: 'openvpn', name: 'openvpn', category: 'VPN', description: 'OpenVPN Server', status: 'running' },
+  { id: 'wireguard', name: 'wireguard', category: 'VPN', description: 'WireGuard', status: 'stopped' },
 ];
 
 export const MOCK_FIREWALL_RULES = [

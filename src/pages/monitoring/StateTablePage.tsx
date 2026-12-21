@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import {
   Box,
   Paper,
@@ -37,52 +38,51 @@ export function StateTablePage({ config }: StateTablePageProps = {}) {
     showExpire: (config?.showExpire as boolean) ?? true,
   };
   const columnCount = 2 + (cfg.showProtocol ? 1 : 0) + (cfg.showSource ? 1 : 0) + (cfg.showDestination ? 1 : 0) + (cfg.showAge ? 1 : 0) + (cfg.showExpire ? 1 : 0);
-  const [states, setStates] = useState<FirewallState[]>([]);
+  const queryClient = useQueryClient();
   const [page, setPage] = useState(0);
   const [perPage, setPerPage] = useState(25);
-  const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [killTarget, setKillTarget] = useState<FirewallState | null>(null);
-  const [isKilling, setIsKilling] = useState(false);
 
-  const loadStates = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const response = await fetchFirewallStates({
-        page: page + 1,
-        perPage,
-        search: search || undefined,
-      });
-      setStates(response.data ?? []);
-      setTotal(response.total ?? 0);
-      setError(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch state table');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [page, perPage, search]);
-
-  // Load on mount and when filters change
-  useState(() => {
-    void loadStates();
+  const {
+    data,
+    isFetching,
+    error: queryError,
+    refetch,
+  } = useQuery({
+    queryKey: ['monitoring', 'states', { page, perPage, search }],
+    queryFn: () =>
+      fetchFirewallStates({ page: page + 1, perPage, search: search || undefined }),
+    placeholderData: keepPreviousData,
   });
 
-  const handleKillState = async () => {
-    if (!killTarget) return;
-    setIsKilling(true);
-    try {
-      await killFirewallState(killTarget.id);
-      setStates((prev) => prev.filter((s) => s.id !== killTarget.id));
-      setTotal((prev) => Math.max(0, prev - 1));
+  const states = data?.data ?? [];
+  const total = data?.total ?? 0;
+  const isLoading = isFetching;
+
+  const killMutation = useMutation({
+    mutationFn: (stateId: string) => killFirewallState(stateId),
+    onSuccess: () => {
       setKillTarget(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to kill state');
-    } finally {
-      setIsKilling(false);
-    }
+      void queryClient.invalidateQueries({ queryKey: ['monitoring', 'states'] });
+    },
+  });
+  const isKilling = killMutation.isPending;
+
+  const error = killMutation.error ?? queryError;
+  const errorMessage = error
+    ? error instanceof Error
+      ? error.message
+      : killMutation.error
+        ? 'Failed to kill state'
+        : 'Failed to fetch state table'
+    : null;
+
+  const loadStates = () => void refetch();
+
+  const handleKillState = () => {
+    if (!killTarget) return;
+    killMutation.mutate(killTarget.id);
   };
 
   const handlePageChange = (_: unknown, newPage: number) => {
@@ -117,9 +117,9 @@ export function StateTablePage({ config }: StateTablePageProps = {}) {
         </IconButton>
       </Paper>
 
-      {error && (
-        <Alert severity="error" onClose={() => setError(null)}>
-          {error}
+      {errorMessage && (
+        <Alert severity="error" onClose={killMutation.error ? () => killMutation.reset() : undefined}>
+          {errorMessage}
           <Button size="small" onClick={loadStates} sx={{ ml: 1 }}>
             Retry
           </Button>

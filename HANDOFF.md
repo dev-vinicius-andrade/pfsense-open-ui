@@ -70,12 +70,10 @@ per-panel overrides, keyed `pageId:panelId`) and can be saved from the panel
 editor ("Save as default") or reviewed/edited centrally in Settings → Component Defaults. User preferences persist as a sparse override over
 `config.toml` in localStorage (`src/config/layered.ts`).
 
-Known issues found while verifying (pre-existing, not fixed):
-- NAT list shape: the demo mock now returns `{ items }` like the other list
-  endpoints and `docker/mock-api`. Still unverified against a real pfSense: all
-  14 `response.data.items` call sites in `src/api/modules` assume that shape;
-  if the real REST API v2 returns bare arrays, every list module is wrong, not
-  just NAT. Test this with the `docker/pfsense` VM stack.
+List endpoint shape: pfSense REST API v2 returns a bare array in `data` for
+plural endpoints (per `pfSense-pkg-RESTAPI`); the API modules, demo mocks and
+`docker/mock-api` all use that shape (changed on `main` after this branch was
+cut). Only a run against a real appliance (`docker/pfsense`) would confirm it.
 
 ### 2. Component designer
 Done: live preview, and export/import of templates as a JSON file
@@ -106,9 +104,8 @@ preferences. Consider validating per key or enforcing the limits in the designer
 
 ## Next steps (in order)
 
-1. Verify the `response.data.items` list shape against a real pfSense
-   (`docker/pfsense` VM stack); fix every list module if the API returns
-   bare arrays.
+1. Confirm the bare-array list shape and the rest of the API contract
+   against a real pfSense (`docker/pfsense` VM stack).
 2. Make the layered config resilient to one invalid saved value, and enforce
    widget size limits in the designer save path.
 3. Clean up remaining `oxlint` warnings.

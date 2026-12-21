@@ -29,19 +29,11 @@ export interface InterfaceConfig {
   status?: InterfaceStatus;
 }
 
-export interface InterfacesResponse {
-  items: InterfaceConfig[];
-}
-
 export interface AvailableInterface {
   port: string;
   descr: string;
   macaddr: string;
   media?: string;
-}
-
-export interface AvailableInterfacesResponse {
-  items: AvailableInterface[];
 }
 
 export interface Vlan {
@@ -52,10 +44,6 @@ export interface Vlan {
   descr?: string;
 }
 
-export interface VlansResponse {
-  items: Vlan[];
-}
-
 export interface Bridge {
   id: string;
   members: string[];
@@ -63,10 +51,6 @@ export interface Bridge {
   stp?: boolean;
   maxaddr?: number;
   timeout?: number;
-}
-
-export interface BridgesResponse {
-  items: Bridge[];
 }
 
 export type LaggProtocol = 'lacp' | 'failover' | 'loadbalance' | 'roundrobin' | 'none';
@@ -79,10 +63,6 @@ export interface Lagg {
   lacptimeout?: 'fast' | 'slow';
 }
 
-export interface LaggsResponse {
-  items: Lagg[];
-}
-
 export interface Gre {
   id: string;
   localaddr: string;
@@ -92,10 +72,6 @@ export interface Gre {
   descr?: string;
 }
 
-export interface GresResponse {
-  items: Gre[];
-}
-
 export interface InterfaceGroup {
   id: string;
   name: string;
@@ -103,15 +79,11 @@ export interface InterfaceGroup {
   descr?: string;
 }
 
-export interface InterfaceGroupsResponse {
-  items: InterfaceGroup[];
-}
-
 // --- Interfaces ---
 
 export async function fetchInterfaces(): Promise<InterfaceConfig[]> {
-  const response = await get<ApiResponse<InterfacesResponse>>('/interfaces');
-  return response.data.items;
+  const response = await get<ApiResponse<InterfaceConfig[]>>('/interfaces');
+  return response.data;
 }
 
 export interface UpdateInterfacePayload {
@@ -150,15 +122,15 @@ export async function deleteInterface(id: string): Promise<void> {
 // --- Available Interfaces ---
 
 export async function fetchAvailableInterfaces(): Promise<AvailableInterface[]> {
-  const response = await get<ApiResponse<AvailableInterfacesResponse>>('/interface/available_interfaces');
-  return response.data.items;
+  const response = await get<ApiResponse<AvailableInterface[]>>('/interface/available_interfaces');
+  return response.data;
 }
 
 // --- VLANs ---
 
 export async function fetchVlans(): Promise<Vlan[]> {
-  const response = await get<ApiResponse<VlansResponse>>('/interface/vlans');
-  return response.data.items;
+  const response = await get<ApiResponse<Vlan[]>>('/interface/vlans');
+  return response.data;
 }
 
 export async function deleteVlan(id: string): Promise<void> {
@@ -168,8 +140,8 @@ export async function deleteVlan(id: string): Promise<void> {
 // --- Bridges ---
 
 export async function fetchBridges(): Promise<Bridge[]> {
-  const response = await get<ApiResponse<BridgesResponse>>('/interface/bridges');
-  return response.data.items;
+  const response = await get<ApiResponse<Bridge[]>>('/interface/bridges');
+  return response.data;
 }
 
 export async function deleteBridge(id: string): Promise<void> {
@@ -179,8 +151,8 @@ export async function deleteBridge(id: string): Promise<void> {
 // --- LAGGs ---
 
 export async function fetchLaggs(): Promise<Lagg[]> {
-  const response = await get<ApiResponse<LaggsResponse>>('/interface/laggs');
-  return response.data.items;
+  const response = await get<ApiResponse<Lagg[]>>('/interface/laggs');
+  return response.data;
 }
 
 export async function deleteLagg(id: string): Promise<void> {
@@ -190,8 +162,8 @@ export async function deleteLagg(id: string): Promise<void> {
 // --- GRE Tunnels ---
 
 export async function fetchGres(): Promise<Gre[]> {
-  const response = await get<ApiResponse<GresResponse>>('/interface/gres');
-  return response.data.items;
+  const response = await get<ApiResponse<Gre[]>>('/interface/gres');
+  return response.data;
 }
 
 export async function deleteGre(id: string): Promise<void> {
@@ -201,8 +173,8 @@ export async function deleteGre(id: string): Promise<void> {
 // --- Interface Groups ---
 
 export async function fetchInterfaceGroups(): Promise<InterfaceGroup[]> {
-  const response = await get<ApiResponse<InterfaceGroupsResponse>>('/interface/groups');
-  return response.data.items;
+  const response = await get<ApiResponse<InterfaceGroup[]>>('/interface/groups');
+  return response.data;
 }
 
 export async function deleteInterfaceGroup(id: string): Promise<void> {

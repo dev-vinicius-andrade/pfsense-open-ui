@@ -86,7 +86,7 @@ export function ServicesSection({ config }: ServicesSectionProps) {
         ) : layout === 'grid' ? (
           <Grid container spacing={compactMode ? 1 : 2}>
             {data.map((svc: Service) => (
-              <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={svc.id}>
+              <Grid size={{ xs: 12, sm: 6, md: 4, lg: 3 }} key={svc.id ?? svc.name}>
                 <Card
                   variant="outlined"
                   sx={{
@@ -131,7 +131,7 @@ export function ServicesSection({ config }: ServicesSectionProps) {
           <List dense disablePadding>
             {data.map((svc: Service, index: number) => (
               <ListItem
-                key={svc.id}
+                key={svc.id ?? svc.name}
                 divider={index < data.length - 1}
                 sx={{
                   '&:hover': { bgcolor: 'action.hover' },
