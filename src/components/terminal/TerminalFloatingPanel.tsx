@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback, useEffect, lazy, Suspense } from 'react';
+import { useState, useRef, useCallback, useEffect, lazy, Suspense, useMemo } from 'react';
 import { Box, IconButton, Paper, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
@@ -28,7 +28,7 @@ interface TerminalFloatingPanelProps {
 
 export function TerminalFloatingPanel({ open, onClose }: TerminalFloatingPanelProps) {
  const user = useAuthStore((state) => state.user);
- const [position, setPosition] = useState<Position>({ x: 0, y: 0 });
+ const [dragPosition, setPosition] = useState<Position | null>(null);
  const [size, setSize] = useState<Size>({ width: 700, height: 450 });
  const [isDragging, setIsDragging] = useState(false);
  const dragStartRef = useRef<{ mouseX: number; mouseY: number; posX: number; posY: number } | null>(null);
@@ -36,15 +36,15 @@ export function TerminalFloatingPanel({ open, onClose }: TerminalFloatingPanelPr
 
  const hasPrivilege = user?.privileges.includes(REQUIRED_PRIVILEGE) ?? false;
 
- // Initialize position to bottom-right on first open
- useEffect(() => {
- if (open && position.x === 0 && position.y === 0) {
- setPosition({
+ // Bottom-right until the user drags or resizes (which stores an explicit position)
+ const position = useMemo<Position>(
+ () =>
+ dragPosition ?? {
  x: window.innerWidth - size.width - 24,
  y: window.innerHeight - size.height - 24,
- });
- }
- }, [open, position.x, position.y, size.width, size.height]);
+ },
+ [dragPosition, size.width, size.height],
+ );
 
  const handleMouseDown = useCallback((e: React.MouseEvent) => {
  e.preventDefault();

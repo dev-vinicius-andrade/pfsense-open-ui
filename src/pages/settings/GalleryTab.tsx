@@ -49,8 +49,6 @@ export function GalleryTab() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
 
     fetchGalleryIndex().then((result) => {
       if (cancelled) return;

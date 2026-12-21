@@ -24,22 +24,20 @@ interface InterfaceTabsPanelProps {
  * This bypasses the prop-passing chain through PanelWrapper → CanvasEditWrapper
  * which has been unreliable due to CDN caching of intermediate builds.
  */
-function usePersistedTabOrientation(panelId: string): TabOrientation {
- const [orientation, setOrientation] = useState<TabOrientation>('top');
-
- useEffect(() => {
+function readOrientation(panelId: string): TabOrientation {
  try {
  const raw = localStorage.getItem(STORAGE_KEY);
- if (!raw) return;
+ if (!raw) return 'top';
  const layout = JSON.parse(raw);
  const panel = layout?.panels?.find((p: Record<string, unknown>) => p.id === panelId);
- if (panel?.tabOrientation) {
- setOrientation(panel.tabOrientation as TabOrientation);
- }
+ return (panel?.tabOrientation as TabOrientation | undefined) ?? 'top';
  } catch {
- // Ignore parse errors
+ return 'top';
  }
- }, [panelId]);
+}
+
+function usePersistedTabOrientation(panelId: string): TabOrientation {
+ const [orientation, setOrientation] = useState<TabOrientation>(() => readOrientation(panelId));
 
  // Also listen for storage events from other tabs or same-tab updates
  useEffect(() => {

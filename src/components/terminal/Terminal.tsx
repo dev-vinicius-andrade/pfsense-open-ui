@@ -1,4 +1,4 @@
-import { useRef, useState, useEffect } from 'react';
+import { useRef, useEffect } from 'react';
 import { Box, Alert } from '@mui/material';
 import { useAuthStore } from '@/auth/authStore';
 import { useTerminal } from './useTerminal';
@@ -8,12 +8,7 @@ const REQUIRED_PRIVILEGE = 'page-diagnostics-command-prompt';
 export function Terminal() {
   const containerRef = useRef<HTMLDivElement>(null);
   const user = useAuthStore((state) => state.user);
-  const [hasPrivilege, setHasPrivilege] = useState(false);
-
-  useEffect(() => {
-    const privileges = user?.privileges ?? [];
-    setHasPrivilege(privileges.includes(REQUIRED_PRIVILEGE));
-  }, [user]);
+  const hasPrivilege = (user?.privileges ?? []).includes(REQUIRED_PRIVILEGE);
 
   const { clearHistory } = useTerminal({
     containerRef,

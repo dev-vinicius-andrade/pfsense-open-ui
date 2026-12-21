@@ -8,24 +8,21 @@ interface AuthProviderProps {
 
 export function AuthProvider({ children }: AuthProviderProps) {
   const token = useAuthStore((state) => state.token);
-  const [hydrated, setHydrated] = useState(false);
-
   // Wait for Zustand persist middleware to hydrate from sessionStorage
   // before rendering children. Without this, dashboard queries fire
   // before the token is loaded, causing 401 errors on every request.
   // On fresh login (no prior session), hydration completes immediately
   // with null token, so we also check if sessionStorage actually has data.
+  const [hydrated, setHydrated] = useState(
+    () => sessionStorage.getItem('pfsense-auth') === null || useAuthStore.persist.hasHydrated(),
+  );
+
   useEffect(() => {
-    const hasStoredSession = sessionStorage.getItem('pfsense-auth') !== null;
-    if (!hasStoredSession || useAuthStore.persist.hasHydrated()) {
-      setHydrated(true);
-      return;
-    }
-    const unsub = useAuthStore.persist.onFinishHydration(() => {
+    if (hydrated) return;
+    return useAuthStore.persist.onFinishHydration(() => {
       setHydrated(true);
     });
-    return unsub;
-  }, []);
+  }, [hydrated]);
 
   useEffect(() => {
     if (token) {
