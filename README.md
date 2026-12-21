@@ -49,53 +49,51 @@ A modern React + Material UI web interface for [pfSense](https://www.pfsense.org
 
 ## Installation on pfSense
 
-### Quick Install (Recommended)
-
-SSH into your pfSense appliance or use Diagnostics > Command Prompt, then run:
+One command, run as root in the pfSense shell (SSH, console menu 8, or Diagnostics > Command Prompt):
 
 ```sh
-curl -sSL https://raw.githubusercontent.com/dev-vinicius-andrade/pfsense-open-ui/main/install.sh | sh
+fetch -qo - https://github.com/dev-vinicius-andrade/pfsense-open-ui/releases/latest/download/install.sh | sh
 ```
 
-This script will:
-1. Download the latest release from GitHub
-2. Extract static files to `/usr/local/www/pfsense-open-ui/`
-3. Configure nginx to serve the UI on port **8443** (HTTPS, using pfSense's existing certificate)
-4. Create an rc script for persistence across reboots
-5. Apply security headers (CSP, X-Frame-Options, etc.)
+Then open `https://<firewall>/ui/` and sign in with your normal pfSense admin account.
 
-### Custom Port
+What it does:
+1. Downloads `pfsense-open-ui.tar.gz` from the latest GitHub Release and verifies its SHA-256.
+2. Unpacks it to `/usr/local/www/ui/`. pfSense's own nginx already serves that folder, so the UI is on
+   the **same origin as the REST API** (`/api/v2`): no extra port, no proxy, no CORS, no firewall rule,
+   and the stock GUI is untouched. (pfSense regenerates its nginx config constantly, so the installer
+   never edits it.)
+3. Adds `JWTAuth` to the REST API's allowed auth methods (the UI signs in with a JWT; the package only
+   enables Basic auth by default). Existing methods are kept.
+
+Routing uses the URL hash (`/ui/#/dashboard`), so deep links and reloads work without nginx rewrites.
+
+| Task | Command |
+|---|---|
+| Upgrade | run the install command again (your `config.toml` is kept) |
+| Pin a version | `... \| sh -s -- --version v1.2.0` |
+| Other folder | `... \| sh -s -- --dir myui` (served at `/myui/`) |
+| Status | `sh install.sh status` |
+| Uninstall | `sh install.sh uninstall --yes` (or `... \| sh -s -- uninstall --yes`) |
+| Offline | copy the tarball to the box, `sh install.sh --file /tmp/pfsense-open-ui.tar.gz` |
+
+Run `sh install.sh --help` for all options. `pfSense-pkg-RESTAPI` must be installed first
+([releases](https://github.com/pfrest/pfSense-pkg-RESTAPI/releases); the installer warns if it is missing).
+Verified on pfSense CE 2.9.2 with REST API 2.11.1.
+
+Why not a `pfSense-pkg-*` package? A real package needs a hosted, signed pkg repository to appear in
+System > Package Manager, which is a lot of infrastructure for a folder of static files. The script gives
+the same result (install, upgrade, uninstall) with nothing to host but GitHub Releases.
+
+### Build the bundle yourself
 
 ```sh
-curl -sSL https://raw.githubusercontent.com/dev-vinicius-andrade/pfsense-open-ui/main/install.sh | sh -s -- --port 9443
+npm ci && npm run package          # -> release/pfsense-open-ui.tar.gz, .sha256, install.sh
 ```
 
-### Uninstall
-
-```sh
-curl -sSL https://raw.githubusercontent.com/dev-vinicius-andrade/pfsense-open-ui/main/install.sh | sh -s -- --uninstall
-```
-
-### Post-Installation Checklist
-
-1. **Install the REST API package**: System > Package Manager > Available Packages > `pfSense-pkg-RESTAPI`
-2. **Enable the REST API**: System > REST API > Settings > Enable
-3. **Allow the UI port through the firewall**: Firewall > Rules > select your management interface > Add rule allowing TCP port 8443
-4. **Access the UI**: Navigate to `https://<pfsense-ip>:8443`
-
-### Manual Installation
-
-If you prefer not to use the install script:
-
-```sh
-# Download and extract
-fetch -o /tmp/pfsense-open-ui.tar.gz https://github.com/dev-vinicius-andrade/pfsense-open-ui/releases/latest/download/pfsense-open-ui.tar.gz
-mkdir -p /usr/local/www/pfsense-open-ui
-tar xzf /tmp/pfsense-open-ui.tar.gz -C /usr/local/www/pfsense-open-ui --strip-components=1
-
-# Add nginx server block (see install.sh for the config template)
-# Then reload: /usr/local/sbin/nginx -s reload
-```
+The release build is `VITE_BASE_PATH=./ VITE_ROUTER=hash npm run build`: relative asset URLs and hash
+routing make it work from any folder. Tag `vX.Y.Z` to have `.github/workflows/release.yml` build and
+publish it.
 
 ## Development
 
@@ -121,6 +119,8 @@ VITE_DEMO_MODE=true npm run build
 |---|---|---|
 | `VITE_PFSENSE_API_URL` | pfSense REST API base URL | `/api/v2` |
 | `VITE_DEV_PROXY_TARGET` | Dev proxy target for CORS bypass | `https://192.168.1.1` |
+| `VITE_BASE_PATH` | Vite `base` (`./` = relocatable, used by the on-box release) | `/` |
+| `VITE_ROUTER` | `hash` = hash routing (used by the on-box release) | browser history |
 | `VITE_DEMO_MODE` | Enable mock data mode (`true` for GitHub Pages) | `false` |
 | `VITE_APP_TITLE` | Application title | `pfSense UI` |
 

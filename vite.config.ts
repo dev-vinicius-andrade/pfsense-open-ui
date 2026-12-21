@@ -5,7 +5,8 @@ import path from 'node:path';
 const isDemo = process.env.VITE_DEMO_MODE === 'true';
 
 export default defineConfig({
-  base: isDemo ? '/pfsense-open-ui/' : '/',
+  // VITE_BASE_PATH: './' makes the build relocatable (used by the on-box release).
+  base: process.env.VITE_BASE_PATH || (isDemo ? '/pfsense-open-ui/' : '/'),
   plugins: [react()],
   resolve: {
     alias: {

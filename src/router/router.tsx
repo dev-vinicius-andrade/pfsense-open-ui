@@ -1,4 +1,5 @@
-import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
+import { createBrowserRouter, createHashRouter, Navigate, Outlet } from 'react-router-dom';
+import type { RouteObject } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { ProtectedRoute } from '@/auth/ProtectedRoute';
 import { LoginPage } from '@/pages/LoginPage';
@@ -29,9 +30,11 @@ import { CustomPage } from '@/pages/custom/CustomPage';
 
 const isDemo = import.meta.env.VITE_DEMO_MODE === 'true';
 const basename = isDemo ? '/pfsense-open-ui' : '/';
+// On-box builds (VITE_ROUTER=hash) live in a sub-folder of pfSense's own web root, where nginx
+// cannot be told to fall back to index.html, so routes go in the URL hash instead.
+const useHashRouter = import.meta.env.VITE_ROUTER === 'hash';
 
-export const router = createBrowserRouter(
-  [
+const routes: RouteObject[] = [
     {
       path: '/login',
       element: <LoginPage />,
@@ -190,6 +193,6 @@ export const router = createBrowserRouter(
       ],
       errorElement: <NotFoundPage />,
     },
-  ],
-  { basename },
-);
+];
+
+export const router = useHashRouter ? createHashRouter(routes) : createBrowserRouter(routes, { basename });

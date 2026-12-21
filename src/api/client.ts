@@ -57,7 +57,8 @@ apiClient.interceptors.response.use(
         router.navigate('/login', { replace: true });
       }).catch(() => {
         // Fallback if dynamic import fails
-        window.location.href = '/login';
+        window.location.href =
+          import.meta.env.VITE_ROUTER === 'hash' ? '#/login' : `${import.meta.env.BASE_URL}login`;
       });
     } else if (status === 403) {
       console.error('Permission denied:', data?.message);

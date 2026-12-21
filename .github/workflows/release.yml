@@ -1,0 +1,40 @@
+name: Release
+
+# Push a tag like v1.2.0 to build the on-box bundle and attach it to a GitHub Release:
+#   pfsense-open-ui.tar.gz (+ .sha256) and install.sh
+# The installer downloads the tarball from the "latest" release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: sh -n install.sh
+
+      - name: Build and pack
+        run: bash scripts/package-release.sh "${GITHUB_REF_NAME}"
+
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="release/pfsense-open-ui.tar.gz release/pfsense-open-ui.tar.gz.sha256 release/install.sh"
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" $files --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" $files --title "$GITHUB_REF_NAME" --generate-notes
+          fi
