@@ -31,14 +31,31 @@ import {
 } from '@/api/modules/nat';
 import { OneToOneNatFormDialog } from '../OneToOneNatFormDialog';
 import { useNatContext } from '../NatContext';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import { NAT_PANELS } from '../panels';
+import type { PanelLayout } from '@/layout/types';
 
 const QUERY_KEY = ['nat', 'one-to-one-mappings'];
 
 interface OneToOneNatPanelProps {
  panelId: string;
+ layout?: PanelLayout;
 }
 
-export function OneToOneNatPanel({ panelId }: OneToOneNatPanelProps) {
+export function OneToOneNatPanel({ panelId, layout }: OneToOneNatPanelProps) {
+ const definition = NAT_PANELS.find((p) => p.id === panelId);
+ const resolved = definition && layout ? resolveComponentConfig(panelId, layout, definition) : {};
+ const config = {
+   compactMode: (resolved.compactMode as boolean) ?? false,
+   showStatus: (resolved.showStatus as boolean) ?? true,
+   showInterface: (resolved.showInterface as boolean) ?? true,
+   showExternalIp: (resolved.showExternalIp as boolean) ?? true,
+   showInternalIp: (resolved.showInternalIp as boolean) ?? true,
+   showDestination: (resolved.showDestination as boolean) ?? true,
+   showDescription: (resolved.showDescription as boolean) ?? true,
+   showRefreshButton: (resolved.showRefreshButton as boolean) ?? true,
+   showAddButton: (resolved.showAddButton as boolean) ?? true,
+ };
  const queryClient = useQueryClient();
  const { enqueueSnackbar } = useSnackbar();
  const {
@@ -84,14 +101,20 @@ export function OneToOneNatPanel({ panelId }: OneToOneNatPanelProps) {
  isApplying={applyChanges.isPending}
  />
 
+ {(config.showRefreshButton || config.showAddButton) && (
  <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 2 }}>
+ {config.showRefreshButton && (
  <Button startIcon={<RefreshIcon />} onClick={() => void refetch()} disabled={isLoading}>
  Refresh
  </Button>
+ )}
+ {config.showAddButton && (
  <Button variant="contained" startIcon={<AddIcon />} onClick={handleOtoCreate}>
  Add Mapping
  </Button>
+ )}
  </Box>
+ )}
 
  {isLoading && (
  <Paper sx={{ p: 2 }}>
@@ -121,21 +144,22 @@ export function OneToOneNatPanel({ panelId }: OneToOneNatPanelProps) {
 
  {!isLoading && !isError && (mappings ?? []).length > 0 && (
  <TableContainer component={Paper}>
- <Table size="small">
+ <Table size="small" sx={config.compactMode ? { '& td, & th': { py: 0.25 } } : undefined}>
  <TableHead>
  <TableRow>
- <TableCell sx={{ width: 80 }}>Status</TableCell>
- <TableCell>Interface</TableCell>
- <TableCell>External IP</TableCell>
- <TableCell>Internal IP</TableCell>
- <TableCell>Destination</TableCell>
- <TableCell>Description</TableCell>
+ {config.showStatus && <TableCell sx={{ width: 80 }}>Status</TableCell>}
+ {config.showInterface && <TableCell>Interface</TableCell>}
+ {config.showExternalIp && <TableCell>External IP</TableCell>}
+ {config.showInternalIp && <TableCell>Internal IP</TableCell>}
+ {config.showDestination && <TableCell>Destination</TableCell>}
+ {config.showDescription && <TableCell>Description</TableCell>}
  <TableCell align="right">Actions</TableCell>
  </TableRow>
  </TableHead>
  <TableBody>
  {(mappings ?? []).map((mapping) => (
  <TableRow key={mapping.id}>
+ {config.showStatus && (
  <TableCell>
  <Chip
  label={mapping.disabled ? 'Disabled' : 'Enabled'}
@@ -144,15 +168,26 @@ export function OneToOneNatPanel({ panelId }: OneToOneNatPanelProps) {
  variant="outlined"
  />
  </TableCell>
+ )}
+ {config.showInterface && (
  <TableCell>{mapping.interface.toUpperCase()}</TableCell>
+ )}
+ {config.showExternalIp && (
  <TableCell>{mapping.external}</TableCell>
+ )}
+ {config.showInternalIp && (
  <TableCell>{mapping.source}</TableCell>
+ )}
+ {config.showDestination && (
  <TableCell>{mapping.destination || '*'}</TableCell>
+ )}
+ {config.showDescription && (
  <TableCell>
  <Typography variant="body2" noWrap sx={{ maxWidth: 200 }} title={mapping.descr}>
  {mapping.descr || '-'}
  </Typography>
  </TableCell>
+ )}
  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
  <Tooltip title="Edit">
  <IconButton size="small" onClick={() => handleOtoEdit(mapping)} aria-label="Edit mapping">

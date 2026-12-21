@@ -125,4 +125,6 @@ export interface TemplateGalleryProps {
   onDuplicate: (template: CustomPanelTemplate) => void;
   /** Called when user wants to delete a template */
   onDelete: (id: string) => void;
+  /** Called with a validated template read from a file; the host decides how to present it for review */
+  onImport?: (template: CustomPanelTemplate) => void;
 }

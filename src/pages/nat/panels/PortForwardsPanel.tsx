@@ -52,17 +52,35 @@ import {
 } from '@/api/modules/nat';
 import { PortForwardFormDialog } from '../PortForwardFormDialog';
 import { useNatContext } from '../NatContext';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import { NAT_PANELS } from '../panels';
+import type { PanelLayout } from '@/layout/types';
 
 const QUERY_KEY = ['nat', 'port-forwards'];
 
+interface PortForwardColumns {
+  showStatus: boolean;
+  showInterface: boolean;
+  showProtocol: boolean;
+  showSource: boolean;
+  showDestination: boolean;
+  showTarget: boolean;
+  showDescription: boolean;
+  enableReorder: boolean;
+}
+
 interface SortableRowProps {
   rule: PortForward;
+  columns: PortForwardColumns;
   onEdit: (rule: PortForward) => void;
   onDelete: (rule: PortForward) => void;
 }
 
-function SortableRow({ rule, onEdit, onDelete }: SortableRowProps) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: rule.id });
+function SortableRow({ rule, columns, onEdit, onDelete }: SortableRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
+    id: rule.id,
+    disabled: !columns.enableReorder,
+  });
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -71,11 +89,14 @@ function SortableRow({ rule, onEdit, onDelete }: SortableRowProps) {
 
   return (
     <TableRow ref={setNodeRef} style={style}>
+      {columns.enableReorder && (
       <TableCell sx={{ width: 48 }}>
         <IconButton size="small" {...listeners} {...attributes} aria-label="Drag to reorder">
           <DragIndicatorIcon fontSize="small" />
         </IconButton>
       </TableCell>
+      )}
+      {columns.showStatus && (
       <TableCell sx={{ width: 80 }}>
         <Chip
           label={rule.disabled ? 'Disabled' : 'Enabled'}
@@ -84,30 +105,43 @@ function SortableRow({ rule, onEdit, onDelete }: SortableRowProps) {
           variant="outlined"
         />
       </TableCell>
+      )}
+      {columns.showInterface && (
       <TableCell>{rule.interface.toUpperCase()}</TableCell>
+      )}
+      {columns.showProtocol && (
       <TableCell>{rule.protocol.toUpperCase()}</TableCell>
+      )}
+      {columns.showSource && (
       <TableCell>
         <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>
           {rule.source || '*'}
           {rule.sourceport ? `:${rule.sourceport}` : ''}
         </Typography>
       </TableCell>
+      )}
+      {columns.showDestination && (
       <TableCell>
         <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>
           {rule.destination}
           {rule.destport ? `:${rule.destport}` : ''}
         </Typography>
       </TableCell>
+      )}
+      {columns.showTarget && (
       <TableCell>
         <Typography variant="body2" noWrap sx={{ maxWidth: 150 }}>
           {rule.target}:{rule.local_port}
         </Typography>
       </TableCell>
+      )}
+      {columns.showDescription && (
       <TableCell>
         <Typography variant="body2" noWrap sx={{ maxWidth: 200 }} title={rule.descr}>
           {rule.descr || '-'}
         </Typography>
       </TableCell>
+      )}
       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
         <Tooltip title="Edit">
           <IconButton size="small" onClick={() => onEdit(rule)} aria-label="Edit rule">
@@ -126,9 +160,25 @@ function SortableRow({ rule, onEdit, onDelete }: SortableRowProps) {
 
 interface PortForwardsPanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function PortForwardsPanel({ panelId }: PortForwardsPanelProps) {
+export function PortForwardsPanel({ panelId, layout }: PortForwardsPanelProps) {
+  const definition = NAT_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout ? resolveComponentConfig(panelId, layout, definition) : {};
+  const config = {
+    compactMode: (resolved.compactMode as boolean) ?? false,
+    showStatus: (resolved.showStatus as boolean) ?? true,
+    showInterface: (resolved.showInterface as boolean) ?? true,
+    showProtocol: (resolved.showProtocol as boolean) ?? true,
+    showSource: (resolved.showSource as boolean) ?? true,
+    showDestination: (resolved.showDestination as boolean) ?? true,
+    showTarget: (resolved.showTarget as boolean) ?? true,
+    showDescription: (resolved.showDescription as boolean) ?? true,
+    enableReorder: (resolved.enableReorder as boolean) ?? true,
+    showRefreshButton: (resolved.showRefreshButton as boolean) ?? true,
+    showAddButton: (resolved.showAddButton as boolean) ?? true,
+  };
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const {
@@ -194,7 +244,7 @@ export function PortForwardsPanel({ panelId }: PortForwardsPanelProps) {
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event;
-      if (!over || active.id === over.id || !rules) return;
+      if (!config.enableReorder || !over || active.id === over.id || !rules) return;
 
       const oldIndex = rules.findIndex((r) => r.id === active.id);
       const newIndex = rules.findIndex((r) => r.id === over.id);
@@ -202,7 +252,7 @@ export function PortForwardsPanel({ panelId }: PortForwardsPanelProps) {
 
       reorderMutation.mutate(arrayMove(rules, oldIndex, newIndex));
     },
-    [rules, reorderMutation],
+    [rules, reorderMutation, config.enableReorder],
   );
 
   return (
@@ -213,14 +263,20 @@ export function PortForwardsPanel({ panelId }: PortForwardsPanelProps) {
         isApplying={applyChanges.isPending}
       />
 
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 2 }}>
-        <Button startIcon={<RefreshIcon />} onClick={() => void refetch()} disabled={isLoading}>
-          Refresh
-        </Button>
-        <Button variant="contained" startIcon={<AddIcon />} onClick={handlePfCreate}>
-          Add Rule
-        </Button>
-      </Box>
+      {(config.showRefreshButton || config.showAddButton) && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mb: 2 }}>
+          {config.showRefreshButton && (
+            <Button startIcon={<RefreshIcon />} onClick={() => void refetch()} disabled={isLoading}>
+              Refresh
+            </Button>
+          )}
+          {config.showAddButton && (
+            <Button variant="contained" startIcon={<AddIcon />} onClick={handlePfCreate}>
+              Add Rule
+            </Button>
+          )}
+        </Box>
+      )}
 
       {isLoading && (
         <Paper sx={{ p: 2 }}>
@@ -252,17 +308,17 @@ export function PortForwardsPanel({ panelId }: PortForwardsPanelProps) {
         <TableContainer component={Paper}>
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext items={(rules ?? []).map((r) => r.id)} strategy={verticalListSortingStrategy}>
-              <Table size="small">
+              <Table size="small" sx={config.compactMode ? { '& td, & th': { py: 0.25 } } : undefined}>
                 <TableHead>
                   <TableRow>
-                    <TableCell sx={{ width: 48 }} />
-                    <TableCell sx={{ width: 80 }}>Status</TableCell>
-                    <TableCell>Interface</TableCell>
-                    <TableCell>Protocol</TableCell>
-                    <TableCell>Source</TableCell>
-                    <TableCell>Destination</TableCell>
-                    <TableCell>Redirect Target</TableCell>
-                    <TableCell>Description</TableCell>
+                    {config.enableReorder && <TableCell sx={{ width: 48 }} />}
+                    {config.showStatus && <TableCell sx={{ width: 80 }}>Status</TableCell>}
+                    {config.showInterface && <TableCell>Interface</TableCell>}
+                    {config.showProtocol && <TableCell>Protocol</TableCell>}
+                    {config.showSource && <TableCell>Source</TableCell>}
+                    {config.showDestination && <TableCell>Destination</TableCell>}
+                    {config.showTarget && <TableCell>Redirect Target</TableCell>}
+                    {config.showDescription && <TableCell>Description</TableCell>}
                     <TableCell align="right">Actions</TableCell>
                   </TableRow>
                 </TableHead>
@@ -271,6 +327,7 @@ export function PortForwardsPanel({ panelId }: PortForwardsPanelProps) {
                     <SortableRow
                       key={rule.id}
                       rule={rule}
+                      columns={config}
                       onEdit={handlePfEdit}
                       onDelete={(r) => setPfDeleteTarget(r)}
                     />

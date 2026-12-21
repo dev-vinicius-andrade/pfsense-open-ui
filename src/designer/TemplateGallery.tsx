@@ -6,6 +6,7 @@
 
 import { useMemo } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -24,12 +25,15 @@ import {
 } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteIcon from '@mui/icons-material/Delete';
+import DownloadIcon from '@mui/icons-material/Download';
 import EditIcon from '@mui/icons-material/Edit';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import WidgetsIcon from '@mui/icons-material/Widgets';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import { useConfigStore } from '@/stores/configStore';
 import type { TemplateWidget } from '@/config/schema';
 import type { CustomPanelTemplate, TemplateGalleryProps } from './types';
+import { downloadTemplate, parseTemplateFile } from './templateFile';
 
 /** Convert a stored TemplateWidget back to a CustomPanelTemplate for editing */
 function widgetToTemplate(widget: TemplateWidget): CustomPanelTemplate {
@@ -65,11 +69,50 @@ function widgetToTemplate(widget: TemplateWidget): CustomPanelTemplate {
 /** Stable module-level fallback so the store selector never allocates per render. */
 const EMPTY_WIDGETS: TemplateWidget[] = [];
 
-export function TemplateGallery({ onLoad, onDuplicate, onDelete }: TemplateGalleryProps) {
+export function TemplateGallery({ onLoad, onDuplicate, onDelete, onImport }: TemplateGalleryProps) {
   const customWidgetsState = useConfigStore((s) => s.config.dashboard.customWidgets);
   const customWidgets = customWidgetsState ?? EMPTY_WIDGETS;
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleImportFile = useCallback(
+    async (event: React.ChangeEvent<HTMLInputElement>) => {
+      const file = event.target.files?.[0];
+      event.target.value = ''; // allow re-importing the same file
+      if (!file) return;
+      const result = parseTemplateFile(await file.text());
+      if (!result.ok) {
+        setImportError(result.error);
+        return;
+      }
+      setImportError(null);
+      onImport?.(result.template);
+    },
+    [onImport],
+  );
+
+  const importControls = onImport ? (
+    <>
+      <Button size="small" startIcon={<UploadFileIcon />} onClick={() => fileInputRef.current?.click()}>
+        Import template
+      </Button>
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        aria-label="Import template file"
+        onChange={(e) => void handleImportFile(e)}
+      />
+    </>
+  ) : null;
+  const importAlert = importError ? (
+    <Alert severity="error" onClose={() => setImportError(null)} sx={{ mb: 2 }}>
+      {importError}
+    </Alert>
+  ) : null;
 
   const templateWidgets = useMemo(
     () => customWidgets.filter((w): w is TemplateWidget => w.type === 'template'),
@@ -97,17 +140,21 @@ export function TemplateGallery({ onLoad, onDuplicate, onDelete }: TemplateGalle
           No saved templates yet
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Create your first template using the designer above.
+          Create your first template using the designer above{onImport ? ', or import one from a file' : ''}.
         </Typography>
+        {importAlert && <Box sx={{ mt: 2, textAlign: 'left' }}>{importAlert}</Box>}
+        {importControls && <Box sx={{ mt: 2 }}>{importControls}</Box>}
       </Box>
     );
   }
 
   return (
     <>
-      <Typography variant="subtitle1" gutterBottom>
-        Saved Templates ({templateWidgets.length})
-      </Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+        <Typography variant="subtitle1">Saved Templates ({templateWidgets.length})</Typography>
+        {importControls}
+      </Box>
+      {importAlert}
 
       <Grid container spacing={2}>
         {templateWidgets.map((widget) => {
@@ -152,6 +199,9 @@ export function TemplateGallery({ onLoad, onDuplicate, onDelete }: TemplateGalle
                 <Box sx={{ px: 1, pb: 1, display: 'flex', justifyContent: 'flex-end', gap: 0.5 }}>
                   <IconButton size="small" onClick={() => onLoad(template)} aria-label={`Edit ${widget.title}`}>
                     <EditIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton size="small" onClick={() => downloadTemplate(template)} aria-label={`Export ${widget.title}`}>
+                    <DownloadIcon fontSize="small" />
                   </IconButton>
                   <IconButton size="small" onClick={() => onDuplicate(template)} aria-label={`Duplicate ${widget.title}`}>
                     <ContentCopyIcon fontSize="small" />

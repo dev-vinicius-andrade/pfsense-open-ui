@@ -16,12 +16,29 @@ import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { fetchGres, deleteGre } from '@/api/modules/interfaces';
 import type { Gre } from '@/api/modules/interfaces';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import type { PanelLayout } from '@/layout/types';
+import { GRE_PANELS } from '../panels';
 
 interface GreTunnelsPanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function GreTunnelsPanel({ panelId }: GreTunnelsPanelProps) {
+export function GreTunnelsPanel({ panelId, layout }: GreTunnelsPanelProps) {
+  const definition = GRE_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout
+    ? resolveComponentConfig(panelId, layout, definition)
+    : {};
+  const config = {
+    showId: (resolved.showId as boolean) ?? true,
+    showDescription: (resolved.showDescription as boolean) ?? true,
+    showLocalAddress: (resolved.showLocalAddress as boolean) ?? true,
+    showRemoteAddress: (resolved.showRemoteAddress as boolean) ?? true,
+    showTunnelInterface: (resolved.showTunnelInterface as boolean) ?? true,
+    showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
+    showAddButton: (resolved.showAddButton as boolean) ?? true,
+  };
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<Gre | null>(null);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -61,7 +78,7 @@ export function GreTunnelsPanel({ panelId }: GreTunnelsPanelProps) {
     );
   }
 
-  const columns = [
+  const allColumns = [
     { key: 'id', header: 'ID' },
     { key: 'descr', header: 'Description' },
     { key: 'localaddr', header: 'Local Address' },
@@ -80,17 +97,28 @@ export function GreTunnelsPanel({ panelId }: GreTunnelsPanelProps) {
     },
   ];
 
+  const hiddenColumns = new Set<string>();
+  if (!config.showId) hiddenColumns.add('id');
+  if (!config.showDescription) hiddenColumns.add('descr');
+  if (!config.showLocalAddress) hiddenColumns.add('localaddr');
+  if (!config.showRemoteAddress) hiddenColumns.add('remoteaddr');
+  if (!config.showTunnelInterface) hiddenColumns.add('address');
+  if (!config.showDeleteAction) hiddenColumns.add('actions');
+  const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
+
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => setSnackbarOpen(true)}
-        >
-          Create GRE Tunnel
-        </Button>
-      </Box>
+      {config.showAddButton && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setSnackbarOpen(true)}
+          >
+            Create GRE Tunnel
+          </Button>
+        </Box>
+      )}
 
       <DataTable
         columns={columns}

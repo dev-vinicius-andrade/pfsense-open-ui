@@ -12,7 +12,7 @@ A modern React + Material UI web interface for [pfSense](https://www.pfsense.org
 
 **🔗 Live Demo:** [https://dev-vinicius-andrade.github.io/pfsense-open-ui/](https://dev-vinicius-andrade.github.io/pfsense-open-ui/)
 
-> **Status / handoff:** See [HANDOFF.md](HANDOFF.md) for current state, what is done, what is missing, and next steps. Requires Node 20+ to build.
+> **Status / handoff:** See [HANDOFF.md](HANDOFF.md) for current state, what is done, what is missing, and next steps. Requires Node ^20.19 or >=22.12 to build.
 
 ## Features
 

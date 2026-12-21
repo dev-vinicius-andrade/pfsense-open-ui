@@ -89,7 +89,7 @@ export function InterfaceTabsPanel({ panelId, layout }: InterfaceTabsPanelProps)
  queryFn: fetchInterfaces,
  });
 
- const interfaces = interfacesData ?? [];
+ const interfaces = useMemo(() => interfacesData ?? [], [interfacesData]);
 
  const tabs = useMemo(() => {
  const result: Array<{ id: string; label: string }> = [];

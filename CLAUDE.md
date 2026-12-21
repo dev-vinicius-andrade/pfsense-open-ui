@@ -88,36 +88,35 @@ export function MyPanel({ panelId, layout }: { panelId: string; layout?: PanelLa
 - **Trace viewer**: https://playwright.ghostcli.homel4b.dev (Docker stack behind Traefik)
 - **Upload traces**: https://trace.playwright.dev
 
-## Current Status & Remaining Work
+## Config Layers & Global Defaults
+
+- **Layered config** (`src/config/layered.ts`, `src/stores/configStore.ts`): `config.toml` (or built-in defaults) is the admin-owned *base*. Only the user's changes are saved, as a sparse override object in `localStorage` (`pfsense-ui-overrides`), and merged over the base at startup by `initConfig()` in `main.tsx`. Untouched keys keep following `config.toml`. A saved value that no longer validates is discarded on its own (logged as `Discarded invalid saved preferences: <path>`); every other preference is kept. `layouts` are excluded (they have their own `pfsense-layout-*` keys).
+- **Global component defaults**: stored in `config.layout.componentConfigs`, keyed `pageId:panelId` (panel ids repeat across pages, e.g. `gateways`). `PanelWrapper` layers them under per-panel overrides before handing `layout` to a panel (`src/layout/globalComponentDefaults.ts`), so panels need no extra code. Edit them in Settings → Component Defaults, or via "Save as default" in the panel editor. Resolution order: schema default → global default → per-panel override.
+
+## Current Status
 
 ### Completed
-- ✅ Canvas LayoutBuilder migration for all pages
-- ✅ Per-component config infrastructure (types, editor, resolver)
-- ✅ Schemas defined in `panels.ts` for all ~29 panels across 7 pages
-- ✅ Overlap detection in `CanvasLayoutRenderer`
-- ✅ `PanelWrapper` passes `panelId` and `layout` to all panel components
-- ✅ Dashboard panels wired: SystemStatsPanel, InterfacesPanel, ServicesPanel
+- ✅ Canvas LayoutBuilder for all pages; overlap detection; `PanelWrapper` passes `panelId` + `layout`
+- ✅ Per-component config: schemas and `resolveComponentConfig` wiring for **all** page panels (`src/pages/*/panels/*.tsx`)
+- ✅ Global component defaults applied at render, editable in Settings → Component Defaults
+- ✅ User preferences persist across reloads (layered over `config.toml`)
+- ✅ Custom pages, themes, layout packs, tab container panel
+- ✅ Docker stack for a real pfSense VM + mounted `dist/` (`docker/pfsense/`, VM path untested)
 
-### Priority 1: Wire Remaining Panel Components
-~26 panels still need wiring to consume their `componentConfigSchema`:
+### Open
+- Component Designer (`src/designer/`): live preview and template export/import (JSON, `templateFile.ts`) are done. Not done: copying panel component configs between panel instances.
+- List endpoints are bare arrays in `data` (pfSense REST API v2); modules, demo mocks and `docker/mock-api` agree. Still unconfirmed against a real appliance (`docker/pfsense`).
+- 30 `oxlint` warnings remain (React Compiler rules: `watch()` incompatible-library, only-export-components, set-state-in-effect). No errors; details in `HANDOFF.md` §4.
 
-| Page | Panels to Wire |
-|------|---------------|
-| Dashboard | VersionAndStatesPanel, GatewaysPanel |
-| Firewall | InterfaceTabsPanel, RuleActionsPanel, RuleTablePanel |
-| Services | DhcpServerPanel, DnsResolverPanel, DnsForwarderPanel, NtpPanel, SshPanel, CronJobsPanel |
-| System | GeneralSetupPanel, UsersPanel, CertificatesPanel, FirmwarePanel, PackagesPanel, TunablesPanel, DiagnosticsPanel |
-| VPN | OpenVpnPanel, WireGuardPanel, IpsecPanel |
-| Interfaces | InterfaceListPanel |
-| Monitoring | GatewaysPanel, TrafficGraphsPanel, LiveLogsPanel, StateTablePanel |
+`HANDOFF.md` is the detailed status document; keep it current instead of adding status here.
 
-For each: read the schema in `panels.ts`, add `resolveComponentConfig` call, conditionally render based on resolved config values.
+## Testing Notes
 
-### Priority 2: Global Component Defaults UI
-Verify wiring from `WidgetBuilderTab.tsx` to persist global defaults via `configStore`.
-
-### Priority 3: Component Designer/Preview
-Expand `src/designer/ComponentDesigner.tsx` for live preview, export/import configs, copy between instances.
+- `npm test` (Vitest + jsdom) and `npx tsc -b` must pass; `npm run lint` is oxlint.
+- Node `^20.19.0 || >=22.12.0` is required (Vite 8 / rolldown); see `engines` in `package.json`.
+- In jsdom, `localStorage.setItem = fn` does **not** override the method. Stub with `vi.spyOn(Storage.prototype, 'setItem')`.
+- Hooks must run before any early return in a component (`LayoutBuilder` crashed on this).
+- Demo-mode checks: log in at `/pfsense-open-ui/login`, navigate in-app (a full reload re-reads `config.toml`/defaults and re-applies saved overrides).
 
 ## File Reference
 
@@ -132,5 +131,9 @@ Expand `src/designer/ComponentDesigner.tsx` for live preview, export/import conf
 | `src/layout/LayoutBuilder.tsx` | Orchestrates canvas layout per page |
 | `src/pages/*/panels.ts` | Panel definitions with schemas |
 | `src/pages/*/panels/*.tsx` | Individual panel components |
-| `src/stores/configStore.ts` | Zustand store for app config |
+| `src/stores/configStore.ts` | Zustand store for app config (base + user overrides) |
+| `src/config/layered.ts` | Diff/merge of user overrides over `config.toml` |
+| `src/layout/globalComponentDefaults.ts` | `pageId:panelId` keys; layers global defaults under per-panel config |
+| `src/pages/settings/ComponentDefaultsTab.tsx` | Settings tab for global component defaults |
+| `docker/pfsense/` | Compose stack: pfSense CE VM or mock API + nginx serving mounted `dist/` |
 | `src/mocks/mockClient.ts` | Mock API for demo mode |

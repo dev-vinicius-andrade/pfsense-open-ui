@@ -17,12 +17,28 @@ import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { fetchLaggs, deleteLagg } from '@/api/modules/interfaces';
 import type { Lagg } from '@/api/modules/interfaces';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import type { PanelLayout } from '@/layout/types';
+import { LAGG_PANELS } from '../panels';
 
 interface LaggPanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function LaggPanel({ panelId }: LaggPanelProps) {
+export function LaggPanel({ panelId, layout }: LaggPanelProps) {
+  const definition = LAGG_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout
+    ? resolveComponentConfig(panelId, layout, definition)
+    : {};
+  const config = {
+    showId: (resolved.showId as boolean) ?? true,
+    showDescription: (resolved.showDescription as boolean) ?? true,
+    showMembers: (resolved.showMembers as boolean) ?? true,
+    showProtocol: (resolved.showProtocol as boolean) ?? true,
+    showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
+    showAddButton: (resolved.showAddButton as boolean) ?? true,
+  };
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<Lagg | null>(null);
   const [snackbarOpen, setSnackbarOpen] = useState(false);
@@ -58,7 +74,7 @@ export function LaggPanel({ panelId }: LaggPanelProps) {
     );
   }
 
-  const columns = [
+  const allColumns = [
     { key: 'id', header: 'ID' },
     { key: 'descr', header: 'Description' },
     {
@@ -90,17 +106,27 @@ export function LaggPanel({ panelId }: LaggPanelProps) {
     },
   ];
 
+  const hiddenColumns = new Set<string>();
+  if (!config.showId) hiddenColumns.add('id');
+  if (!config.showDescription) hiddenColumns.add('descr');
+  if (!config.showMembers) hiddenColumns.add('members');
+  if (!config.showProtocol) hiddenColumns.add('proto');
+  if (!config.showDeleteAction) hiddenColumns.add('actions');
+  const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
+
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => setSnackbarOpen(true)}
-        >
-          Create LAGG
-        </Button>
-      </Box>
+      {config.showAddButton && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => setSnackbarOpen(true)}
+          >
+            Create LAGG
+          </Button>
+        </Box>
+      )}
 
       <DataTable
         columns={columns}

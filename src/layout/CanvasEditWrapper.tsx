@@ -3,6 +3,8 @@ import { Box, useMediaQuery, useTheme } from '@mui/material';
 import { PanelWrapper } from './PanelWrapper';
 import { GridOverlay } from './GridOverlay';
 import { PanelStyleEditor } from './PanelStyleEditor';
+import { globalDefaultsKey } from './globalComponentDefaults';
+import { useConfigStore } from '@/stores/configStore';
 import type { ResolvedPanel } from './usePagePanels';
 import type { PageLayout, PanelLayout } from './types';
 
@@ -77,6 +79,8 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
 }: CanvasEditWrapperProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const globalDefaults = useConfigStore((s) => s.config.layout.componentConfigs);
+  const setComponentDefaults = useConfigStore((s) => s.setComponentDefaults);
 
   const [selectedPanelId, setSelectedPanelId] = useState<string | null>(null);
   const [draggingPanelId, setDraggingPanelId] = useState<string | null>(null);
@@ -480,9 +484,14 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
       {selectedPanelId && (() => {
         const selectedPanel = resolvedPanels.find((p) => p.definition.id === selectedPanelId);
         if (!selectedPanel) return null;
+        const defaultsKey = globalDefaultsKey(selectedPanel.definition);
+        const globalForPanel = globalDefaults?.[defaultsKey];
         return (
           <PanelStyleEditor
             panelId={selectedPanel.definition.id}
+            globalComponentDefaults={globalForPanel ? { [selectedPanel.definition.id]: globalForPanel } : undefined}
+            onSaveAsGlobalDefault={(values) => setComponentDefaults(defaultsKey, values)}
+            onClearGlobalDefault={() => setComponentDefaults(defaultsKey, {})}
             layout={selectedPanel.layout}
             definition={selectedPanel.definition}
             onStyleChange={handlePanelLayoutChange}

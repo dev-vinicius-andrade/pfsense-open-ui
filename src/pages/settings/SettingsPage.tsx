@@ -46,6 +46,7 @@ import { TomlConfigTab } from './TomlConfigTab';
 import { CustomThemeEditor } from './CustomThemeEditor';
 import { PacksTab } from './PacksTab';
 import { GalleryTab } from './GalleryTab';
+import { ComponentDefaultsTab } from './ComponentDefaultsTab';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
 
@@ -81,6 +82,7 @@ const SETTINGS_TABS = [
   { id: 'layout', label: 'Layout' },
   { id: 'navigation', label: 'Navigation' },
   { id: 'dashboard', label: 'Dashboard' },
+  { id: 'component-defaults', label: 'Component Defaults' },
   { id: 'custom-widgets', label: 'Custom Widgets' },
   { id: 'packs', label: 'Layout Packs' },
   { id: 'gallery', label: 'Gallery' },
@@ -250,7 +252,7 @@ export function SettingsPage() {
         config: { ...state.config, dashboard: { ...state.config.dashboard, widgets } },
       }));
     },
-    [config.dashboard.widgets],
+    [config.dashboard.widgets, updateMenu],
   );
 
   const handleMoveWidget = useCallback(
@@ -779,6 +781,7 @@ export function SettingsPage() {
     layout: renderLayoutTab(),
     navigation: renderNavigationTab(),
     dashboard: renderDashboardTab(),
+    'component-defaults': <ComponentDefaultsTab />,
     'custom-widgets': renderCustomWidgetsTab(),
     packs: <PacksTab />,
     gallery: <GalleryTab />,

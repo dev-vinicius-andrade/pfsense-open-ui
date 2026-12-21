@@ -4,6 +4,7 @@ import type { AppConfig, CustomPage, CustomTheme, CustomWidget, TemplateWidget }
 import { defaultConfig } from '@/config/defaults';
 import type { CustomPanelTemplate } from '@/designer/types';
 import { customPageId } from '@/layout/contracts';
+import { applyOverrides, diffConfig, type ConfigOverrides } from '@/config/layered';
 
 const LAYOUT_STORAGE_PREFIX = 'pfsense-layout-';
 
@@ -16,11 +17,24 @@ function removeCustomPageLayout(id: string): void {
 }
 
 interface ConfigState {
+  /** Effective config: `baseConfig` with the user's overrides applied. */
   config: AppConfig;
+  /** Admin-owned base (config.toml or built-in defaults); null until `initConfig` runs. */
+  baseConfig: AppConfig | null;
+  /**
+   * Overrides read from localStorage at startup. Only used until `initConfig`
+   * runs; afterwards what gets saved is always `diff(baseConfig, config)`.
+   */
+  storedOverrides: ConfigOverrides;
+  /** Replaces the effective config directly, without touching the base. */
   setConfig: (config: AppConfig) => void;
+  /** Startup entry point: sets the base and layers the saved user overrides over it. */
+  initConfig: (base: AppConfig) => void;
   updateTheme: (theme: Partial<AppConfig['theme']>) => void;
   updateLayout: (layout: Partial<AppConfig['layout']>) => void;
   updateMenu: (menu: Partial<AppConfig['menu']>) => void;
+  /** Replaces the global component defaults for one panel (key = `pageId:panelId`). An empty object clears them. */
+  setComponentDefaults: (key: string, values: Record<string, unknown>) => void;
   addCustomWidget: (widget: CustomWidget) => void;
   updateCustomWidget: (id: string, updates: Partial<CustomWidget>) => void;
   removeCustomWidget: (id: string) => void;
@@ -43,7 +57,11 @@ export const useConfigStore = create<ConfigState>()(
   persist(
     (set) => ({
       config: defaultConfig,
+      baseConfig: null,
+      storedOverrides: {},
       setConfig: (config) => set({ config }),
+      initConfig: (base) =>
+        set((state) => ({ baseConfig: base, config: applyOverrides(base, state.storedOverrides) })),
       updateTheme: (theme) =>
         set((state) => ({
           config: { ...state.config, theme: { ...state.config.theme, ...theme } },
@@ -52,6 +70,13 @@ export const useConfigStore = create<ConfigState>()(
         set((state) => ({
           config: { ...state.config, layout: { ...state.config.layout, ...layout } },
         })),
+      setComponentDefaults: (key, values) =>
+        set((state) => {
+          const next = { ...(state.config.layout.componentConfigs ?? {}) };
+          if (Object.keys(values).length === 0) delete next[key];
+          else next[key] = values;
+          return { config: { ...state.config, layout: { ...state.config.layout, componentConfigs: next } } };
+        }),
       updateMenu: (menu) =>
         set((state) => ({
           config: { ...state.config, menu: { ...state.config.menu, ...menu } },
@@ -191,12 +216,18 @@ export const useConfigStore = create<ConfigState>()(
             customThemes: (state.config.customThemes ?? []).filter((t) => t.id !== id),
           },
         })),
-      resetToDefaults: () => set({ config: defaultConfig }),
+      resetToDefaults: () => set((state) => ({ config: state.baseConfig ?? defaultConfig })),
     }),
     {
-      name: 'pfsense-ui-config',
-      storage: createJSONStorage(() => sessionStorage),
-      partialize: (state) => ({ config: state.config }),
+      // Only the user's changes are stored; config.toml stays the base layer.
+      name: 'pfsense-ui-overrides',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      // Before initConfig runs there is no base to diff against, so pass the
+      // stored overrides through untouched instead of overwriting them with {}.
+      partialize: (state) => ({
+        storedOverrides: state.baseConfig ? diffConfig(state.baseConfig, state.config) : state.storedOverrides,
+      }),
     },
   ),
 );

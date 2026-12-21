@@ -46,6 +46,14 @@ export const VLANS_PANELS: PanelDefinition[] = [
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showParentInterface', label: 'Show Parent Interface', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showTag', label: 'Show Tag', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showPriority', label: 'Show Priority', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
   },
 ];
 
@@ -66,6 +74,13 @@ export const BRIDGES_PANELS: PanelDefinition[] = [
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showMembers', label: 'Show Member Interfaces', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showStp', label: 'Show STP', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
   },
 ];
 
@@ -86,6 +101,15 @@ export const GRE_PANELS: PanelDefinition[] = [
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showId', label: 'Show ID', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showLocalAddress', label: 'Show Local Address', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showRemoteAddress', label: 'Show Remote Address', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showTunnelInterface', label: 'Show Tunnel Interface', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
   },
 ];
 
@@ -106,6 +130,14 @@ export const LAGG_PANELS: PanelDefinition[] = [
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showId', label: 'Show ID', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showMembers', label: 'Show Members', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showProtocol', label: 'Show Protocol', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
   },
 ];
 
@@ -126,6 +158,13 @@ export const INTERFACE_GROUPS_PANELS: PanelDefinition[] = [
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showName', label: 'Show Name', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showMembers', label: 'Show Member Interfaces', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
   },
 ];
 
@@ -146,6 +185,14 @@ export const VIRTUAL_IPS_PANELS: PanelDefinition[] = [
     category: 'primary',
     minWidth: 300,
     minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showIpAddress', label: 'Show IP Address', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showSubnetBits', label: 'Show Subnet Bits', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showInterface', label: 'Show Interface', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showType', label: 'Show Type', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showReadOnlyNotice', label: 'Show Read-Only Notice', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
   },
 ];
 

@@ -16,6 +16,8 @@ import {
   MOCK_SERVICES,
   MOCK_FIREWALL_RULES,
   MOCK_NAT_PORT_FORWARDS,
+  MOCK_NAT_OUTBOUND_MAPPINGS,
+  MOCK_NAT_ONE_TO_ONE_MAPPINGS,
   MOCK_DHCP_LEASES,
   MOCK_ARP_ENTRIES,
   MOCK_USERS,
@@ -45,8 +47,8 @@ const ROUTES: Record<string, () => MockResponse> = {
   // Firewall
   'GET /api/v2/firewall/rules': () => ok(MOCK_FIREWALL_RULES),
   'GET /api/v2/firewall/nat/port_forwards': () => ok(MOCK_NAT_PORT_FORWARDS),
-  'GET /api/v2/firewall/nat/outbound/mappings': () => ok([]),
-  'GET /api/v2/firewall/nat/one_to_one/mappings': () => ok([]),
+  'GET /api/v2/firewall/nat/outbound/mappings': () => ok(MOCK_NAT_OUTBOUND_MAPPINGS),
+  'GET /api/v2/firewall/nat/one_to_one/mappings': () => ok(MOCK_NAT_ONE_TO_ONE_MAPPINGS),
   'GET /api/v2/firewall/aliases': () => ok(MOCK_ALIASES),
   'GET /api/v2/firewall/schedules': () => ok(MOCK_SCHEDULES),
   'GET /api/v2/firewall/advanced_settings': () => ok(MOCK_FIREWALL_ADVANCED_SETTINGS),
@@ -65,8 +67,13 @@ const ROUTES: Record<string, () => MockResponse> = {
     { id: 'opt2', if: 'em3', descr: 'IOT', enable: true, ipv4_type: 'static', ipv4_address: '172.16.0.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'down' },
   ]),
   'GET /api/v2/interface/available_interfaces': () => ok([]),
-  'GET /api/v2/interface/vlans': () => ok([]),
-  'GET /api/v2/interface/bridges': () => ok([]),
+  'GET /api/v2/interface/vlans': () => ok([
+    { id: 'vlan0', if: 'em1', tag: 10, pcp: 0, descr: 'Servers' },
+    { id: 'vlan1', if: 'em1', tag: 20, pcp: 5, descr: 'VoIP' },
+  ]),
+  'GET /api/v2/interface/bridges': () => ok([
+    { id: 'bridge0', members: ['em2', 'em3'], descr: 'DMZ + IoT bridge', stp: true },
+  ]),
   'GET /api/v2/interface/laggs': () => ok([
     { id: 'lagg0', members: ['em0', 'em1'], proto: 'lacp', descr: 'WAN LAGG', lacptimeout: 'fast' },
     { id: 'lagg1', members: ['em2', 'em3'], proto: 'failover', descr: 'LAN Failover' },

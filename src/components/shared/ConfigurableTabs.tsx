@@ -92,7 +92,7 @@ export function ConfigurableTabs({
  borderTop: tabOrientation === 'bottom' ? 1 : 'none',
  borderColor: 'divider',
  };
- }, [vertical, tabOrientation]);
+ }, [vertical, tabOrientation, hasChildren]);
 
  const contentSx = useMemo<SxProps<Theme>>(() => {
  if (vertical) {

@@ -9,6 +9,9 @@ import {
 import { DataTable } from '@/components/shared/DataTable';
 import { fetchVirtualIps } from '@/api/modules/nat';
 import type { VirtualIp } from '@/api/modules/nat';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import type { PanelLayout } from '@/layout/types';
+import { VIRTUAL_IPS_PANELS } from '../panels';
 
 const VIP_MODE_LABELS: Record<VirtualIp['mode'], string> = {
   carp: 'CARP',
@@ -19,9 +22,22 @@ const VIP_MODE_LABELS: Record<VirtualIp['mode'], string> = {
 
 interface VirtualIpsPanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function VirtualIpsPanel({ panelId }: VirtualIpsPanelProps) {
+export function VirtualIpsPanel({ panelId, layout }: VirtualIpsPanelProps) {
+  const definition = VIRTUAL_IPS_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout
+    ? resolveComponentConfig(panelId, layout, definition)
+    : {};
+  const config = {
+    showIpAddress: (resolved.showIpAddress as boolean) ?? true,
+    showSubnetBits: (resolved.showSubnetBits as boolean) ?? true,
+    showInterface: (resolved.showInterface as boolean) ?? true,
+    showType: (resolved.showType as boolean) ?? true,
+    showDescription: (resolved.showDescription as boolean) ?? true,
+    showReadOnlyNotice: (resolved.showReadOnlyNotice as boolean) ?? true,
+  };
   const { data: vips, isLoading, error, refetch } = useQuery({
     queryKey: ['virtual-ips'],
     queryFn: fetchVirtualIps,
@@ -45,7 +61,7 @@ export function VirtualIpsPanel({ panelId }: VirtualIpsPanelProps) {
     );
   }
 
-  const columns = [
+  const allColumns = [
     {
       key: 'subnet',
       header: 'IP Address',
@@ -61,11 +77,21 @@ export function VirtualIpsPanel({ panelId }: VirtualIpsPanelProps) {
     { key: 'descr', header: 'Description' },
   ];
 
+  const hiddenColumns = new Set<string>();
+  if (!config.showIpAddress) hiddenColumns.add('subnet');
+  if (!config.showSubnetBits) hiddenColumns.add('subnet_bits');
+  if (!config.showInterface) hiddenColumns.add('interface');
+  if (!config.showType) hiddenColumns.add('mode');
+  if (!config.showDescription) hiddenColumns.add('descr');
+  const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
+
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <Alert severity="info" sx={{ mb: 2 }}>
-        Virtual IP management requires pfSense REST API v2 VIP endpoints. This view is read-only.
-      </Alert>
+      {config.showReadOnlyNotice && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          Virtual IP management requires pfSense REST API v2 VIP endpoints. This view is read-only.
+        </Alert>
+      )}
 
       <DataTable
         columns={columns}

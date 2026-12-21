@@ -11,8 +11,9 @@ describe('NAT API module vs demo mock shape', () => {
     expect(Array.isArray(portForwards)).toBe(true);
     expect(portForwards.length).toBeGreaterThan(0);
 
-    expect(await nat.fetchOutboundNatMappings()).toEqual([]);
-    expect(await nat.fetchOneToOneNatMappings()).toEqual([]);
+    // Shape only: the demo mock ships sample rows so the NAT panels are not blank.
+    expect(Array.isArray(await nat.fetchOutboundNatMappings())).toBe(true);
+    expect(Array.isArray(await nat.fetchOneToOneNatMappings())).toBe(true);
 
     const vips = await nat.fetchVirtualIps();
     expect(Array.isArray(vips)).toBe(true);
@@ -32,6 +33,8 @@ describe('status/interfaces API modules vs demo mock shape', () => {
       await ifaces.fetchLaggs(),
       await ifaces.fetchGres(),
       await ifaces.fetchInterfaceGroups(),
+      await ifaces.fetchVlans(),
+      await ifaces.fetchBridges(),
     ]) {
       expect(Array.isArray(result)).toBe(true);
       expect(result.length).toBeGreaterThan(0);

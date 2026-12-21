@@ -15,12 +15,28 @@ import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { fetchVlans, deleteVlan } from '@/api/modules/interfaces';
 import type { Vlan } from '@/api/modules/interfaces';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import type { PanelLayout } from '@/layout/types';
+import { VLANS_PANELS } from '../panels';
 
 interface VlansPanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function VlansPanel({ panelId }: VlansPanelProps) {
+export function VlansPanel({ panelId, layout }: VlansPanelProps) {
+  const definition = VLANS_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout
+    ? resolveComponentConfig(panelId, layout, definition)
+    : {};
+  const config = {
+    showParentInterface: (resolved.showParentInterface as boolean) ?? true,
+    showTag: (resolved.showTag as boolean) ?? true,
+    showPriority: (resolved.showPriority as boolean) ?? true,
+    showDescription: (resolved.showDescription as boolean) ?? true,
+    showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
+    showAddButton: (resolved.showAddButton as boolean) ?? true,
+  };
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<Vlan | null>(null);
 
@@ -55,7 +71,7 @@ export function VlansPanel({ panelId }: VlansPanelProps) {
     );
   }
 
-  const columns = [
+  const allColumns = [
     { key: 'if', header: 'Parent Interface' },
     { key: 'tag', header: 'Tag' },
     { key: 'pcp', header: 'Priority' },
@@ -73,13 +89,23 @@ export function VlansPanel({ panelId }: VlansPanelProps) {
     },
   ];
 
+  const hiddenColumns = new Set<string>();
+  if (!config.showParentInterface) hiddenColumns.add('if');
+  if (!config.showTag) hiddenColumns.add('tag');
+  if (!config.showPriority) hiddenColumns.add('pcp');
+  if (!config.showDescription) hiddenColumns.add('descr');
+  if (!config.showDeleteAction) hiddenColumns.add('actions');
+  const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
+
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-        <Button variant="contained" startIcon={<AddIcon />} disabled>
-          Add VLAN
-        </Button>
-      </Box>
+      {config.showAddButton && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+          <Button variant="contained" startIcon={<AddIcon />} disabled>
+            Add VLAN
+          </Button>
+        </Box>
+      )}
 
       <DataTable
         columns={columns}

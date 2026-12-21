@@ -137,10 +137,11 @@ describe('savePageLayout / loadPageLayout / resetPageLayout', () => {
 
   it('savePageLayout swallows storage errors', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const original = localStorage.setItem;
-    localStorage.setItem = () => {
+    // Spy on the prototype: assigning to localStorage.setItem does not override the
+    // method on jsdom's Storage, so the stub would never run.
+    const setItem = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('quota');
-    };
+    });
     try {
       expect(() =>
         savePageLayout({
@@ -153,9 +154,11 @@ describe('savePageLayout / loadPageLayout / resetPageLayout', () => {
           updatedAt: 0,
         }),
       ).not.toThrow();
+      expect(setItem).toHaveBeenCalled();
       expect(error).toHaveBeenCalled();
     } finally {
-      localStorage.setItem = original;
+      setItem.mockRestore();
+      error.mockRestore();
     }
   });
 });

@@ -1011,6 +1011,8 @@ export function WidgetBuilderTab() {
   const [editingWidget, setEditingWidget] = useState<CustomWidget | null>(null);
   const [selectedType, setSelectedType] = useState<WidgetType>('config');
   const [useVisualDesigner, setUseVisualDesigner] = useState(true);
+  // A template read from a file, shown in the designer for review; not saved until the user saves.
+  const [importedTemplate, setImportedTemplate] = useState<CustomPanelTemplate | null>(null);
 
   const handleAdd = useCallback(() => {
     setEditingWidget(null);
@@ -1040,6 +1042,7 @@ export function WidgetBuilderTab() {
 
   const handleCancel = useCallback(() => {
     setEditingWidget(null);
+    setImportedTemplate(null);
     setView('list');
   }, []);
 
@@ -1151,6 +1154,14 @@ export function WidgetBuilderTab() {
     [],
   );
 
+  const handleGalleryImport = useCallback((template: CustomPanelTemplate) => {
+    setEditingWidget(null);
+    setImportedTemplate(template);
+    setSelectedType('template');
+    setUseVisualDesigner(true);
+    setView('create');
+  }, []);
+
   const handleGalleryDuplicate = useCallback(
     (template: CustomPanelTemplate) => {
       const duplicated: CustomPanelTemplate = {
@@ -1192,6 +1203,7 @@ export function WidgetBuilderTab() {
           onLoad={handleGalleryLoad}
           onDuplicate={handleGalleryDuplicate}
           onDelete={handleGalleryDelete}
+          onImport={handleGalleryImport}
         />
       </Box>
     );
@@ -1200,7 +1212,9 @@ export function WidgetBuilderTab() {
   // Visual designer mode for template widgets
   if (selectedType === 'template' && useVisualDesigner) {
     const initialTemplate =
-      editingWidget?.type === 'template' ? widgetToTemplate(editingWidget) : undefined;
+      editingWidget?.type === 'template'
+        ? widgetToTemplate(editingWidget)
+        : (importedTemplate ?? undefined);
 
     return (
       <Box>

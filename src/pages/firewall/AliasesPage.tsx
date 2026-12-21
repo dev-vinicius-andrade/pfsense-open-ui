@@ -44,7 +44,7 @@ export function AliasesPage() {
     queryFn: fetchAliases,
   });
 
-  const aliases = data?.data ?? [];
+  const aliases = useMemo(() => data?.data ?? [], [data]);
 
   const filteredAliases = useMemo(() => {
     if (!searchTerm.trim()) return aliases;

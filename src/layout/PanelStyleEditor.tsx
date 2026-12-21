@@ -25,6 +25,10 @@ interface PanelStyleEditorProps {
   onStyleChange: (panelId: string, updates: Partial<PanelLayout>) => void;
   onComponentConfigChange?: (panelId: string, updates: Record<string, unknown>) => void;
   globalComponentDefaults?: Record<string, Record<string, unknown>>;
+  /** Persist this instance's component overrides as the default for every instance of this panel. */
+  onSaveAsGlobalDefault?: (values: Record<string, unknown>) => void;
+  /** Remove the saved global default for this panel. */
+  onClearGlobalDefault?: () => void;
   onClose: () => void;
 }
 
@@ -102,6 +106,8 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
   onStyleChange,
   onComponentConfigChange,
   globalComponentDefaults,
+  onSaveAsGlobalDefault,
+  onClearGlobalDefault,
   onClose,
 }: PanelStyleEditorProps) {
   const currentPadding = layout.padding ?? definition.defaultStyle?.padding ?? 16;
@@ -268,6 +274,35 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
                 schema={definition.componentConfigSchema}
                 onConfigChange={onComponentConfigChange ?? (() => {})}
               />
+              {(onSaveAsGlobalDefault || onClearGlobalDefault) && (
+                <Box sx={{ display: 'flex', gap: 1, mt: 1.5 }}>
+                  {onSaveAsGlobalDefault && (
+                    <Button
+                      size="small"
+                      variant="outlined"
+                      disabled={!layout.componentConfig || Object.keys(layout.componentConfig).length === 0}
+                      onClick={() =>
+                        onSaveAsGlobalDefault({
+                          ...(globalComponentDefaults?.[panelId] ?? {}),
+                          ...(layout.componentConfig ?? {}),
+                        })
+                      }
+                    >
+                      Save as default
+                    </Button>
+                  )}
+                  {onClearGlobalDefault && (
+                    <Button
+                      size="small"
+                      color="inherit"
+                      disabled={!globalComponentDefaults?.[panelId]}
+                      onClick={onClearGlobalDefault}
+                    >
+                      Clear default
+                    </Button>
+                  )}
+                </Box>
+              )}
             </AccordionDetails>
           </Accordion>
         </>

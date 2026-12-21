@@ -31,7 +31,7 @@ import type { LayoutPack } from '@/layout/contracts';
 
 export function PacksTab() {
   const config = useConfigStore((s) => s.config);
-  const customPages = config.customPages ?? [];
+  const customPages = useMemo(() => config.customPages ?? [], [config.customPages]);
 
   // Export state
   const [selectedPageIds, setSelectedPageIds] = useState<string[]>([]);

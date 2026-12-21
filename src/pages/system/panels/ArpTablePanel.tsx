@@ -17,12 +17,34 @@ import {
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { fetchArpTable, systemQueryKeys } from '@/api/modules/system';
+import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
+import { ARP_TABLE_PANELS } from '../panels';
+import type { PanelLayout } from '@/layout/types';
 
 interface ArpTablePanelProps {
   panelId: string;
+  layout?: PanelLayout;
 }
 
-export function ArpTablePanel({ panelId }: ArpTablePanelProps) {
+export function ArpTablePanel({ panelId, layout }: ArpTablePanelProps) {
+  const definition = ARP_TABLE_PANELS.find((p) => p.id === panelId);
+  const resolved = definition && layout
+    ? resolveComponentConfig(panelId, layout, definition)
+    : {};
+
+  const config = {
+    showMacAddress: (resolved.showMacAddress as boolean) ?? true,
+    showInterface: (resolved.showInterface as boolean) ?? true,
+    showType: (resolved.showType as boolean) ?? true,
+    showExpires: (resolved.showExpires as boolean) ?? true,
+    showSearch: (resolved.showSearch as boolean) ?? true,
+    showRefreshButton: (resolved.showRefreshButton as boolean) ?? true,
+    showEntryCount: (resolved.showEntryCount as boolean) ?? true,
+    compactMode: (resolved.compactMode as boolean) ?? false,
+    monospaceMac: (resolved.monospaceMac as boolean) ?? true,
+  };
+  const showToolbar = config.showSearch || config.showRefreshButton || config.showEntryCount;
+
   const [searchText, setSearchText] = useState('');
 
   const {
@@ -35,7 +57,7 @@ export function ArpTablePanel({ panelId }: ArpTablePanelProps) {
     queryFn: fetchArpTable,
   });
 
-  const entries = arpData?.data ?? [];
+  const entries = useMemo(() => arpData?.data ?? [], [arpData]);
 
   const filteredEntries = useMemo(() => {
     if (!searchText.trim()) return entries;
@@ -77,28 +99,36 @@ export function ArpTablePanel({ panelId }: ArpTablePanelProps) {
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       {/* Search */}
+      {showToolbar && (
       <Paper sx={{ p: 2, mb: 3 }}>
         <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-          <TextField
-            size="small"
-            placeholder="Search by IP, MAC, or interface..."
-            value={searchText}
-            onChange={(e) => setSearchText(e.target.value)}
-            sx={{ minWidth: 300 }}
-            aria-label="Search ARP table"
-          />
-          <Button
-            startIcon={<RefreshIcon />}
-            onClick={() => refetch()}
-            aria-label="Refresh ARP table"
-          >
-            Refresh
-          </Button>
-          <Typography variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>
-            {filteredEntries.length} of {entries.length} entries
-          </Typography>
+          {config.showSearch && (
+            <TextField
+              size="small"
+              placeholder="Search by IP, MAC, or interface..."
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              sx={{ minWidth: 300 }}
+              aria-label="Search ARP table"
+            />
+          )}
+          {config.showRefreshButton && (
+            <Button
+              startIcon={<RefreshIcon />}
+              onClick={() => refetch()}
+              aria-label="Refresh ARP table"
+            >
+              Refresh
+            </Button>
+          )}
+          {config.showEntryCount && (
+            <Typography variant="body2" color="text.secondary" sx={{ ml: 'auto' }}>
+              {filteredEntries.length} of {entries.length} entries
+            </Typography>
+          )}
         </Box>
       </Paper>
+      )}
 
       {/* Table */}
       <Paper>
@@ -106,26 +136,32 @@ export function ArpTablePanel({ panelId }: ArpTablePanelProps) {
           <EmptyState message="No ARP entries match your search." />
         ) : (
           <TableContainer>
-            <Table size="small">
+            <Table size="small" sx={config.compactMode ? { '& .MuiTableCell-root': { py: 0.25 } } : undefined}>
               <TableHead>
                 <TableRow>
                   <TableCell>IP Address</TableCell>
-                  <TableCell>MAC Address</TableCell>
-                  <TableCell>Interface</TableCell>
-                  <TableCell>Type</TableCell>
-                  <TableCell>Expires</TableCell>
+                  {config.showMacAddress && <TableCell>MAC Address</TableCell>}
+                  {config.showInterface && <TableCell>Interface</TableCell>}
+                  {config.showType && <TableCell>Type</TableCell>}
+                  {config.showExpires && <TableCell>Expires</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
                 {filteredEntries.map((entry) => (
                   <TableRow key={`${entry.ip_address}-${entry.mac_address}`}>
                     <TableCell>{entry.ip_address}</TableCell>
-                    <TableCell sx={{ fontFamily: 'monospace' }}>{entry.mac_address}</TableCell>
-                    <TableCell>{entry.interface.toUpperCase()}</TableCell>
-                    <TableCell>
-                      {entry.type.charAt(0).toUpperCase() + entry.type.slice(1)}
-                    </TableCell>
-                    <TableCell>{entry.expires ?? '-'}</TableCell>
+                    {config.showMacAddress && (
+                      <TableCell sx={config.monospaceMac ? { fontFamily: 'monospace' } : undefined}>
+                        {entry.mac_address}
+                      </TableCell>
+                    )}
+                    {config.showInterface && <TableCell>{entry.interface.toUpperCase()}</TableCell>}
+                    {config.showType && (
+                      <TableCell>
+                        {entry.type.charAt(0).toUpperCase() + entry.type.slice(1)}
+                      </TableCell>
+                    )}
+                    {config.showExpires && <TableCell>{entry.expires ?? '-'}</TableCell>}
                   </TableRow>
                 ))}
               </TableBody>

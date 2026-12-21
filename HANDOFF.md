@@ -1,6 +1,6 @@
 # Handoff — pfSense Open UI
 
-Last updated: 2026-12-20 (branch `main`, HEAD `373c1df` + handoff commit).
+Last updated: 2026-12-21 (branch `claude/jolly-hawking-vglap2`).
 
 This file is the single source of truth for "where the project stands".
 `README.md` is the public-facing overview; this file is for the next
@@ -26,7 +26,7 @@ webConfigurator. Consumes the pfSense REST API v2
   (users, certificates, firmware, packages, tunables, diagnostics).
 - Mock API (`src/mocks/mockClient.ts`, `docker/mock-api/`) for demo mode.
 
-### Customization system (mostly complete)
+### Customization system (complete)
 - Canvas layout: draggable/resizable panels, overlap detection
   (`resolveOverlaps()` in `CanvasLayoutRenderer`), per-page
   `panels.ts` definitions, localStorage persistence.
@@ -37,8 +37,8 @@ webConfigurator. Consumes the pfSense REST API v2
   `layout.componentConfig` → global defaults → schema defaults.
   Resolved via `resolveComponentConfig()` in
   `src/layout/resolveComponentConfig.ts`.
-- **29 panels wired** to consume their resolved config (verified by
-  grep for `resolved.` usage in `src/pages/**/panels/*.tsx`).
+- **All page panels wired** to consume their resolved config (every file in
+  `src/pages/*/panels/*.tsx` calls `resolveComponentConfig`).
 - Custom pages: user-created pages with sidebar integration
   (`src/pages/custom/`, `configStore.customPages`).
 - Layout packs: export/import + community gallery UI
@@ -54,70 +54,101 @@ webConfigurator. Consumes the pfSense REST API v2
   dashboard data-source registry.
 - Playwright scripts in repo root (`test-*.mjs`) for demo screenshots
   and traces; Chromium at `~/.cache/ms-playwright/chromium-1255`.
-- `AGENT_HANDOFF.md` (older, Dec 2) is superseded by this file.
 
 ## What is missing / known gaps
 
-### 1. Unwired panels (Priority 1)
-10 panels do **not** call `resolveComponentConfig` / do not use
-`resolved.*`. Their schemas exist in some cases but are not applied:
+### 1. Panel wiring — done
+All 39 panels (every file in `src/pages/*/panels/*.tsx`) now read their
+`componentConfigSchema` through `resolveComponentConfig`. The last 10 (NAT x3,
+Interfaces sub-panels x6, ARP table) were wired with defaults that reproduce
+the previous rendering. NAT has component tests
+(`src/pages/nat/__tests__/natPanels.test.tsx`); the Interfaces/ARP panels were
+checked in the demo browser by hiding a column via global defaults.
 
-| Page | Panels |
-|---|---|
-| NAT | `PortForwardsPanel`, `OutboundNatPanel`, `OneToOneNatPanel` — no `componentConfigSchema` in `src/pages/nat/panels.ts` at all |
-| Interfaces | `VlansPanel`, `BridgesPanel`, `GreTunnelsPanel`, `LaggPanel`, `InterfaceGroupsPanel`, `VirtualIpsPanel` — only `InterfaceListPanel` has a schema |
-| System | `ArpTablePanel` — no schema in `src/pages/system/panels.ts` |
+Global component defaults are now applied (`PanelWrapper` layers them under
+per-panel overrides, keyed `pageId:panelId`) and can be saved from the panel
+editor ("Save as default") or reviewed/edited centrally in Settings → Component Defaults. User preferences persist as a sparse override over
+`config.toml` in localStorage (`src/config/layered.ts`).
 
-Work pattern (see `src/pages/dashboard/panels/SystemStatsPanel.tsx`
-for the reference implementation):
-1. Add `componentConfigSchema` to the panel definition in the page's
-   `panels.ts` (boolean toggles for columns/features, `select` for
-   layout style, `number` for limits).
-2. In the panel component, call `resolveComponentConfig(panelId,
-   layout, definition)` and map each key with a sensible default.
-3. Conditionally render columns/features from the resolved values.
-4. Verify the editor shows the new fields in edit mode.
+List endpoint shape: pfSense REST API v2 returns a bare array in `data` for
+plural endpoints (per `pfSense-pkg-RESTAPI`); the API modules, demo mocks and
+`docker/mock-api` all use that shape (changed on `main` after this branch was
+cut). Only a run against a real appliance (`docker/pfsense`) would confirm it.
 
-### 2. Global defaults UI (Priority 2)
-`WidgetBuilderTab.tsx` / `configStore` wiring for persisting global
-component defaults across pages is partially in place but not
-verified end-to-end. Confirm a default set in Settings actually
-applies to panels that have no per-instance override.
+### 2. Component designer
+Done: live preview, and export/import of templates as a JSON file
+(`src/designer/templateFile.ts`; Export/Import in the designer, per-card Export
+and Import in the template gallery). Imports are validated against the same
+limits as `customWidgetSchema` and open in the designer for review; nothing is
+saved until the user clicks Save.
+Not done: copying a panel's component config between panel instances (that is
+the panel editor, not the designer).
 
-### 3. Component designer (Priority 3)
-`src/designer/ComponentDesigner.tsx` exists but lacks live preview,
-export/import of component configs, and copy-between-instances.
-Expand before advertising it as a feature.
+Saved preferences are validated as a whole but pruned per value: if one saved
+value no longer validates (oversized template, older schema, hand-edited file)
+only that value is discarded (`applyOverridesDetailed` in
+`src/config/layered.ts`); the designer also refuses to save a template over the
+widget limits (`templateLimitErrors`).
 
-### 4. Build / environment
-- `npm run build` = `tsc -b && vite build`. `tsc -b` passes on
-  Node 18; the Vite/rolldown step requires **Node 20+**
-  (`node:util` `styleText` export). Do not run the full build on
-  Node 18 — it fails in the bundler, not in app code.
-- No `engines` field in `package.json` yet; add `"node": ">=20"`
-  when touching the manifest.
+### 3. Build / environment
+- Last verified 2026-12-21 on Node 22.23: `npx tsc -b` clean, `npm run build`
+  succeeds (chunk-size warning only), `npx vitest run` 148/148 passing,
+  `oxlint` 0 errors, 30 warnings (see section 4).
+- `npm run build` = `tsc -b && vite build`. Requires Node
+  `^20.19.0 || >=22.12.0` (Vite 8 / rolldown); this is now declared in
+  `package.json` `engines`. CI uses Node 22.
 - GitHub Pages deploy uses `VITE_DEMO_MODE=true` and base path
   `/pfsense-open-ui/`. Dev server: `VITE_DEMO_MODE=true npx vite
   --port 5173`, then open `http://localhost:5173/pfsense-open-ui/`.
+- Real-appliance testing: `docker/pfsense/` (see its README). Needs a
+  non-demo build; the pfSense VM path is untested.
+
+### 4. Lint
+All `react-hooks/exhaustive-deps` warnings that were real are fixed (unstable
+`data ?? []` fallbacks are now memoised; missing deps added). 30 warnings
+remain, all `react` rules from the React Compiler plugin, none are bugs found
+by a test:
+- 11 `incompatible-library`: `react-hook-form` `watch()` in forms (VPN, NAT,
+  firewall, interfaces, DHCP, system, widget builder). Fix = switch to
+  `useWatch`; behaviour-sensitive, needs form tests first.
+- 7 `only-export-components`: contexts/helpers exported next to components
+  (`VpnContext`, `Sidebar`, `FirewallRuleContext`, `SystemContext`,
+  `NatContext`, `InterfacesSection`). Fix = move hooks/constants to own files.
+- 7 `set-state-in-effect` (`AuthProvider`, `Terminal`, `TerminalFloatingPanel`,
+  `SearchPalette` x2, `InterfaceTabsPanel`, `GalleryTab`) and 2
+  `static-components` (`Sidebar`, `ConfigWidgetRenderer`): need real
+  refactors; `AuthProvider` is the hydration gate, change with care.
+- 1 `purity` (`Date.now()` in `usePagePanels.ts`) and 2 `exhaustive-deps` on
+  timer refs in `CanvasEditWrapper.tsx` (false positive: the cleanup must read
+  the latest timer id).
+
+## What is done vs. missing (summary)
+
+Done: canvas layouts, all 39 panels wired to schemas, global component
+defaults (+ Settings tab), layered persisted preferences with per-value
+pruning, designer export/import + size limits, VLAN/Bridge routes, NAT/VLAN
+demo data, docs, Docker stack (written, not run).
+
+Missing / unverified:
+1. API contract (bare-array lists) and the `docker/pfsense` VM path are
+   unconfirmed against a real appliance (needs Docker + KVM + Netgate ISO).
+2. Copying a panel's component config between panel instances: not built.
+3. The 30 lint warnings above.
+4. "Save as default" in the panel editor is covered by a store test but was
+   not clicked in a browser.
 
 ## Next steps (in order)
 
-1. Wire the 10 unwired panels listed above (start with NAT — it has
-   no schemas at all, so it needs schema + wiring together).
-2. Verify global component defaults end-to-end (Priority 2).
-3. Finish the component designer preview/export (Priority 3).
-4. Add `engines.node >= 20` to `package.json`; re-run
-   `npm run build` and `npm test` on Node 20+ and record results
-   here.
-5. Re-check `AGENT_HANDOFF.md` — delete it once this file is
-   confirmed canonical (it is currently still tracked).
+1. Confirm the API contract against a real pfSense (`docker/pfsense`).
+2. Copy panel component config between instances.
+3. Lint: `useWatch` migration, then move non-component exports.
 
 ## Commands
 
 ```bash
 npm install
 npm run dev          # dev server (set VITE_DEMO_MODE / proxy as needed)
-npm run build        # tsc -b && vite build (Node 20+)
+npm run build        # tsc -b && vite build (Node ^20.19 or >=22.12)
 npm test             # vitest run
 npm run lint         # oxlint
 ```
