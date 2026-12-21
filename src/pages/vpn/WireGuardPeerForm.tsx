@@ -81,7 +81,7 @@ export function WireGuardPeerForm({ tunnels, initialData, defaultTunnelId, onSub
           slotProps={{ htmlInput: { style: { fontFamily: 'monospace' } } }} />
       )} />
       <Controller name="preshared_key" control={control} render={({ field }) => (
-        <TextField {...field} label="Preshared Key (optional)" fullWidth error={!!errors.preshared_key} helperText={errors.preshared_key?.message}
+        <TextField {...field} label="Preshared Key (optional)" fullWidth error={!!errors.preshared_key} helperText={errors.preshared_key?.message ?? 'Not shown after saving; leave blank to keep the current one'}
           slotProps={{ input: { endAdornment: (
             <InputAdornment position="end">
               <Button size="small" startIcon={<KeyIcon />} onClick={() => setValue('preshared_key', generatePresharedKey(), { shouldValidate: true })}>Generate</Button>

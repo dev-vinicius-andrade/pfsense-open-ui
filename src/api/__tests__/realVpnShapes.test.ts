@@ -53,6 +53,19 @@ describe('OpenVPN', () => {
   });
 });
 
+describe('WireGuard live quirks', () => {
+  it('keeps the stored private key when the form leaves it blank', () => {
+    expect(toWireWireGuardTunnel({ name: 'x', private_key: '' })).not.toHaveProperty('privatekey');
+  });
+  it('clears endpoint and port with null, never an empty string', () => {
+    expect(toWireWireGuardPeer({ endpoint_address: '' })).toMatchObject({ endpoint: null, port: null });
+    expect(toWireWireGuardPeer({ endpoint_address: 'a.example.com', endpoint_port: 51820 })).toMatchObject({ endpoint: 'a.example.com', port: '51820' });
+  });
+  it('uses the public key the API returns', () => {
+    expect(normalizeWireGuardTunnel({ id: 0, name: 'tun_wg0', publickey: 'PUB' }).public_key).toBe('PUB');
+  });
+});
+
 describe('WireGuard', () => {
   const tunnel = normalizeWireGuardTunnel({
     id: 0, name: 'tun_wg0', descr: 'Office', enabled: true, listenport: '51820', mtu: 1420,

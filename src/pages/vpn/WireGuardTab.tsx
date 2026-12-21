@@ -136,7 +136,7 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
         enabled: data.enabled,
         public_key: data.public_key,
         preshared_key: data.preshared_key || undefined,
-        endpoint_address: data.endpoint_address || undefined,
+        endpoint_address: data.endpoint_address ?? '',
         endpoint_port: data.endpoint_port,
         allowed_ips: data.allowed_ips.split(',').map((x) => x.trim()).filter(Boolean),
         keepalive_interval: data.keepalive_interval,

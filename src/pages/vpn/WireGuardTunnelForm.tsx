@@ -22,7 +22,7 @@ const wireGuardTunnelSchema = z.object({
   name: z.string().min(1, 'Name is required').max(64),
   enabled: z.boolean(),
   listen_port: z.number().int().min(1).max(65535),
-  private_key: z.string().refine(isValidWireGuardKey, 'Must be a 32-byte base64 key (use Generate)'),
+  private_key: z.string().refine((v) => v === '' || isValidWireGuardKey(v), 'Must be a 32-byte base64 key (use Generate)'),
   addresses: z.string().refine(
     (v) => v.split(',').map((x) => x.trim()).filter(Boolean).length > 0 && v.split(',').map((x) => x.trim()).filter(Boolean).every((x) => /^[0-9a-fA-F:.]+\/\d{1,3}$/.test(x)),
     'Comma-separated CIDR addresses, e.g. 10.0.0.1/24',
@@ -51,6 +51,7 @@ export function WireGuardTunnelForm({
     handleSubmit,
     reset,
     setValue,
+    setError,
     formState: { errors },
   } = useForm<WireGuardTunnelFormData>({
     resolver: zodResolver(wireGuardTunnelSchema),
@@ -80,7 +81,7 @@ export function WireGuardTunnelForm({
   }, [initialData, reset]);
 
   const privateKey = useWatch({ control, name: 'private_key' });
-  const publicKey = derivePublicKey(privateKey);
+  const publicKey = derivePublicKey(privateKey) || initialData?.public_key || '';
 
   const handleGenerateKey = useCallback(() => {
     const key = generatePrivateKey();
@@ -88,7 +89,13 @@ export function WireGuardTunnelForm({
   }, [setValue]);
 
   return (
-    <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box component="form" onSubmit={handleSubmit((data) => {
+      if (!initialData && !data.private_key) {
+        setError('private_key', { message: 'Private key is required (use Generate)' });
+        return;
+      }
+      onSubmit(data);
+    })} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <FormControlLabel
         control={
           <Controller name="enabled" control={control} render={({ field }) => <Switch checked={field.value} onChange={field.onChange} />} />
@@ -129,7 +136,7 @@ export function WireGuardTunnelForm({
             label="Private Key"
             fullWidth
             error={!!errors.private_key}
-            helperText={errors.private_key?.message}
+            helperText={errors.private_key?.message ?? (initialData ? 'Stored on the firewall and not shown; leave blank to keep it' : undefined)}
             type="password"
             autoComplete="off"
             slotProps={{
