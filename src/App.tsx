@@ -7,6 +7,7 @@ import { AuthProvider } from './auth/AuthProvider';
 import { NotificationProvider } from './components/shared/NotificationProvider';
 import { useConfigStore } from './stores/configStore';
 import { router } from './router/router';
+import { MutationErrorToaster } from '@/components/shared/MutationErrorToaster';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -52,6 +53,7 @@ function ThemedApp() {
 
   return (
     <NotificationProvider>
+      <MutationErrorToaster />
       <ThemeProvider theme={theme}>
         <CssBaseline />
         <RouterProvider router={router} />

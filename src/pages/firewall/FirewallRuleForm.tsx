@@ -147,20 +147,22 @@ export function FirewallRuleForm({
 
   useEffect(() => {
     if (initialData) {
+      // A new rule arrives as a partial (just the preselected interface), so every field falls back to
+      // its default; resetting with undefined would wipe the defaults and fail validation.
       reset({
-        enabled: initialData.enabled,
-        action: initialData.action,
-        interface: initialData.interface,
-        address_family: initialData.address_family,
-        protocol: initialData.protocol,
-        source_type: initialData.source_type,
+        enabled: initialData.enabled ?? true,
+        action: initialData.action ?? 'pass',
+        interface: initialData.interface ?? '',
+        address_family: initialData.address_family ?? 'inet',
+        protocol: initialData.protocol ?? 'tcp',
+        source_type: initialData.source_type ?? 'any',
         source_address: initialData.source_address ?? '',
         source_port: initialData.source_port ?? '',
-        destination_type: initialData.destination_type,
+        destination_type: initialData.destination_type ?? 'any',
         destination_address: initialData.destination_address ?? '',
         destination_port: initialData.destination_port ?? '',
         schedule: initialData.schedule ?? '',
-        description: initialData.description,
+        description: initialData.description ?? '',
       });
     }
   }, [initialData, reset]);

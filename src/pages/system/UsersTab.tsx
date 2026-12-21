@@ -519,7 +519,8 @@ export function UsersTab({ config }: UsersTabProps) {
             e.preventDefault();
             const formData = new FormData(e.currentTarget);
             const data = {
-              name: formData.get('name') as string,
+              // A disabled input is left out of FormData, so an edit keeps the group's own name.
+              name: editingGroup?.name ?? (formData.get('name') as string),
               description: formData.get('description') as string,
             };
             if (editingGroup) {

@@ -153,6 +153,10 @@ export function toWireFirewallRule(input: Partial<FirewallRuleCreateInput>): Rec
   if (input.enabled !== undefined) wire.disabled = !input.enabled;
   if (input.description !== undefined) wire.descr = input.description;
   if (input.schedule !== undefined) wire.sched = input.schedule || null;
+  // The API rejects '' for ports; null means "any" (and clears a port on update).
+  for (const key of ['source_port', 'destination_port'] as const) {
+    if (wire[key] === '') wire[key] = null;
+  }
   return wire;
 }
 
