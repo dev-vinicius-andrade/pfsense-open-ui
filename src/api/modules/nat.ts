@@ -21,13 +21,9 @@ export interface PortForward {
   nosync: boolean;
 }
 
-export interface PortForwardsResponse {
-  items: PortForward[];
-}
-
 export async function fetchPortForwards(): Promise<PortForward[]> {
-  const response = await get<ApiResponse<PortForwardsResponse>>('/firewall/nat/port_forwards');
-  return response.data.items;
+  const response = await get<ApiResponse<PortForward[]>>('/firewall/nat/port_forwards');
+  return response.data;
 }
 
 export async function fetchPortForward(id: number): Promise<PortForward> {
@@ -95,13 +91,9 @@ export interface OutboundNatMapping {
   descr: string;
 }
 
-export interface OutboundNatMappingsResponse {
-  items: OutboundNatMapping[];
-}
-
 export async function fetchOutboundNatMappings(): Promise<OutboundNatMapping[]> {
-  const response = await get<ApiResponse<OutboundNatMappingsResponse>>('/firewall/nat/outbound/mappings');
-  return response.data.items;
+  const response = await get<ApiResponse<OutboundNatMapping[]>>('/firewall/nat/outbound/mappings');
+  return response.data;
 }
 
 export async function fetchOutboundNatMapping(id: number): Promise<OutboundNatMapping> {
@@ -150,13 +142,9 @@ export interface OneToOneNatMapping {
   nosync: boolean;
 }
 
-export interface OneToOneNatMappingsResponse {
-  items: OneToOneNatMapping[];
-}
-
 export async function fetchOneToOneNatMappings(): Promise<OneToOneNatMapping[]> {
-  const response = await get<ApiResponse<OneToOneNatMappingsResponse>>('/firewall/nat/one_to_one/mappings');
-  return response.data.items;
+  const response = await get<ApiResponse<OneToOneNatMapping[]>>('/firewall/nat/one_to_one/mappings');
+  return response.data;
 }
 
 export async function fetchOneToOneNatMapping(id: number): Promise<OneToOneNatMapping> {
@@ -203,11 +191,7 @@ export interface VirtualIp {
   noexpand: boolean;
 }
 
-export interface VirtualIpsResponse {
-  items: VirtualIp[];
-}
-
 export async function fetchVirtualIps(): Promise<VirtualIp[]> {
-  const response = await get<ApiResponse<VirtualIpsResponse>>('/firewall/virtual_ips');
-  return response.data.items;
+  const response = await get<ApiResponse<VirtualIp[]>>('/firewall/virtual_ips');
+  return response.data;
 }

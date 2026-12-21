@@ -24,7 +24,7 @@ let nextOneToOneMappingId = 0;
 // --- Port Forwards ---
 
 router.get('/firewall/nat/port_forwards', (_req, res) => {
-  res.json({ status: 'ok', data: { items: portForwards } });
+  res.json({ status: 'ok', data: portForwards });
 });
 
 router.get('/firewall/nat/port_forward', (req, res) => {
@@ -91,7 +91,7 @@ router.put('/firewall/nat/port_forwards', (req, res) => {
     }
     portForwards = reordered;
   }
-  res.json({ status: 'ok', data: { items: portForwards } });
+  res.json({ status: 'ok', data: portForwards });
 });
 
 // --- Outbound NAT Mode ---
@@ -110,7 +110,7 @@ router.patch('/firewall/nat/outbound/mode', (req, res) => {
 // --- Outbound NAT Mappings ---
 
 router.get('/firewall/nat/outbound/mappings', (_req, res) => {
-  res.json({ status: 'ok', data: { items: outboundMappings } });
+  res.json({ status: 'ok', data: outboundMappings });
 });
 
 router.get('/firewall/nat/outbound/mapping', (req, res) => {
@@ -176,13 +176,13 @@ router.put('/firewall/nat/outbound/mappings', (req, res) => {
     }
     outboundMappings = reordered;
   }
-  res.json({ status: 'ok', data: { items: outboundMappings } });
+  res.json({ status: 'ok', data: outboundMappings });
 });
 
 // --- 1:1 NAT Mappings ---
 
 router.get('/firewall/nat/one_to_one/mappings', (_req, res) => {
-  res.json({ status: 'ok', data: { items: oneToOneMappings } });
+  res.json({ status: 'ok', data: oneToOneMappings });
 });
 
 router.get('/firewall/nat/one_to_one/mapping', (req, res) => {
@@ -243,7 +243,7 @@ router.put('/firewall/nat/one_to_one/mappings', (req, res) => {
     }
     oneToOneMappings = reordered;
   }
-  res.json({ status: 'ok', data: { items: oneToOneMappings } });
+  res.json({ status: 'ok', data: oneToOneMappings });
 });
 
 export default router;

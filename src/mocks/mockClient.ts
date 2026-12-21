@@ -51,13 +51,11 @@ const ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/firewall/schedules': () => ok(MOCK_SCHEDULES),
   'GET /api/v2/firewall/advanced_settings': () => ok(MOCK_FIREWALL_ADVANCED_SETTINGS),
   'GET /api/v2/firewall/states': () => ok([]),
-  'GET /api/v2/firewall/virtual_ips': () => ok({
-    items: [
-      { id: 0, mode: 'carp', interface: 'wan', type: 'single', subnet: '198.51.100.10', subnet_bits: 32, descr: 'WAN CARP VIP', noexpand: false },
-      { id: 1, mode: 'ipalias', interface: 'lan', type: 'single', subnet: '192.168.1.100', subnet_bits: 32, descr: 'LAN IP Alias', noexpand: false },
-      { id: 2, mode: 'proxyarp', interface: 'opt1', type: 'network', subnet: '10.10.10.0', subnet_bits: 24, descr: 'DMZ Proxy ARP Range', noexpand: true },
-    ],
-  }),
+  'GET /api/v2/firewall/virtual_ips': () => ok([
+    { id: 0, mode: 'carp', interface: 'wan', type: 'single', subnet: '198.51.100.10', subnet_bits: 32, descr: 'WAN CARP VIP', noexpand: false },
+    { id: 1, mode: 'ipalias', interface: 'lan', type: 'single', subnet: '192.168.1.100', subnet_bits: 32, descr: 'LAN IP Alias', noexpand: false },
+    { id: 2, mode: 'proxyarp', interface: 'opt1', type: 'network', subnet: '10.10.10.0', subnet_bits: 24, descr: 'DMZ Proxy ARP Range', noexpand: true },
+  ]),
   'GET /api/v2/firewall/nat/outbound/mode': () => ok({ mode: 'automatic' }),
   // Interfaces
   'GET /api/v2/interfaces': () => ok({

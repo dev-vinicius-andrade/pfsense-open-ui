@@ -163,7 +163,7 @@ router.patch('/firewall/advanced_settings', (req, res) => {
 // --- Virtual IPs ---
 
 router.get('/firewall/virtual_ips', (_req, res) => {
-  res.json({ status: 'ok', data: { items: MOCK_VIRTUAL_IPS } });
+  res.json({ status: 'ok', data: MOCK_VIRTUAL_IPS });
 });
 
 export default router;
