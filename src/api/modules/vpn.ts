@@ -536,7 +536,8 @@ export function toWireWireGuardTunnel(input: Partial<WireGuardTunnelCreateInput>
   if (input.name !== undefined || input.description !== undefined) wire.descr = input.description || input.name || '';
   if (input.enabled !== undefined) wire.enabled = input.enabled;
   if (input.listen_port !== undefined) wire.listenport = String(input.listen_port);
-  if (input.private_key !== undefined) wire.privatekey = input.private_key;
+  // The API never returns the private key, so an edit that leaves it blank must not overwrite it.
+  if (input.private_key) wire.privatekey = input.private_key;
   if (input.mtu !== undefined) wire.mtu = input.mtu;
   if (input.addresses !== undefined) wire.addresses = toNetList(input.addresses);
   return wire;
@@ -571,8 +572,13 @@ export function toWireWireGuardPeer(input: Partial<WireGuardPeerCreateInput>, tu
   if (input.enabled !== undefined) wire.enabled = input.enabled;
   if (input.public_key !== undefined) wire.publickey = input.public_key;
   if (input.preshared_key !== undefined) wire.presharedkey = input.preshared_key;
-  if (input.endpoint_address !== undefined) wire.endpoint = input.endpoint_address;
-  if (input.endpoint_port !== undefined) wire.port = String(input.endpoint_port);
+  // The API rejects '' for endpoint/port; null clears them.
+  if (input.endpoint_address !== undefined) {
+    wire.endpoint = input.endpoint_address || null;
+    wire.port = input.endpoint_address && input.endpoint_port != null ? String(input.endpoint_port) : null;
+  } else if (input.endpoint_port !== undefined) {
+    wire.port = String(input.endpoint_port);
+  }
   if (input.allowed_ips !== undefined) wire.allowedips = toNetList(input.allowed_ips);
   if (input.keepalive_interval !== undefined) wire.persistentkeepalive = input.keepalive_interval;
   return wire;

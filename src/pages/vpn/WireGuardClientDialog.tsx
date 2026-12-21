@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import QRCode from 'qrcode';
 import {
@@ -58,15 +58,23 @@ export function WireGuardClientDialog({ open, tunnel, peers, onClose }: Props) {
   const [qr, setQr] = useState('');
   const [error, setError] = useState('');
 
+  // Reset only when the dialog opens for a tunnel. `peers` refetches right after the peer is created
+  // and must not wipe the result screen, so it is read through a ref.
+  const peersRef = useRef(peers);
+  useEffect(() => {
+    peersRef.current = peers;
+  }, [peers]);
+
   useEffect(() => {
     if (!open || !tunnel) return;
     setName('');
     setConfig('');
     setQr('');
     setError('');
-    setAddress(suggestClientAddress(tunnel.addresses, peers.filter((p) => p.tunnel_id === tunnel.id).flatMap((p) => p.allowed_ips)));
+    setAddress(suggestClientAddress(tunnel.addresses, peersRef.current.filter((p) => p.tunnel_id === tunnel.id).flatMap((p) => p.allowed_ips)));
     setEndpoint(`${window.location.hostname}:${tunnel.listen_port}`);
-  }, [open, tunnel, peers]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, tunnel?.id]);
 
   const mutation = useMutation({
     mutationFn: async () => {
