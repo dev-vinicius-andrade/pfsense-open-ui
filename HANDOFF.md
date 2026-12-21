@@ -236,8 +236,9 @@ touches nginx.
   `.pfsense-open-ui` marker.
 - Verified on VM 190 (CE 2.9.2, API 2.11.1) with a tarball served from the dev machine: install (with
   JWTAuth turned off first), upgrade (config.toml kept), uninstall, `--dir` validation; in a browser:
-  login, dashboard with live data, reload on a deep hash route. Final check of the real one-liner
-  against a published release is recorded below.
+  login, dashboard with live data, reload on a deep hash route. Also verified with the real
+  one-liner against the published `v1.1.0` release (fresh install, JWTAuth enabled by the script,
+  login in a browser). VM 190 is left with the UI installed at `https://10.50.0.70/ui/`.
 - Test trick: `POST /api/v2/diagnostics/command_prompt` with `{"command": "..."}` runs a root shell
   command, so no SSH is needed for lab runs. The Browser pane refuses the self-signed cert; Playwright
   with `ignoreHTTPSErrors` (channel `msedge`) works.
