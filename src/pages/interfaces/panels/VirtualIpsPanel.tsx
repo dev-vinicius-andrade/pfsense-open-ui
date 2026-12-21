@@ -1,16 +1,24 @@
-import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Alert,
   Button,
+  IconButton,
+  Tooltip,
   Skeleton,
   Paper,
 } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import { DataTable } from '@/components/shared/DataTable';
-import { fetchVirtualIps } from '@/api/modules/nat';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { fetchVirtualIps, deleteVirtualIp } from '@/api/modules/nat';
 import type { VirtualIp } from '@/api/modules/nat';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import type { PanelLayout } from '@/layout/types';
+import { VirtualIpFormDialog } from '../dialogs/VirtualIpFormDialog';
 import { VIRTUAL_IPS_PANELS } from '../panels';
 
 const VIP_MODE_LABELS: Record<VirtualIp['mode'], string> = {
@@ -36,8 +44,21 @@ export function VirtualIpsPanel({ panelId, layout }: VirtualIpsPanelProps) {
     showInterface: (resolved.showInterface as boolean) ?? true,
     showType: (resolved.showType as boolean) ?? true,
     showDescription: (resolved.showDescription as boolean) ?? true,
-    showReadOnlyNotice: (resolved.showReadOnlyNotice as boolean) ?? true,
+    showEditAction: (resolved.showEditAction as boolean) ?? true,
+    showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
+    showAddButton: (resolved.showAddButton as boolean) ?? true,
   };
+  const queryClient = useQueryClient();
+  const [deleteTarget, setDeleteTarget] = useState<VirtualIp | null>(null);
+  // `undefined` = dialog closed, `null` = adding, a row = editing.
+  const [formTarget, setFormTarget] = useState<VirtualIp | null | undefined>(undefined);
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deleteVirtualIp(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['virtual-ips'] });
+      setDeleteTarget(null);
+    },
+  });
   const { data: vips, isLoading, error, refetch } = useQuery({
     queryKey: ['virtual-ips'],
     queryFn: fetchVirtualIps,
@@ -75,6 +96,28 @@ export function VirtualIpsPanel({ panelId, layout }: VirtualIpsPanelProps) {
       render: (row: VirtualIp) => VIP_MODE_LABELS[row.mode] ?? row.mode,
     },
     { key: 'descr', header: 'Description' },
+    {
+      key: 'actions',
+      header: 'Actions',
+      render: (row: VirtualIp) => (
+        <Box sx={{ display: 'flex' }}>
+          {config.showEditAction && (
+            <Tooltip title="Edit">
+              <IconButton size="small" onClick={() => setFormTarget(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {config.showDeleteAction && (
+            <Tooltip title="Delete">
+              <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
+      ),
+    },
   ];
 
   const hiddenColumns = new Set<string>();
@@ -83,20 +126,41 @@ export function VirtualIpsPanel({ panelId, layout }: VirtualIpsPanelProps) {
   if (!config.showInterface) hiddenColumns.add('interface');
   if (!config.showType) hiddenColumns.add('mode');
   if (!config.showDescription) hiddenColumns.add('descr');
+  if (!config.showEditAction && !config.showDeleteAction) hiddenColumns.add('actions');
   const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      {config.showReadOnlyNotice && (
-        <Alert severity="info" sx={{ mb: 2 }}>
-          Virtual IP management requires pfSense REST API v2 VIP endpoints. This view is read-only.
-        </Alert>
+      {config.showAddButton && (
+        <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setFormTarget(null)}>
+            Add Virtual IP
+          </Button>
+        </Box>
       )}
 
       <DataTable
         columns={columns}
         rows={(vips ?? []) as (VirtualIp & Record<string, unknown>)[]}
         emptyMessage="No Virtual IPs configured."
+      />
+
+      <VirtualIpFormDialog
+        open={formTarget !== undefined}
+        initialValues={formTarget ?? null}
+        onClose={() => setFormTarget(undefined)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete Virtual IP"
+        message={`Are you sure you want to delete ${deleteTarget?.subnet}/${deleteTarget?.subnet_bits} on ${deleteTarget?.interface}?`}
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+        }}
+        onCancel={() => setDeleteTarget(null)}
       />
     </Box>
   );

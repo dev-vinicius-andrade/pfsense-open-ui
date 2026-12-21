@@ -276,9 +276,67 @@ export interface VirtualIp {
   subnet_bits: number;
   descr: string;
   noexpand: boolean;
+  /** CARP only. */
+  vhid?: number;
+  advbase?: number;
+  advskew?: number;
+}
+
+export type VirtualIpInput = Omit<VirtualIp, 'id' | 'type' | 'noexpand'> & { password?: string };
+
+const vipNum = (v: unknown): number | undefined =>
+  typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : undefined;
+
+export function normalizeVirtualIp(raw: Record<string, unknown>): VirtualIp {
+  const mode = String(raw.mode ?? 'ipalias');
+  return {
+    id: Number(raw.id ?? 0),
+    mode: (['proxyarp', 'carp', 'other', 'ipalias'].includes(mode) ? mode : 'other') as VirtualIp['mode'],
+    interface: String(raw.interface ?? ''),
+    type: (['single', 'network', 'range'].includes(String(raw.type)) ? raw.type : 'single') as VirtualIp['type'],
+    subnet: String(raw.subnet ?? ''),
+    subnet_bits: vipNum(raw.subnet_bits) ?? 32,
+    descr: String(raw.descr ?? ''),
+    noexpand: Boolean(raw.noexpand),
+    vhid: vipNum(raw.vhid),
+    advbase: vipNum(raw.advbase),
+    advskew: vipNum(raw.advskew),
+  };
+}
+
+/** CARP-only fields are sent for CARP VIPs only; empty optionals are omitted. */
+export function toWireVirtualIp(v: VirtualIpInput): Record<string, unknown> {
+  const wire: Record<string, unknown> = {
+    mode: v.mode,
+    interface: v.interface,
+    subnet: v.subnet,
+    subnet_bits: v.subnet_bits,
+  };
+  if (v.descr) wire.descr = v.descr;
+  if (v.mode === 'carp') {
+    if (v.vhid !== undefined) wire.vhid = v.vhid;
+    if (v.advbase !== undefined) wire.advbase = v.advbase;
+    if (v.advskew !== undefined) wire.advskew = v.advskew;
+    if (v.password) wire.password = v.password;
+  }
+  return wire;
 }
 
 export async function fetchVirtualIps(): Promise<VirtualIp[]> {
-  const response = await get<ApiResponse<VirtualIp[]>>('/firewall/virtual_ips');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/firewall/virtual_ips');
+  return (response.data ?? []).map(normalizeVirtualIp);
+}
+
+export async function createVirtualIp(v: VirtualIpInput): Promise<void> {
+  await post('/firewall/virtual_ip', toWireVirtualIp(v));
+}
+
+export async function updateVirtualIp(id: number, v: VirtualIpInput): Promise<void> {
+  const wire = toWireVirtualIp(v);
+  if (wire.descr === undefined) wire.descr = '';
+  await patch('/firewall/virtual_ip', { id, ...wire });
+}
+
+export async function deleteVirtualIp(id: number): Promise<void> {
+  await del('/firewall/virtual_ip', { params: { id } });
 }

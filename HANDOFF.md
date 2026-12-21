@@ -224,10 +224,12 @@ new firewall rule form defaults + blank ports; blank optional NAT fields; outbou
 blank DNS server rows; tunable/group edit payloads; DHCP save via per-interface PATCH; DNS forwarder settings 404 now a clear error;
 monitoring page (gateways, traffic, syslog text logs, states) mapped to the real shapes; failed writes now toast the API message.
 
+VLANs, bridges and virtual IPs now have add/edit/delete dialogs (`src/pages/interfaces/dialogs/`, `normalize*/toWire*` in `api/modules/interfaces.ts` and `nat.ts`, singular endpoints addressed by array index). Driven live on the lab VM: VLAN and IP-alias VIP create/edit/delete. Bridge create was not run live (single WAN; bridging it could cut the lab off), so its wire shape (`stp` = list of member interfaces) is from the API schema only. CARP VIP fields (vhid/advbase/advskew/password) are also untested live.
+
 Works end to end: login, General Setup, users, groups, tunables, DNS host overrides, port forward, outbound + 1:1 NAT, firewall rule create, monitoring.
 
 Parity gaps vs the stock GUI (not done):
-- Read-only in the UI though the API can write: VLANs, bridges, virtual IPs (aliases/schedules: in progress in another session).
+- Aliases/schedules still read-only in the UI (in progress in another session).
 - User privileges: simplified hardcoded tree, not pfSense's real privilege list.
 - Dashboard Platform and Firmware build date/branch blank (API does not return them).
 - DNS forwarder settings (API has only host overrides + apply).
