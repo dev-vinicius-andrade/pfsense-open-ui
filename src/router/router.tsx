@@ -9,6 +9,8 @@ import { VpnDashboardPage } from '@/pages/vpn/VpnDashboardPage';
 import { ServicesPage } from '@/pages/services/ServicesPage';
 import { InterfacesPage } from '@/pages/interfaces/InterfacesPage';
 import { InterfaceConfigPage } from '@/pages/interfaces/InterfaceConfigPage';
+import { VlansPage } from '@/pages/interfaces/VlansPage';
+import { BridgesPage } from '@/pages/interfaces/BridgesPage';
 import { GreTunnelsPage } from '@/pages/interfaces/GreTunnelsPage';
 import { LaggPage } from '@/pages/interfaces/LaggPage';
 import { InterfaceGroupsPage } from '@/pages/interfaces/InterfaceGroupsPage';
@@ -102,6 +104,16 @@ export const router = createBrowserRouter(
               path: 'interfaces/:id/edit',
               element: <InterfaceConfigPage />,
               handle: { breadcrumb: 'Edit Interface' },
+            },
+            {
+              path: 'interfaces/vlans',
+              element: <VlansPage />,
+              handle: { breadcrumb: 'VLANs' },
+            },
+            {
+              path: 'interfaces/bridges',
+              element: <BridgesPage />,
+              handle: { breadcrumb: 'Bridges' },
             },
             {
               path: 'interfaces/gre',

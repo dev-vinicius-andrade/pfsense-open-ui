@@ -72,9 +72,6 @@ editor ("Save as default"). User preferences persist as a sparse override over
 `config.toml` in localStorage (`src/config/layered.ts`).
 
 Known issues found while verifying (pre-existing, not fixed):
-- `/interfaces/vlans` and `/interfaces/bridges` have no route in
-  `src/router/router.tsx` (404), although `VlansPage`/`BridgesPage` exist and
-  the sidebar registry links to them.
 - NAT list shape: the demo mock now returns `{ items }` like the other list
   endpoints and `docker/mock-api`. Still unverified against a real pfSense: all
   14 `response.data.items` call sites in `src/api/modules` assume that shape;
