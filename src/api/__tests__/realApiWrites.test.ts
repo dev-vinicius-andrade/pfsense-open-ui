@@ -27,6 +27,7 @@ import {
   normalizeDnsResolverSettings, toWireDnsResolverSettings, normalizeNtpSettings, toWireNtpSettings,
   normalizeSshSettings, toWireSshSettings, normalizeHostOverride, toWireHostOverride,
 } from '../modules/services';
+import { toWireFirewallRule } from '../modules/firewall';
 import { normalizePortForward, toWirePortForward, toWireOutboundNatMapping, toWireOneToOneNatMapping } from '../modules/nat';
 
 beforeEach(() => {
@@ -110,5 +111,14 @@ describe('overrides and NAT', () => {
     expect(toWireOutboundNatMapping({ protocol: 'any', staticnatport: true })).toMatchObject({ protocol: null, static_nat_port: true });
     expect(toWireOneToOneNatMapping({ natreflection: 'default' }).natreflection).toBeUndefined();
     expect(toWireOneToOneNatMapping({ natreflection: 'enable' }).natreflection).toBe('enable');
+  });
+
+  it('drops blank optional fields the real API rejects', () => {
+    const pf = toWirePortForward({ source: 'any', sourceport: '', destport: '80' });
+    expect('source_port' in pf).toBe(false);
+    expect(pf.destination_port).toBe('80');
+    const rule = toWireFirewallRule({ source_port: '', destination_port: '', description: 'x' });
+    expect(rule.source_port).toBeNull();
+    expect(rule.destination_port).toBeNull();
   });
 });

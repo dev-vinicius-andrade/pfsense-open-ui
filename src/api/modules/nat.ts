@@ -38,6 +38,12 @@ export function normalizePortForward(raw: Record<string, unknown>): PortForward 
   };
 }
 
+/** The real API rejects '' for optional fields (e.g. `source_port`); omit them instead. */
+function dropEmpty(wire: Record<string, unknown>): Record<string, unknown> {
+  for (const key of Object.keys(wire)) if (wire[key] === '') delete wire[key];
+  return wire;
+}
+
 export function toWirePortForward(data: Partial<PortForward>): Record<string, unknown> {
   const wire: Record<string, unknown> = { ...data };
   if (data.destport !== undefined) wire.destination_port = data.destport;
@@ -45,7 +51,7 @@ export function toWirePortForward(data: Partial<PortForward>): Record<string, un
   if (data.natreflection !== undefined) {
     if (data.natreflection === 'default') delete wire.natreflection;
   }
-  return wire;
+  return dropEmpty(wire);
 }
 
 export async function fetchPortForwards(): Promise<PortForward[]> {
@@ -141,7 +147,7 @@ export function toWireOutboundNatMapping(data: Partial<OutboundNatMapping>): Rec
   if (data.sourceport !== undefined) wire.source_port = data.sourceport;
   if (data.destport !== undefined) wire.destination_port = data.destport;
   if (data.targetport !== undefined) wire.target_port = data.targetport;
-  return wire;
+  return dropEmpty(wire);
 }
 
 export async function fetchOutboundNatMappings(): Promise<OutboundNatMapping[]> {
@@ -211,7 +217,7 @@ export async function fetchOneToOneNatMapping(id: number): Promise<OneToOneNatMa
 export function toWireOneToOneNatMapping(data: Partial<OneToOneNatMapping>): Record<string, unknown> {
   const wire: Record<string, unknown> = { ...data };
   if (data.natreflection === 'default') delete wire.natreflection;
-  return wire;
+  return dropEmpty(wire);
 }
 
 export function normalizeOneToOneNatMapping(raw: Record<string, unknown>): OneToOneNatMapping {

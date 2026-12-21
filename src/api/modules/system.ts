@@ -276,7 +276,7 @@ export function normalizeSystemDns(raw: Record<string, unknown>): SystemDns {
 
 export function toWireSystemDns(input: Partial<SystemDns>): Record<string, unknown> {
   const wire: Record<string, unknown> = { ...input };
-  if (input.dns_servers !== undefined) wire.dnsserver = input.dns_servers;
+  if (input.dns_servers !== undefined) wire.dnsserver = input.dns_servers.map((d) => d.trim()).filter(Boolean);
   if (input.dns_allow_override !== undefined) wire.dnsallowoverride = input.dns_allow_override;
   if (input.dns_gateway_override !== undefined) wire.dnslocalhost = input.dns_gateway_override ? 'remote' : 'local';
   return wire;
@@ -392,7 +392,9 @@ export async function updateTunable(
   const id = await findId('/system/tunables', tunableMatch(name));
   if (id === undefined) return patch<ApiResponse<Tunable>>('/system/tunable', { name, ...input });
   const wire = toWireTunable(input);
+  // The name is the key and not editable; the form's disabled field arrives as null/undefined.
   delete wire.name;
+  delete wire.tunable;
   return patch<ApiResponse<Tunable>>('/system/tunable', { ...wire, id });
 }
 

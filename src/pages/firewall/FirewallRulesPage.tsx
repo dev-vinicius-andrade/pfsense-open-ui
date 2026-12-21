@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { fetchInterfaces } from '@/api/modules/interfaces';
 import { useSnackbar } from 'notistack';
 import { Box, Dialog, DialogTitle } from '@mui/material';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -89,14 +90,24 @@ function FirewallRulesPageInner() {
  } else {
  const formWithInterface = {
  ...formData,
- interface: activeTabKey === FLOATING_TAB_KEY ? '' : activeTabKey,
+ // the interface chosen in the form wins over the URL tab
+ interface: activeTabKey === FLOATING_TAB_KEY ? '' : formData.interface || activeTabKey,
  };
  createMutation.mutate(formWithInterface);
  }
  };
 
  const isSubmitting = createMutation.isPending || updateMutation.isPending;
- const defaultInterfaceForForm = activeTabKey === FLOATING_TAB_KEY ? '' : activeTabKey;
+ // Same fallback as the rules table: without ?iface= the first interface tab is the active one.
+ const { data: interfacesData } = useQuery({ queryKey: ['interfaces'], queryFn: fetchInterfaces });
+ const defaultInterfaceForForm =
+ activeTabKey === FLOATING_TAB_KEY ? '' : activeTabKey || (interfacesData?.[0]?.id ?? '');
+
+ // Memoized: the form resets whenever initialData changes identity, which would wipe what is typed.
+ const newRuleDefaults = useMemo(
+ () => ({ interface: defaultInterfaceForForm }) as FirewallRule,
+ [defaultInterfaceForForm],
+ );
 
  return (
  <Box>
@@ -109,12 +120,7 @@ function FirewallRulesPageInner() {
  <DialogTitle>{editingRule ? 'Edit Firewall Rule' : 'Create Firewall Rule'}</DialogTitle>
  <Box sx={{ px: 3, pb: 3 }}>
  <FirewallRuleForm
- initialData={
- editingRule ??
- (!editingRule
- ? ({ interface: defaultInterfaceForForm } as FirewallRule)
- : null)
- }
+ initialData={editingRule ?? newRuleDefaults}
  onSubmit={handleFormSubmit}
  onCancel={() => setDialogOpen(false)}
  isSubmitting={isSubmitting}
