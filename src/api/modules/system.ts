@@ -129,8 +129,24 @@ export const systemQueryKeys = {
 
 // --- User API Functions ---
 
+/** Real API: `name`/`descr`/`priv`/`scope: 'system'`; mock API: `username`/`full_name`/`groups`/`privileges`. */
+export function normalizeUser(raw: Record<string, unknown>): User {
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  return {
+    username: String(raw.username ?? raw.name ?? ''),
+    full_name: String(raw.full_name ?? raw.descr ?? ''),
+    email: String(raw.email ?? ''),
+    disabled: Boolean(raw.disabled),
+    groups: list(raw.groups),
+    privileges: list(raw.privileges ?? raw.priv),
+    scope: raw.scope === 'remote' ? 'remote' : 'local',
+    auth_server: raw.auth_server ? String(raw.auth_server) : undefined,
+  };
+}
+
 export async function fetchUsers(): Promise<ApiResponse<User[]>> {
-  return get<ApiResponse<User[]>>('/users');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/users');
+  return { ...response, data: (response.data ?? []).map(normalizeUser) };
 }
 
 export async function fetchUser(username: string): Promise<ApiResponse<User>> {

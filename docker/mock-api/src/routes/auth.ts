@@ -6,7 +6,15 @@ const router = Router();
 
 // POST /api/v2/auth/jwt — login
 router.post('/jwt', (req: AuthRequest, res: Response) => {
-  const { username, password } = req.body;
+  // Real pfSense REST API v2 takes HTTP Basic credentials; a JSON body is kept for older clients.
+  const header = req.headers.authorization;
+  let { username, password } = (req.body ?? {}) as { username?: string; password?: string };
+  if (header?.startsWith('Basic ')) {
+    const decoded = Buffer.from(header.slice(6), 'base64').toString();
+    const idx = decoded.indexOf(':');
+    username = decoded.slice(0, idx);
+    password = decoded.slice(idx + 1);
+  }
 
   if (username === 'admin' && password === 'pfsense') {
     const payload = {

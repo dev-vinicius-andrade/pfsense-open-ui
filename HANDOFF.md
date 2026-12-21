@@ -73,7 +73,8 @@ editor ("Save as default") or reviewed/edited centrally in Settings → Componen
 List endpoint shape: pfSense REST API v2 returns a bare array in `data` for
 plural endpoints (per `pfSense-pkg-RESTAPI`); the API modules, demo mocks and
 `docker/mock-api` all use that shape (changed on `main` after this branch was
-cut). Only a run against a real appliance (`docker/pfsense`) would confirm it.
+cut). Confirmed against a real pfSense CE 2.9.2 + REST API v2.11.1 (see
+"Real-appliance run" below).
 
 ### 2. Component designer
 Done: live preview, and export/import of templates as a JSON file
@@ -134,16 +135,50 @@ pruning, designer export/import + size limits, VLAN/Bridge routes, NAT/VLAN
 demo data, docs, Docker stack (written, not run).
 
 Missing / unverified:
-1. API contract (bare-array lists) and the `docker/pfsense` VM path are
-   unconfirmed against a real appliance (needs Docker + KVM + Netgate ISO).
+1. The `docker/pfsense` VM path itself is still not run; the real-appliance
+   run below used a Proxmox VM installed from the Netgate Installer instead.
+   Remaining UI/API mismatches are listed under "Real-appliance run".
 2. Copy-config UI is covered by unit tests only, not clicked in a browser.
 3. The 5 lint warnings (all false positives) above.
 4. "Save as default" in the panel editor is covered by a store test but was
    not clicked in a browser.
 
+## Real-appliance run (pfSense CE 2.9.2, pfSense-pkg-RESTAPI 2.11.1)
+
+Run with the non-demo dev server: `VITE_DEV_PROXY_TARGET=https://<ip> npx vite`.
+
+Confirmed: 36 list endpoints return a bare array in `data`; singletons
+(`status/system`, `system/version|hostname|dns|timezone`) return objects.
+
+Setup traps on a fresh appliance:
+- `auth_methods` defaults to `["BasicAuth"]`; the UI sends a Bearer token, so
+  enable `JWTAuth` (System > REST API > Settings, or `PATCH
+  /system/restapi/settings`). The value is `JWTAuth`, not `JWT`.
+- The WAN blocks the GUI/API until a WAN pass rule exists (or `pfctl -d` for a
+  lab); `pfctl -d` is reset by any filter reload (package install, apply).
+
+Fixed from this run:
+- `POST /auth/jwt` needs HTTP Basic credentials; a JSON body gives 401.
+- axios's default `Accept: application/json, text/plain, */*` gives 406; the
+  client now sends `Accept: application/json`.
+- Real `status/system|gateways|interfaces|services` and `users` shapes differ
+  from the mock; `api/modules/status.ts` and `system.ts` now normalize both.
+  Before this, Memory/Uptime showed NaN and the Users tab crashed `/system`.
+
+Still wrong against the real API (not fixed):
+- Groups list is `/user/groups` (UI calls `/user_groups`, 404); user/group
+  mutations also use singular paths the UI spells differently.
+- Interfaces page shows WAN as "Unknown" with a blank IPv4.
+- DNS forwarder settings fail to load; `GET /system/update` is 405.
+- Dashboard Version panel: Platform/Built blank; state table shows 0 / 0.
+- `services/cron_jobs` and `user_groups` timed out once in a curl sweep.
+- Firewall rules page rendered no rows for the 3 existing rules.
+- `status/wireguard/tunnels` is 404 without the WireGuard package.
+
 ## Next steps (in order)
 
-1. Confirm the API contract against a real pfSense (`docker/pfsense`).
+1. Fix the remaining mismatches found on the real appliance (see
+   "Real-appliance run").
 2. Lint: nothing left that is a real bug; the 5 warnings are false positives.
 
 ## Commands

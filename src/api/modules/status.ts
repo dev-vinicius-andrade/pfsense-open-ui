@@ -12,9 +12,40 @@ export interface SystemStatus {
   temp?: number;
 }
 
+/** "01 Day 02 Hours 03 Minutes 04 Seconds" (pfSense REST API v2) -> seconds. */
+export function parseUptime(value: unknown): number {
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return 0;
+  const units: Record<string, number> = { day: 86400, hour: 3600, minute: 60, second: 1 };
+  let total = 0;
+  for (const m of value.matchAll(/(\d+)\s*(day|hour|minute|second)s?/gi)) {
+    total += Number(m[1]) * units[m[2].toLowerCase()];
+  }
+  return total;
+}
+
+/**
+ * pfSense REST API v2 reports `mem_usage`, `cpu_load_avg`, `temp_c` and a
+ * human-readable `uptime` string; the demo/mock API uses the UI's own names.
+ * Accept both.
+ */
+export function normalizeSystemStatus(raw: Record<string, unknown>): SystemStatus {
+  const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
+  const load = (raw.load_average ?? raw.cpu_load_avg) as number[] | undefined;
+  const temp = raw.temp ?? raw.temp_c;
+  return {
+    cpu_usage: num(raw.cpu_usage),
+    memory_usage: num(raw.memory_usage ?? raw.mem_usage),
+    disk_usage: num(raw.disk_usage),
+    uptime: parseUptime(raw.uptime),
+    load_average: (Array.isArray(load) && load.length === 3 ? load : [0, 0, 0]) as [number, number, number],
+    temp: typeof temp === 'number' ? temp : undefined,
+  };
+}
+
 export async function fetchSystemStatus(): Promise<SystemStatus> {
-  const response = await get<ApiResponse<SystemStatus>>('/status/system');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>>>('/status/system');
+  return normalizeSystemStatus(response.data);
 }
 
 // --- Gateway Status ---
@@ -29,9 +60,23 @@ export interface Gateway {
   description: string;
 }
 
+/** Real API: `delay`/`srcip`/`monitorip`/`substatus`; mock API: `latency`/`address`/`monitor`. */
+export function normalizeGateway(raw: Record<string, unknown>): Gateway {
+  const status = String(raw.status ?? 'unknown');
+  return {
+    name: String(raw.name ?? ''),
+    address: String(raw.address ?? raw.srcip ?? ''),
+    status: (['online', 'offline', 'warning'].includes(status) ? status : 'unknown') as Gateway['status'],
+    latency: Number(raw.latency ?? raw.delay ?? 0),
+    loss: Number(raw.loss ?? 0),
+    monitor: String(raw.monitor ?? raw.monitorip ?? ''),
+    description: String(raw.description ?? raw.descr ?? raw.name ?? ''),
+  };
+}
+
 export async function fetchGateways(): Promise<Gateway[]> {
-  const response = await get<ApiResponse<Gateway[]>>('/status/gateways');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/status/gateways');
+  return response.data.map(normalizeGateway);
 }
 
 // --- Interface Status ---
@@ -52,9 +97,29 @@ export interface InterfaceStatus {
   media?: string;
 }
 
+/** Real API: `name`/`inbytes`/`outbytes`/`inpkts`/`outpkts`, string `mtu`; mock API: snake_case `in_bytes`... */
+export function normalizeInterface(raw: Record<string, unknown>): InterfaceStatus {
+  const status = String(raw.status ?? 'unknown');
+  return {
+    id: String(raw.id ?? raw.name ?? ''),
+    descr: String(raw.descr ?? raw.name ?? ''),
+    status: (['up', 'down', 'no carrier'].includes(status) ? status : 'unknown') as InterfaceStatus['status'],
+    ipaddr: String(raw.ipaddr ?? ''),
+    ipaddrv6: raw.ipaddrv6 ? String(raw.ipaddrv6) : undefined,
+    macaddr: String(raw.macaddr ?? ''),
+    mtu: Number(raw.mtu ?? 0),
+    in_bytes: Number(raw.in_bytes ?? raw.inbytes ?? 0),
+    out_bytes: Number(raw.out_bytes ?? raw.outbytes ?? 0),
+    in_packets: Number(raw.in_packets ?? raw.inpkts ?? 0),
+    out_packets: Number(raw.out_packets ?? raw.outpkts ?? 0),
+    speed: raw.speed ? String(raw.speed) : undefined,
+    media: raw.media ? String(raw.media) : undefined,
+  };
+}
+
 export async function fetchInterfaces(): Promise<InterfaceStatus[]> {
-  const response = await get<ApiResponse<InterfaceStatus[]>>('/status/interfaces');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/status/interfaces');
+  return response.data.map(normalizeInterface);
 }
 
 // --- Services Status ---
@@ -67,9 +132,23 @@ export interface Service {
   description: string;
 }
 
+/** Real API: boolean `status` (running) and no `category`; mock API: 'running' | 'stopped'. */
+export function normalizeService(raw: Record<string, unknown>): Service {
+  const st = raw.status;
+  const status: Service['status'] =
+    st === true || st === 'running' ? 'running' : st === false || st === 'stopped' ? 'stopped' : 'unknown';
+  return {
+    id: String(raw.id ?? raw.name ?? ''),
+    name: String(raw.name ?? ''),
+    status,
+    category: String(raw.category ?? 'system'),
+    description: String(raw.description ?? ''),
+  };
+}
+
 export async function fetchServices(): Promise<Service[]> {
-  const response = await get<ApiResponse<Service[]>>('/status/services');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/status/services');
+  return response.data.map(normalizeService);
 }
 
 // --- System Version ---
