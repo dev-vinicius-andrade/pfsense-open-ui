@@ -11,6 +11,8 @@ import { InterfacesPage } from '@/pages/interfaces/InterfacesPage';
 import { InterfaceConfigPage } from '@/pages/interfaces/InterfaceConfigPage';
 import { GreTunnelsPage } from '@/pages/interfaces/GreTunnelsPage';
 import { LaggPage } from '@/pages/interfaces/LaggPage';
+import { VlansPage } from '@/pages/interfaces/VlansPage';
+import { BridgesPage } from '@/pages/interfaces/BridgesPage';
 import { InterfaceGroupsPage } from '@/pages/interfaces/InterfaceGroupsPage';
 import { VirtualIpsPage } from '@/pages/interfaces/VirtualIpsPage';
 import { NatPage } from '@/pages/nat/NatPage';
@@ -112,6 +114,16 @@ export const router = createBrowserRouter(
               path: 'interfaces/lagg',
               element: <LaggPage />,
               handle: { breadcrumb: 'LAGG' },
+            },
+            {
+              path: 'interfaces/vlans',
+              element: <VlansPage />,
+              handle: { breadcrumb: 'VLANs' },
+            },
+            {
+              path: 'interfaces/bridges',
+              element: <BridgesPage />,
+              handle: { breadcrumb: 'Bridges' },
             },
             {
               path: 'interfaces/groups',

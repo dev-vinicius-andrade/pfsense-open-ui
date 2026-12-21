@@ -69,8 +69,17 @@ const ROUTES: Record<string, () => MockResponse> = {
     ],
   }),
   'GET /api/v2/interface/available_interfaces': () => ok([]),
-  'GET /api/v2/interface/vlans': () => ok([]),
-  'GET /api/v2/interface/bridges': () => ok([]),
+  'GET /api/v2/interface/vlans': () => ok({
+    items: [
+      { id: 'em1.10', if: 'em1', tag: 10, pcp: 0, descr: 'Servers' },
+      { id: 'em1.20', if: 'em1', tag: 20, pcp: 0, descr: 'Guests' },
+    ],
+  }),
+  'GET /api/v2/interface/bridges': () => ok({
+    items: [
+      { id: 'bridge0', members: ['em2', 'em3'], descr: 'LAN Bridge', stp: false, maxaddr: 2000, timeout: 1200 },
+    ],
+  }),
   'GET /api/v2/interface/laggs': () => ok({
     items: [
       { id: 'lagg0', members: ['em0', 'em1'], proto: 'lacp', descr: 'WAN LAGG', lacptimeout: 'fast' },
