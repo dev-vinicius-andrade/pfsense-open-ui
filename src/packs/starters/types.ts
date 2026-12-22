@@ -20,7 +20,7 @@ export interface PackPreferences {
     navPosition?: 'left' | 'right' | 'top' | 'bottom';
     fontFamily?: 'sans' | 'mono' | 'serif' | 'rounded';
     /** Outline of every panel card. */
-    panelShape?: 'rounded' | 'chamfer' | 'hex' | 'tab' | 'slant' | 'elbow' | 'leaf';
+    panelShape?: 'rounded' | 'chamfer' | 'hex' | 'tab' | 'slant' | 'elbow' | 'leaf' | 'arrow' | 'ticket' | 'scoop' | 'canopy' | 'steps';
     /** Global panel look; `borderRadius` also sets the corner radius of the whole theme. */
     panelDefaults?: PanelDefaults;
     /** Global component defaults, keyed `<pageId>:<panelId>` (see src/layout/globalComponentDefaults.ts). */

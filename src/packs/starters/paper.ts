@@ -40,7 +40,7 @@ export const PAPER_STARTER: StarterDefinition = {
     'with the navigation moved to the right-hand margin.',
   highlights: [
     'Navigation moves to a rail on the right',
-    'Paper theme (cream and ink), serif font, nearly square flat panels',
+    'Paper theme (cream and ink), serif font, flat panels shaped like tickets, with a round bite out of each side',
     'Dashboard as a page: verdict, numbers and interfaces in the wide column; links and services described in the narrow one',
     'Comfortable density',
   ],
@@ -59,6 +59,7 @@ export const PAPER_STARTER: StarterDefinition = {
         fontScale: 1.05,
         navPosition: 'right',
         fontFamily: 'serif',
+        panelShape: 'ticket',
         panelDefaults: { borderRadius: 2, shadowDepth: 0 },
       },
     },

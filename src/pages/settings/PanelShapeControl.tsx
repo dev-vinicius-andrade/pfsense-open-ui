@@ -26,7 +26,7 @@ export function PanelShapeControl() {
       </Box>
       <ToggleButtonGroup value={current} exclusive onChange={handleChange} aria-label="Panel shape" sx={{ mb: 4, flexWrap: 'wrap' }}>
         {PANEL_SHAPE_OPTIONS.map((option) => {
-          const style = panelShapeStyle(option.value);
+          const style = panelShapeStyle(option.value, 0.4);
           return (
             <Tooltip key={option.value} title={option.hint}>
               <ToggleButton value={option.value} aria-label={`${option.label} panels`} sx={{ textTransform: 'none', px: 2, gap: 1 }}>
@@ -39,6 +39,10 @@ export function PanelShapeControl() {
                     opacity: 0.8,
                     borderRadius: style.borderRadius ?? '3px',
                     clipPath: style.clipPath,
+                    maskImage: style.maskImage,
+                    WebkitMaskImage: style.maskImage,
+                    maskComposite: 'intersect',
+                    WebkitMaskComposite: 'source-in',
                   }}
                 />
                 {option.label}

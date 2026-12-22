@@ -47,7 +47,7 @@ export const TERMINAL_STARTER: StarterDefinition = {
     'dense columns of tables and lists under a text navigation bar.',
   highlights: [
     'Navigation moves to a bar under the header instead of the side rail',
-    'Phosphor green theme, monospace font, square corners and no shadows',
+    'Phosphor green theme, monospace font, square stepped (pixel-style) panel corners and no shadows',
     'Dashboard in three dense columns: links and states, interfaces over system stats, services over two custom counters (rules, devices on the LAN)',
     'Compact density, enterprise layout',
   ],
@@ -66,6 +66,7 @@ export const TERMINAL_STARTER: StarterDefinition = {
         fontScale: 0.95,
         navPosition: 'top',
         fontFamily: 'mono',
+        panelShape: 'steps',
         panelDefaults: { borderRadius: 0, shadowDepth: 0 },
       },
     },

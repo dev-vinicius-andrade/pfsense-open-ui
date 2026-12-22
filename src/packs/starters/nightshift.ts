@@ -44,6 +44,7 @@ export const NIGHTSHIFT_STARTER: StarterDefinition = {
     'Dashboard cut to health, key numbers, gateways and services, plus a custom CPU gauge that turns amber at 70% and red at 90%',
     'Large text (120%) and a mono typeface for numbers you read at a glance',
     'Navigation stays on the left rail',
+    'Panels with inverted, scooped corners',
   ],
   pack: {
     pack: {
@@ -60,6 +61,7 @@ export const NIGHTSHIFT_STARTER: StarterDefinition = {
         fontScale: 1.2,
         navPosition: 'left',
         fontFamily: 'mono',
+        panelShape: 'scoop',
         panelDefaults: { borderRadius: 8, shadowDepth: 0 },
       },
     },
