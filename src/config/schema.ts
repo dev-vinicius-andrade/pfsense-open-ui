@@ -72,9 +72,26 @@ export type PanelShape = z.infer<typeof panelShapeSchema>;
 export const sceneSchema = z.enum(['starfield', 'purple-door', 'pub']);
 export type SceneId = z.infer<typeof sceneSchema>;
 
-/** Text and scene of the sign-in screen. Every field is optional; a missing one keeps the plain default. */
+/** Scenes the sign-in screen can use: the built-in ones plus `image`, the user's own picture (`login.image`). */
+export const loginSceneSchema = z.enum([...sceneSchema.options, 'image']);
+export type LoginSceneId = z.infer<typeof loginSceneSchema>;
+
+/** `#rrggbb`. */
+export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a #rrggbb colour');
+
+/** An image the sign-in screen may show: a data URL of a raster image (what the uploader writes) or an http(s) / same-site path. No SVG, so it can never carry script. */
+export const loginImageSchema = z
+  .string()
+  .max(900_000)
+  .refine((v) => /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) || /^(https?:\/\/|\/)[^\s"'()<>]+$/.test(v), 'Use an uploaded image or an http(s) address');
+
+/** Text, scene, colour and picture of the sign-in screen. Every field is optional; a missing one keeps the plain default. */
 export const loginSchema = z.object({
-  scene: sceneSchema.optional(),
+  scene: loginSceneSchema.optional(),
+  /** Main colour of the scene: crawl and button (deep space), door (purple door), neon (corner pub). */
+  accent: hexColorSchema.optional(),
+  /** Picture behind the form when `scene` is `image`. */
+  image: loginImageSchema.optional(),
   title: z.string().max(60).optional(),
   subtitle: z.string().max(120).optional(),
   usernameLabel: z.string().max(30).optional(),

@@ -3,18 +3,25 @@ import { PlainScene } from './PlainLogin';
 import { PubScene } from './pub/PubScene';
 import { PurpleDoorScene } from './purpleDoor/PurpleDoorScene';
 import { StarfieldScene } from './starfield/StarfieldScene';
+import { ImageScene } from './image/ImageScene';
 import type { LoginSceneProps } from './types';
 
 /**
  * Draws the whole sign-in screen (at least the viewport's height, content centred) and places the
  * form block where the scene wants it. No scene draws the stock page in the app theme.
  */
-export function LoginScene({ scene, crawl, children }: LoginSceneProps) {
+export function LoginScene({ scene, accent, image, crawl, children }: LoginSceneProps) {
   switch (scene) {
     case 'starfield':
-      return <StarfieldScene crawl={crawl?.trim() ? crawl : DEFAULT_CRAWL}>{children}</StarfieldScene>;
+      return (
+        <StarfieldScene crawl={crawl?.trim() ? crawl : DEFAULT_CRAWL} accent={accent}>
+          {children}
+        </StarfieldScene>
+      );
+    case 'image':
+      return <ImageScene image={image}>{children}</ImageScene>;
     case 'purple-door':
-      return <PurpleDoorScene>{children}</PurpleDoorScene>;
+      return <PurpleDoorScene accent={accent}>{children}</PurpleDoorScene>;
     case 'pub':
       return <PubScene>{children}</PubScene>;
     default:
