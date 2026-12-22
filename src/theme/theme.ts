@@ -1,6 +1,6 @@
 import { createTheme, type Theme, type ThemeOptions } from '@mui/material/styles';
 import { lightPalette, darkPalette } from './palette';
-import { typography } from './typography';
+import { typography, resolveFontFamily, type FontFamily } from './typography';
 import { components } from './components';
 import { colorSchemes } from './schemes';
 import { getLayoutOverrides, type LayoutPresetConfig } from './presets';
@@ -83,6 +83,7 @@ export function getTheme(
   customLayoutOptions?: Partial<LayoutPresetConfig>,
   panelDefaults?: Partial<PanelDefaults>,
   customThemes?: CustomTheme[],
+  fontFamily?: FontFamily,
 ) {
   const resolvedScheme = schemeName ?? 'default-teal';
 
@@ -148,6 +149,7 @@ export function getTheme(
   const fontScale = layoutOverrides?.fontScale ?? layoutResult.spacing.fontScale ?? 1.0;
   const scaledTypography = {
     ...typography,
+    fontFamily: resolveFontFamily(fontFamily),
     fontSize: applyFontScale(14, fontScale),
   };
 

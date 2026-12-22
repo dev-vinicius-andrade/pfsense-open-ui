@@ -5,6 +5,7 @@ import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useConfigStore } from '@/stores/configStore';
 import { isLayoutViewsStorageKey } from '@/layout/layoutViews';
+import { IncludedFilesList } from './IncludedFilesList';
 
 const LAYOUT_PREFIX = 'pfsense-layout-';
 
@@ -70,6 +71,7 @@ export function TomlConfigTab() {
         Your current settings and page layouts as config.toml. Place this file on your pfSense
         appliance to make the configuration permanent.
       </Typography>
+      <IncludedFilesList />
       {error ? (
         <Alert severity="error">Could not generate TOML: {error}</Alert>
       ) : (

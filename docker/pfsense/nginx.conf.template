@@ -35,6 +35,14 @@ server {
         try_files $uri =404;
     }
 
+    # Files config.toml pulls in with `include` (config.d/*.toml): not cached either, and a missing
+    # file must be a real 404, not the SPA's index.html.
+    location ^~ /config.d/ {
+        default_type text/plain;
+        add_header Cache-Control "no-store";
+        try_files $uri =404;
+    }
+
     # Hashed build assets are immutable.
     location /assets/ {
         add_header Cache-Control "public, max-age=31536000, immutable";

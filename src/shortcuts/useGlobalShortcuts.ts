@@ -4,6 +4,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { useCanEditLayout } from '@/components/layout/useCanEditLayout';
 import { createShortcutHandler } from './keyboardShortcuts';
 import { useShortcutsStore } from './shortcutsStore';
+import { useShortcutBindingsStore } from './bindingsStore';
 
 interface GlobalShortcutOptions {
   openSearch: () => void;
@@ -16,6 +17,7 @@ export function useGlobalShortcuts({ openSearch, toggleNav }: GlobalShortcutOpti
   const navigate = useNavigate();
   const canEdit = useCanEditLayout();
   const setGoPending = useShortcutsStore((s) => s.setGoPending);
+  const setPendingPrefix = useShortcutsStore((s) => s.setPendingPrefix);
 
   const readCanEdit = useEffectEvent(() => canEdit);
   const goTo = useEffectEvent((path: string) => {
@@ -36,6 +38,9 @@ export function useGlobalShortcuts({ openSearch, toggleNav }: GlobalShortcutOpti
       toggleSidebar: () => runToggleNav(),
       navigate: (path) => goTo(path),
       onGoPendingChange: setGoPending,
+      onSequencePendingChange: setPendingPrefix,
+      // Read on every key, so a changed shortcut works at once.
+      getBindings: () => useShortcutBindingsStore.getState().effective,
     });
     window.addEventListener('keydown', handler.handleKeyDown);
     return () => {
@@ -43,5 +48,5 @@ export function useGlobalShortcuts({ openSearch, toggleNav }: GlobalShortcutOpti
       handler.dispose();
     };
     // Effect events always see the latest render and are not dependencies.
-  }, [setGoPending]);
+  }, [setGoPending, setPendingPrefix]);
 }

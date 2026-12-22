@@ -9,6 +9,10 @@ import { gruvboxDark } from './gruvbox-dark';
 import { solarizedDark } from './solarized-dark';
 import { oneDarkPro } from './one-dark-pro';
 import { githubDark } from './github-dark';
+import { phosphor } from './phosphor';
+import { paper } from './paper';
+import { synthwave } from './synthwave';
+import { amber } from './amber';
 
 export const colorSchemes: Record<string, ColorSchemeDefinition> = {
   'default-teal': defaultTeal,
@@ -21,6 +25,10 @@ export const colorSchemes: Record<string, ColorSchemeDefinition> = {
   'solarized-dark': solarizedDark,
   'one-dark-pro': oneDarkPro,
   'github-dark': githubDark,
+  'phosphor': phosphor,
+  'paper': paper,
+  'synthwave': synthwave,
+  'amber': amber,
 };
 
 export type { ColorSchemeDefinition };

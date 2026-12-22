@@ -96,9 +96,13 @@ export function ConfigWidgetRenderer({ widget }: ConfigWidgetRendererProps) {
     );
   }
 
-  const responseObj = typeof rawResponse === 'object' && !Array.isArray(rawResponse)
-    ? rawResponse as Record<string, unknown>
-    : { value: rawResponse };
+  // pfSense list endpoints return a bare array: its length is the number a stat card shows, and the
+  // rows stay available as `items` for the list and table displays.
+  const responseObj = Array.isArray(rawResponse)
+    ? { value: rawResponse.length, count: rawResponse.length, items: rawResponse }
+    : typeof rawResponse === 'object'
+      ? (rawResponse as Record<string, unknown>)
+      : { value: rawResponse };
 
   const mappedData = applyFieldMapping(responseObj, widget.fieldMapping, dataSource.defaultFieldMapping);
   const DisplayComponent = getDisplayComponent(widget.displayType);

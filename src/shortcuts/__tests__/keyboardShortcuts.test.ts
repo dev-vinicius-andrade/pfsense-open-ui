@@ -8,6 +8,7 @@ import {
   type ShortcutHandler,
 } from '../keyboardShortcuts';
 import { SHORTCUTS_DISABLED_KEY, useShortcutsStore } from '../shortcutsStore';
+import { DEFAULT_BINDINGS, GO_PREFIX_ID, resolveBindings, type BindingOverrides } from '../shortcutDefinitions';
 
 function makeActions(overrides: Partial<ShortcutActions> = {}) {
   return {
@@ -198,6 +199,93 @@ describe('global shortcuts', () => {
     expect(actions.openHelp).not.toHaveBeenCalled();
     expect(actions.navigate).not.toHaveBeenCalled();
     expect(actions.toggleEdit).not.toHaveBeenCalled();
+  });
+});
+
+describe('remapped shortcuts', () => {
+  const withOverrides = (overrides: BindingOverrides, extra: Partial<ShortcutActions> = {}) =>
+    makeActions({ getBindings: () => resolveBindings(overrides), ...extra });
+
+  it('a remapped key fires and the old one no longer does', () => {
+    const actions = withOverrides({ toggleEdit: 'x', search: 'mod+j' });
+    handler = createShortcutHandler(actions);
+    press('e');
+    expect(actions.toggleEdit).not.toHaveBeenCalled();
+    press('x');
+    expect(actions.toggleEdit).toHaveBeenCalledTimes(1);
+    press('/');
+    expect(actions.openSearch).not.toHaveBeenCalled();
+    const combo = press('j', { ctrlKey: true });
+    expect(actions.openSearch).toHaveBeenCalledTimes(1);
+    expect(combo.defaultPrevented).toBe(true);
+  });
+
+  it('a changed go-to prefix and target letter drive the sequences', () => {
+    const onSequencePendingChange = vi.fn();
+    const actions = withOverrides({ [GO_PREFIX_ID]: 'h', 'go.nat': 'h x' }, { onSequencePendingChange });
+    handler = createShortcutHandler(actions);
+    press('g');
+    press('d');
+    expect(actions.navigate).not.toHaveBeenCalled();
+    press('h');
+    expect(onSequencePendingChange).toHaveBeenLastCalledWith('h');
+    press('d');
+    expect(actions.navigate).toHaveBeenLastCalledWith('/dashboard');
+    expect(onSequencePendingChange).toHaveBeenLastCalledWith(null);
+    press('h');
+    press('n');
+    expect(actions.navigate).toHaveBeenCalledTimes(1);
+    press('h');
+    press('x');
+    expect(actions.navigate).toHaveBeenLastCalledWith('/nat');
+  });
+
+  it('any action can be a two-step sequence or a modifier combo', () => {
+    const actions = withOverrides({ help: 'g h', toggleNav: 'alt+b' });
+    handler = createShortcutHandler(actions);
+    press('?', { shiftKey: true });
+    expect(actions.openHelp).not.toHaveBeenCalled();
+    press('g');
+    press('h');
+    expect(actions.openHelp).toHaveBeenCalledTimes(1);
+    press('[');
+    press('b', { altKey: true });
+    expect(actions.toggleSidebar).toHaveBeenCalledTimes(1);
+  });
+
+  it('Shift on the way to a shifted second key does not cancel the sequence', () => {
+    const actions = withOverrides({ help: 'g ?' });
+    handler = createShortcutHandler(actions);
+    press('g');
+    press('Shift', { shiftKey: true });
+    press('?', { shiftKey: true });
+    expect(actions.openHelp).toHaveBeenCalledTimes(1);
+  });
+
+  it('an unbound shortcut does nothing; combos still respect inputs and the off switch', () => {
+    const actions = withOverrides({ search: null, toggleNav: 'mod+b' });
+    handler = createShortcutHandler(actions);
+    press('/');
+    expect(actions.openSearch).not.toHaveBeenCalled();
+    const input = document.createElement('input');
+    document.body.append(input);
+    press('b', { ctrlKey: true }, input);
+    expect(actions.toggleSidebar).not.toHaveBeenCalled();
+    press('b', { ctrlKey: true });
+    expect(actions.toggleSidebar).toHaveBeenCalledTimes(1);
+  });
+
+  it('a palette binding that is not a Ctrl/Cmd chord is handled here, like other shortcuts', () => {
+    const actions = withOverrides({ searchPalette: 'k' });
+    handler = createShortcutHandler(actions);
+    press('k');
+    expect(actions.openSearch).toHaveBeenCalledTimes(1);
+    // With the default Ctrl/Cmd+K the palette handles it itself.
+    const defaults = makeActions({ getBindings: () => DEFAULT_BINDINGS });
+    handler.dispose();
+    handler = createShortcutHandler(defaults);
+    press('k', { ctrlKey: true });
+    expect(defaults.openSearch).not.toHaveBeenCalled();
   });
 });
 

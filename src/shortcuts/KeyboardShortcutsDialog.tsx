@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -10,43 +11,24 @@ import {
   Snackbar,
   Typography,
 } from '@mui/material';
-import { GO_TARGETS, shortcutGroups } from './keyboardShortcuts';
+import { shortcutGroups } from './keyboardShortcuts';
 import { useShortcutsStore } from './shortcutsStore';
+import { useShortcutBindingsStore } from './bindingsStore';
+import { bindingSteps, chordLabels, formatBinding, isMacPlatform, parseChord } from './bindings';
+import { GO_PREFIX_ID, KEYBOARD_SETTINGS_PATH, SEARCH_PALETTE_ID, isAlwaysOnPaletteBinding } from './shortcutDefinitions';
+import { BindingChips, Key } from './ShortcutKeys';
 
-const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
-const MOD_KEY = isMac ? '⌘' : 'Ctrl';
+const MAC = isMacPlatform();
 
-function Key({ children }: { children: string }) {
-  return (
-    <Box
-      component="kbd"
-      sx={{
-        display: 'inline-block',
-        minWidth: 22,
-        px: 0.75,
-        py: 0.125,
-        borderRadius: 0.75,
-        border: '1px solid',
-        borderColor: 'divider',
-        bgcolor: 'action.hover',
-        fontFamily: 'monospace',
-        fontSize: '0.75rem',
-        lineHeight: 1.6,
-        textAlign: 'center',
-      }}
-    >
-      {children}
-    </Box>
-  );
-}
-
-/** Lists every shortcut; the only place to turn single-key shortcuts off and on. */
+/** Lists every shortcut with its keys in effect; turns single-key shortcuts off and on. */
 export function KeyboardShortcutsDialog() {
   const open = useShortcutsStore((s) => s.dialogOpen);
   const enabled = useShortcutsStore((s) => s.enabled);
   const setOpen = useShortcutsStore((s) => s.setDialogOpen);
   const setEnabled = useShortcutsStore((s) => s.setEnabled);
+  const bindings = useShortcutBindingsStore((s) => s.effective);
   const close = () => setOpen(false);
+  const palette = bindings[SEARCH_PALETTE_ID];
 
   return (
     <Dialog open={open} onClose={close} maxWidth="xs" fullWidth aria-labelledby="keyboard-shortcuts-title">
@@ -54,28 +36,31 @@ export function KeyboardShortcutsDialog() {
       <DialogContent dividers>
         {!enabled && (
           <Alert severity="info" sx={{ mb: 2 }}>
-            Shortcuts are off. {MOD_KEY}+K search still works.
+            {palette && isAlwaysOnPaletteBinding(palette)
+              ? `Shortcuts are off. ${formatBinding(palette, MAC)} search still works.`
+              : 'Shortcuts are off.'}
           </Alert>
         )}
-        {shortcutGroups(MOD_KEY).map((group) => (
+        {shortcutGroups(bindings).map((group) => (
           <Box key={group.title} component="section" sx={{ mb: 2, '&:last-of-type': { mb: 0 } }}>
             <Typography variant="overline" component="h3" color="text.secondary" sx={{ lineHeight: 2 }}>
               {group.title}
             </Typography>
-            <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: '7.5rem 1fr' /* same key column in every group */, columnGap: 2, rowGap: 0.75 }}>
+            <Box
+              component="dl"
+              sx={{
+                m: 0,
+                display: 'grid',
+                // Same key column in every group; wider when a binding needs it.
+                gridTemplateColumns: 'minmax(7.5rem, max-content) 1fr',
+                columnGap: 2,
+                rowGap: 0.75,
+              }}
+            >
               {group.shortcuts.map((s) => (
-                <Fragment key={`${s.keys.join('+')}-${s.description}`}>
-                  <Box component="dt" sx={{ display: 'flex', gap: 0.5, alignItems: 'center', whiteSpace: 'nowrap' }}>
-                    {s.keys.map((k, i) => (
-                      <Fragment key={k + i}>
-                        {i > 0 && (
-                          <Typography component="span" variant="caption" color="text.secondary">
-                            {group.sequence ? 'then' : '+'}
-                          </Typography>
-                        )}
-                        <Key>{k}</Key>
-                      </Fragment>
-                    ))}
+                <Fragment key={s.id ?? s.description}>
+                  <Box component="dt" sx={{ display: 'flex', alignItems: 'center' }}>
+                    <BindingChips binding={s.binding} mac={MAC} />
                   </Box>
                   <Box component="dd" sx={{ m: 0, alignSelf: 'center' }}>
                     <Typography variant="body2">{s.description}</Typography>
@@ -90,26 +75,47 @@ export function KeyboardShortcutsDialog() {
         <Button onClick={() => setEnabled(!enabled)} color={enabled ? 'inherit' : 'primary'}>
           {enabled ? 'Turn shortcuts off' : 'Turn shortcuts on'}
         </Button>
-        <Button onClick={close} variant="contained">
-          Close
-        </Button>
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button component={RouterLink} to={KEYBOARD_SETTINGS_PATH} onClick={close}>
+            Customize…
+          </Button>
+          <Button onClick={close} variant="contained">
+            Close
+          </Button>
+        </Box>
       </DialogActions>
     </Dialog>
   );
 }
 
-const GO_KEYS = GO_TARGETS.map((t) => t.key).join(' ');
+/** A chord in the short form the hint uses: bare letters stay lower case (`g`, `d`). */
+function compactChord(chord: string): string {
+  const parsed = parseChord(chord);
+  if (parsed && !parsed.mod && !parsed.alt && !parsed.shift && parsed.key.length === 1) return parsed.key;
+  return chordLabels(chord, MAC).join('+');
+}
 
-/** Small bottom-left hint while `g` waits for its second key. */
+/** Small bottom-left hint while a sequence prefix (`g`) waits for its second key. */
 export function GoShortcutHint() {
   const pending = useShortcutsStore((s) => s.goPending);
+  const pendingPrefix = useShortcutsStore((s) => s.pendingPrefix);
+  const bindings = useShortcutBindingsStore((s) => s.effective);
+  const prefix = pendingPrefix ?? bindings[GO_PREFIX_ID];
+  const seconds = prefix
+    ? Object.values(bindings).flatMap((binding) => {
+        if (!binding) return [];
+        const steps = bindingSteps(binding);
+        return steps.length > 1 && steps[0] === prefix ? [compactChord(steps[1])] : [];
+      })
+    : [];
   return (
     <Snackbar
-      open={pending}
+      open={pending && prefix !== null}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
       message={
         <span>
-          <Key>g</Key>… then <Box component="span" sx={{ fontFamily: 'monospace' }}>{GO_KEYS}</Box>
+          <Key>{prefix ? compactChord(prefix) : ''}</Key>… then{' '}
+          <Box component="span" sx={{ fontFamily: 'monospace' }}>{seconds.join(' ')}</Box>
         </span>
       }
       slotProps={{ content: { sx: { minWidth: 0 } } }}

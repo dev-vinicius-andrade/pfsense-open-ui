@@ -70,7 +70,7 @@ Routing uses the URL hash (`/ui/#/dashboard`), so deep links and reloads work wi
 
 | Task | Command |
 |---|---|
-| Upgrade | run the install command again (your `config.toml` is kept) |
+| Upgrade | run the install command again (your `config.toml` and `config.d/` are kept) |
 | Pin a version | `... \| sh -s -- --version v1.2.0` |
 | Other folder | `... \| sh -s -- --dir myui` (served at `/myui/`) |
 | Status | `sh install.sh status` |
@@ -84,6 +84,51 @@ Verified on pfSense CE 2.9.2 with REST API 2.11.1.
 Why not a `pfSense-pkg-*` package? A real package needs a hosted, signed pkg repository to appear in
 System > Package Manager, which is a lot of infrastructure for a folder of static files. The script gives
 the same result (install, upgrade, uninstall) with nothing to host but GitHub Releases.
+
+### Splitting config.toml
+
+`config.toml` (in the install folder, e.g. `/usr/local/www/ui/`) is the administrator's base
+configuration. It can pull in other TOML files, so one big file can be split by section:
+
+```toml
+# /usr/local/www/ui/config.toml (include must come before the first [table])
+include = ["config.d/theme.toml", "config.d/pages.toml", "config.d/widgets.toml"]
+
+[defaults]
+landingPage = "/dashboard"
+```
+
+- Paths are relative to the including file, end in `.toml`, and stay under the install folder: no
+  `..`, no URLs, no absolute paths, no backslashes. Included files can include others (3 levels deep,
+  16 files in all; a cycle is skipped).
+- Files apply in the listed order, then the including file on top, so `config.toml` always wins.
+  Tables merge key by key. Lists of entries with an `id` (`customPages`, `customThemes`,
+  `dashboard.customWidgets`, `menu.customItems`, ...) merge by id: the same id is replaced, new ids are
+  added. Any other list or value is replaced.
+- A missing, unreadable, non-TOML or oversize (over 256 KiB) file is skipped and the rest still loads.
+  If the merged result is not a valid configuration, the offending includes are dropped. UI Preferences >
+  Config (TOML) lists every included file with its status.
+- The installer keeps `config.d/` across upgrades, like `config.toml`.
+
+Example section files (any top-level section can live in its own file):
+
+```toml
+# config.d/keybinds.toml  - shortcut ids are listed in UI Preferences > Keyboard shortcuts
+[shortcuts.bindings]
+search = "mod+j"        # Ctrl/Cmd+J opens search
+toggleNav = ""          # an empty string removes a shortcut
+"go.prefix" = "space"   # go-to sequences start with Space instead of g
+
+# config.d/widgets.toml
+[[dashboard.customWidgets]]
+id = "wan-cpu"
+type = "config"
+title = "CPU pressure"
+dataSource = "system-cpu"
+displayType = "gauge"
+```
+
+Users can still change their own shortcuts in UI Preferences; their choices win over the file.
 
 ### Build the bundle yourself
 

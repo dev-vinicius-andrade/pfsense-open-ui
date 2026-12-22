@@ -1,4 +1,7 @@
 import { useEffect, useCallback, useState } from 'react';
+import { matchesChord } from '@/shortcuts/bindings';
+import { useShortcutBindingsStore } from '@/shortcuts/bindingsStore';
+import { SEARCH_PALETTE_ID, isAlwaysOnPaletteBinding } from '@/shortcuts/shortcutDefinitions';
 
 export function useCommandPalette() {
   const [open, setOpen] = useState(false);
@@ -17,8 +20,11 @@ export function useCommandPalette() {
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      const isModK = (event.metaKey || event.ctrlKey) && event.key === 'k';
-      if (!isModK) return;
+      // Ctrl/Cmd+K by default; the user can rebind it. A Ctrl/Cmd chord works everywhere, even
+      // while typing and with shortcuts off. Any other binding is a normal shortcut, handled by
+      // useGlobalShortcuts.
+      const binding = useShortcutBindingsStore.getState().effective[SEARCH_PALETTE_ID];
+      if (!binding || !isAlwaysOnPaletteBinding(binding) || !matchesChord(event, binding)) return;
 
       event.preventDefault();
       setOpen((prev) => !prev);

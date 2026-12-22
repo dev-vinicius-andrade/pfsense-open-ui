@@ -2,6 +2,14 @@
 # Edit this file to customize the UI appearance, layout, and navigation.
 # Changes require a page reload to take effect.
 
+# Splitting this file: pull other TOML files in with `include` (it must come before the first
+# [table] header). Paths are relative to this file, end in .toml, and stay in this folder or below
+# (no "..", no URLs). Files are applied in the listed order, then this file on top, so this file wins.
+# Tables merge key by key; lists of entries with an `id` (customPages, dashboard.customWidgets,
+# menu.customItems, ...) merge by id; any other list or value is replaced. A missing or broken file is
+# skipped (see UI Preferences > Config (TOML)), the rest still loads. Up to 16 files, nested 3 levels deep.
+# include = ["config.d/theme.toml", "config.d/pages.toml", "config.d/widgets.toml"]
+
 [theme]
 # Color scheme: default-teal, dracula, catppuccin-mocha, catppuccin-latte,
 # tokyo-night, nord, gruvbox-dark, solarized-dark, one-dark-pro, github-dark

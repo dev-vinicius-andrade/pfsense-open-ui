@@ -3,66 +3,52 @@
  * `createShortcutHandler` returns a keydown listener plus a `dispose` that clears the
  * pending `g` timer.
  */
+import { bindingSteps, chordFromEvent, chordToString } from './bindings';
+import {
+  DEFAULT_BINDINGS,
+  SEARCH_PALETTE_ID,
+  SHORTCUT_DEFINITIONS,
+  SHORTCUT_GROUP_TITLES,
+  getShortcutDefinition,
+  isAlwaysOnPaletteBinding,
+  type EffectiveBindings,
+  type ShortcutGroupId,
+} from './shortcutDefinitions';
 
-/** How long `g` waits for its second key. */
+
+/** How long the go-to prefix (`g`) waits for its second key. */
 export const GO_WINDOW_MS = 2000;
 
-export interface GoTarget {
-  key: string;
-  label: string;
-  path: string;
-}
-
-/** `g` then one of these keys navigates. Paths are the built-in routes (see navConfig). */
-export const GO_TARGETS: GoTarget[] = [
-  { key: 'd', label: 'Dashboard', path: '/dashboard' },
-  { key: 'f', label: 'Firewall', path: '/firewall' },
-  { key: 'n', label: 'NAT', path: '/nat' },
-  { key: 'i', label: 'Interfaces', path: '/interfaces' },
-  { key: 'v', label: 'VPN', path: '/vpn' },
-  { key: 's', label: 'Services', path: '/services' },
-  { key: 'm', label: 'Monitoring', path: '/monitoring' },
-  { key: 'y', label: 'System', path: '/system' },
-  { key: 'p', label: 'UI Preferences', path: '/ui-preferences' },
-];
+// Definitions live with the binding model; re-exported for existing imports.
+export { GO_TARGETS, type GoTarget } from './shortcutDefinitions';
 
 export interface ShortcutListEntry {
-  keys: string[];
+  /** Shortcut id; absent for fixed keys that cannot be changed (Esc). */
+  id?: string;
+  /** Canonical binding (`mod+k`, `g d`), or null when the shortcut has no keys. */
+  binding: string | null;
   description: string;
 }
 
 export interface ShortcutGroup {
   title: string;
-  /** Keys are pressed one after another (`G` then `D`), not together. */
-  sequence?: boolean;
   shortcuts: ShortcutListEntry[];
 }
 
-/** What the "Keyboard shortcuts" dialog lists. `modKey` is "Ctrl" or "⌘". */
-export function shortcutGroups(modKey: string): ShortcutGroup[] {
-  return [
-    {
-      title: 'General',
-      shortcuts: [
-        { keys: ['?'], description: 'Show keyboard shortcuts' },
-        { keys: ['/'], description: 'Search pages and settings' },
-        { keys: [modKey, 'K'], description: 'Search pages and settings' },
-        { keys: ['['], description: 'Collapse or expand the sidebar' },
-      ],
-    },
-    {
-      title: 'Customize',
-      shortcuts: [
-        { keys: ['E'], description: 'Start or finish customizing this page' },
-        { keys: ['Esc'], description: 'Finish customizing' },
-      ],
-    },
-    {
-      title: 'Go to',
-      sequence: true,
-      shortcuts: GO_TARGETS.map((t) => ({ keys: ['G', t.key.toUpperCase()], description: t.label })),
-    },
-  ];
+/** What the "Keyboard shortcuts" dialog lists, with the bindings in effect. */
+export function shortcutGroups(bindings: EffectiveBindings = DEFAULT_BINDINGS): ShortcutGroup[] {
+  const groups = (Object.keys(SHORTCUT_GROUP_TITLES) as ShortcutGroupId[]).map((groupId) => ({
+    title: SHORTCUT_GROUP_TITLES[groupId],
+    shortcuts: SHORTCUT_DEFINITIONS.filter((d) => d.group === groupId && d.kind === 'action').map(
+      (d): ShortcutListEntry => ({ id: d.id, binding: bindings[d.id] ?? null, description: d.label }),
+    ),
+  }));
+  // Esc always finishes customizing; it cannot be rebound.
+  groups.find((g) => g.title === SHORTCUT_GROUP_TITLES.customize)?.shortcuts.push({
+    binding: 'escape',
+    description: 'Finish customizing',
+  });
+  return groups;
 }
 
 /** True when keys typed at this element are text input, not commands. */
@@ -107,8 +93,12 @@ export interface ShortcutActions {
   openHelp: () => void;
   toggleSidebar: () => void;
   navigate: (path: string) => void;
-  /** Called with true when `g` starts waiting, false when it ends (key, timeout, cancel). */
+  /** Called with true when a sequence prefix (`g`) starts waiting, false when it ends (key, timeout, cancel). */
   onGoPendingChange?: (pending: boolean) => void;
+  /** The canonical prefix chord while a sequence waits for its second key, null when it ends. */
+  onSequencePendingChange?: (prefix: string | null) => void;
+  /** Bindings in effect (user overrides over defaults). Defaults when omitted. */
+  getBindings?: () => EffectiveBindings;
   /** Overridable for tests. */
   isModalOpen?: () => boolean;
 }
@@ -120,31 +110,66 @@ export interface ShortcutHandler {
 
 export function createShortcutHandler(actions: ShortcutActions): ShortcutHandler {
   let goTimer: ReturnType<typeof setTimeout> | null = null;
+  let pendingPrefix: string | null = null;
   const modalOpen = actions.isModalOpen ?? (() => isModalOpen());
+  const readBindings = actions.getBindings ?? (() => DEFAULT_BINDINGS);
+
+  const clearPending = () => {
+    goTimer = null;
+    pendingPrefix = null;
+    actions.onGoPendingChange?.(false);
+    actions.onSequencePendingChange?.(null);
+  };
 
   const endGo = () => {
     if (goTimer === null) return;
     clearTimeout(goTimer);
-    goTimer = null;
-    actions.onGoPendingChange?.(false);
+    clearPending();
   };
 
-  const startGo = () => {
+  const startGo = (prefix: string) => {
     endGo();
-    goTimer = setTimeout(() => {
-      goTimer = null;
-      actions.onGoPendingChange?.(false);
-    }, GO_WINDOW_MS);
+    goTimer = setTimeout(clearPending, GO_WINDOW_MS);
+    pendingPrefix = prefix;
     actions.onGoPendingChange?.(true);
+    actions.onSequencePendingChange?.(prefix);
+  };
+
+  /** Runs the shortcut; false when it does not apply here (the key is then left alone). */
+  const run = (id: string, bindings: EffectiveBindings): boolean => {
+    switch (id) {
+      case 'help':
+        actions.openHelp();
+        return true;
+      case 'search':
+        actions.openSearch();
+        return true;
+      case SEARCH_PALETTE_ID:
+        // A Ctrl/Cmd chord is handled by the search palette itself (see useCommandPalette).
+        if (isAlwaysOnPaletteBinding(bindings[id])) return false;
+        actions.openSearch();
+        return true;
+      case 'toggleNav':
+        actions.toggleSidebar();
+        return true;
+      case 'toggleEdit':
+        if (!actions.canEdit()) return false;
+        actions.toggleEdit();
+        return true;
+      default: {
+        const path = getShortcutDefinition(id)?.path;
+        if (!path) return false;
+        actions.navigate(path);
+        return true;
+      }
+    }
   };
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.defaultPrevented || event.isComposing) return;
-    // Ctrl/Cmd/Alt combinations belong to the browser and to other handlers (Ctrl+K, Ctrl+Z).
-    if (event.ctrlKey || event.metaKey || event.altKey) {
-      endGo();
-      return;
-    }
+    const chord = chordFromEvent(event);
+    // A modifier on its own (Shift on the way to `?`) neither acts nor cancels a pending `g`.
+    if (!chord) return;
     if (!actions.isEnabled()) {
       endGo();
       return;
@@ -155,48 +180,40 @@ export function createShortcutHandler(actions: ShortcutActions): ShortcutHandler
     }
     if (event.repeat) return;
 
-    const { key } = event;
+    const pressed = chordToString(chord);
+    const bindings = readBindings();
+    const actionIds = SHORTCUT_DEFINITIONS.filter((d) => d.kind === 'action' && bindings[d.id]).map((d) => d.id);
 
     if (goTimer !== null) {
+      const prefix = pendingPrefix;
       endGo();
-      const target = GO_TARGETS.find((t) => t.key === key);
-      if (target) {
-        event.preventDefault();
-        actions.navigate(target.path);
-      }
-      // Any other key just cancels the pending `g`.
+      const sequence = `${prefix} ${pressed}`;
+      const id = actionIds.find((candidate) => bindings[candidate] === sequence);
+      if (id && run(id, bindings)) event.preventDefault();
+      // Any other key just cancels the pending prefix.
       return;
     }
 
-    switch (key) {
-      case 'g':
-        event.preventDefault();
-        startGo();
-        return;
-      case '?':
-        event.preventDefault();
-        actions.openHelp();
-        return;
-      case '/':
-        event.preventDefault();
-        actions.openSearch();
-        return;
-      case '[':
-        event.preventDefault();
-        actions.toggleSidebar();
-        return;
-      case 'e':
-        if (!actions.canEdit()) return;
-        event.preventDefault();
-        actions.toggleEdit();
-        return;
-      case 'Escape':
-        if (!actions.isEditing()) return;
-        event.preventDefault();
-        actions.leaveEdit();
-        return;
-      default:
-        return;
+    const single = actionIds.find((candidate) => bindings[candidate] === pressed);
+    if (single) {
+      if (run(single, bindings)) event.preventDefault();
+      return;
+    }
+
+    const startsSequence = actionIds.some((candidate) => {
+      const steps = bindingSteps(bindings[candidate]!);
+      return steps.length > 1 && steps[0] === pressed;
+    });
+    if (startsSequence) {
+      event.preventDefault();
+      startGo(pressed);
+      return;
+    }
+
+    // Esc always finishes customizing (it cannot be rebound).
+    if (pressed === 'escape' && actions.isEditing()) {
+      event.preventDefault();
+      actions.leaveEdit();
     }
   };
 

@@ -1,14 +1,19 @@
 import { z } from 'zod';
 import {
   customPageSchema,
+  customWidgetSchema,
+  fontFamilySchema,
   fontScaleSchema,
   layoutDensitySchema,
   layoutPresetSchema,
+  navPositionSchema,
+  panelDefaultsSchema,
   tabOrientationSchema,
 } from '@/config/schema';
 import { CUSTOM_PAGE_PREFIX, PACK_FORMAT_VERSION } from '@/layout/contracts';
 import { MAX_VIEW_NAME_LENGTH } from '@/layout/layoutViews';
 
+export const MAX_WIDGETS_PER_PACK = 20;
 export const MAX_PACK_BYTES = 512 * 1024;
 export const MAX_PAGES_PER_PACK = 100;
 export const MAX_PANELS_PER_PAGE = 200;
@@ -64,6 +69,9 @@ export const packPreferencesSchema = z.object({
       density: layoutDensitySchema.optional(),
       fontScale: fontScaleSchema.optional(),
       tabOrientation: tabOrientationSchema.optional(),
+      navPosition: navPositionSchema.optional(),
+      fontFamily: fontFamilySchema.optional(),
+      panelDefaults: panelDefaultsSchema.optional(),
       componentConfigs: z
         .record(z.string().min(1).max(200), z.record(z.string().max(128), z.unknown()))
         .refine((c) => Object.keys(c).length <= MAX_COMPONENT_CONFIG_KEYS, {
@@ -114,6 +122,8 @@ export const packSchema = z.object({
     description: z.string().max(500).optional(),
   }),
   customPages: z.array(customPageSchema).max(MAX_PAGES_PER_PACK).optional(),
+  /** Custom widgets the layouts place as `widget:<id>` instances. */
+  widgets: z.array(customWidgetSchema).max(MAX_WIDGETS_PER_PACK).optional(),
   layouts: z
     .record(z.string().regex(PAGE_ID_PATTERN, 'invalid page id'), pageLayoutSchema)
     .refine((layouts) => Object.keys(layouts).length <= MAX_PAGES_PER_PACK, {
