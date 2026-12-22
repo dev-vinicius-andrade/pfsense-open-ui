@@ -8,6 +8,9 @@ const NEW_SCHEMES: Record<string, 'light' | 'dark'> = {
   paper: 'light',
   synthwave: 'dark',
   amber: 'dark',
+  bridge: 'dark',
+  reactor: 'dark',
+  hangar: 'light',
 };
 
 /** WCAG 2.x relative luminance of a #rrggbb colour. */

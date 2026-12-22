@@ -30,6 +30,7 @@ import type { PanelDefinition, PanelLayout, PageLayout } from './types';
 import { resolvePanelStyle } from './resolvePanelStyles';
 import { useConfigStore } from '@/stores/configStore';
 import { withGlobalComponentDefaults } from './globalComponentDefaults';
+import { panelShapeStyle } from './panelShape';
 import { usePanelInstanceCommands } from './panelInstanceCommands';
 import { isInstanceId } from './panelInstances';
 import { touchTargetsSx } from './touchTargets';
@@ -105,6 +106,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   onPanelLayoutChange,
 }: PanelWrapperProps) {
   const globalDefaults = useConfigStore((s) => s.config.layout.componentConfigs);
+  const panelShape = useConfigStore((s) => s.config.layout.panelShape);
   const instanceCommands = usePanelInstanceCommands();
   const isInstance = isInstanceId(definition.id);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
@@ -294,8 +296,19 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   // Resolve new WP-1 style fields with full fallback chain
   const resolvedStyle = resolvePanelStyle(layout, definition);
 
+  const shape = panelShapeStyle(panelShape);
+
   return (
-    <Box ref={wrapperRef} sx={{ position: 'relative', height: '100%', width: '100%' }}>
+    <Box
+      ref={wrapperRef}
+      sx={{
+        position: 'relative',
+        height: '100%',
+        width: '100%',
+        // A clipped card has no outline on its cut edges: a thin glow follows the clipped shape instead.
+        ...(shape.clipped ? { filter: (t) => `drop-shadow(0 0 1px ${t.palette.primary.main})` } : {}),
+      }}
+    >
       <Paper
         elevation={resolvedStyle.shadowDepth}
         sx={{
@@ -308,7 +321,9 @@ export const PanelWrapper = React.memo(function PanelWrapper({
             activeResize != null
               ? 'secondary.main'
               : effectiveBorderColor ?? (isEditMode ? 'primary.main' : 'divider'),
-          borderRadius: effectiveBorderRadius != null ? `${effectiveBorderRadius}px` : 1,
+          borderRadius:
+            shape.borderRadius ?? (effectiveBorderRadius != null ? `${effectiveBorderRadius}px` : 1),
+          ...(shape.clipPath ? { clipPath: shape.clipPath } : {}),
           bgcolor: effectiveBgColor ?? undefined,
           opacity: resolvedStyle.opacity,
           transition: 'border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease',

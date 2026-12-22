@@ -351,3 +351,10 @@ npm run lint         # oxlint
 - **Pack widgets:** a pack may carry `widgets` (custom widgets, max 20); `applyPack` adds them by id (same id updated, others kept) and layouts place them as `widget:<id>` instances. Shipped set: `src/packs/starters/widgets.ts` (config widgets). `ConfigWidgetRenderer` now turns a bare-array response into `value`/`count`/`items` (stat cards showed NaN).
 - **Keybinds:** every shortcut is rebindable (`src/shortcuts/bindings.ts`, `shortcutDefinitions.ts`, `bindingsStore.ts`; editor in UI Preferences > Keyboard shortcuts). User changes live in `pfsense-shortcuts-bindings`; the admin base comes from `[shortcuts.bindings]` in config.toml (or an include), empty string = unbound. Order: defaults < config.toml < user.
 - Known: packs/exports still do not carry shortcuts; the Ctrl+K hint in the top bar and search placeholder is hard-coded; a widget placed by a pack is not removed when another pack replaces it (widgets are only added).
+
+## Starship starters and panel shapes (2026-12-22)
+
+- Starters `bridge` (peach/lavender, rounded font, elbow panels, menu renamed to ship systems, Tactical page), `reactor` (cyan on navy, hex panels, three gauge widgets, Engineering deck tab page, right rail) and `hangar` (light, tab-cut panels, counter strip, top bar). New schemes `bridge`, `reactor`, `hangar`. Ship-named widgets live in `SHIP_WIDGETS` (`src/packs/starters/widgets.ts`).
+- `layout.panelShape` (`rounded|chamfer|hex|tab|slant|elbow|leaf`): global panel outline. Cut shapes use `clip-path` plus a thin glow in place of the clipped border; elbow and leaf are uneven radii. Rendered in `PanelWrapper` via `src/layout/panelShape.ts`; set in UI Preferences > Theme or by a pack (`preferences.layout.panelShape`).
+- Fix: `App.tsx` now passes `layout.panelDefaults` to `getTheme`, so global corner radius and shadow depth actually apply (before, starters that set them had no visible effect).
+- Limits: shapes apply to every panel, no per-panel shape; the clipped edge glow uses the primary colour; applying a starter keeps menu labels from an earlier one unless it sets its own.
