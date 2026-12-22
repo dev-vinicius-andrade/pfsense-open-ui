@@ -307,9 +307,17 @@ npm run lint         # oxlint
 
 - CPU on the real API is derived from the 1-minute load average / `cpu_count` (the API's own `cpu_usage` reads ~100% idle). Not a health rule (spiky).
 - Customize button (header), labelled edit toolbar (Arrange group, Add widget, Undo/Redo/Cancel/Done), docked inspector, edit sessions are drafts (`useEditHistory`, Ctrl+Z).
-- Add-widget gallery lists panels of the current page only. **Gap:** custom widgets from Settings > Custom Widgets render nowhere (their caller was deleted with the old dashboard) and panels have a single instance per id, so "add a second copy"/"place a custom widget" needs an instance system. Next big item.
+- Add-widget gallery (`AddPanelDrawer`): hidden/visible panels of the page, "Your widgets" (custom widgets) and "More panels" (every catalog panel, grouped by source page via `pageTitles.ts`); one search and category filter for all sections. Adding places a panel instance (`usePanelInstanceCommands().addInstance`, one undo step); instances show Remove in the panel chrome and "Remove this copy" in the inspector. Custom pages get Customize and an "Add your first widget" empty state; `LayoutBuilder` renders the edit toolbar and gallery on an empty page too.
 - Views: named layouts per page (`layoutViews.ts`, Views menu above the canvas).
 - Settings > Dashboard lists the real panels (`panelOrder.ts`); `dashboard.widgets` config key removed (old values still parse).
 - VPN is route-backed tabs (/vpn/wireguard|openvpn|ipsec, page ids `vpn-<tab>`). NAT is NOT route-backed (one canvas for nat/*).
 - Custom pages: user-chosen slug (/p/<slug>), optional placement under VPN or Firewall. Service tiles link to their page (`serviceRoutes.ts`).
 - Sidebar rail icons centred; enterprise preset no longer offsets content twice (rail is `fixed`, content margin = collapsed width, hover overlays).
+
+## Widget instances + persona starters (2026-12-21)
+
+- **Instances:** `PageLayout.instances` holds extra panels on a page: custom widgets (`widget:<id>`) and copies of any built-in (`<pageId>:<panelId>`). Code: `src/layout/panelInstances.ts`, `pagePanels.ts`, `panelInstanceCommands.ts`, `PanelInstanceViews.tsx`. Add/remove are single undo steps. Gallery (`AddPanelDrawer`) has "Your widgets" and "More panels"; instances get Remove in panel chrome and inspector. Custom pages get Customize + "Add your first widget".
+- **Page context:** panels that need a page-level provider (firewall rules, NAT) register it with `registerPanelContext(pageId, Provider)`; tab containers and instances wrap via `withSourceContext`. `core:tab-container` was never registered before (missing import) so tab-container pages were empty.
+- **Starters:** `src/packs/starters/` (`specialist`, `homelab`, `junior`, contract in `types.ts`), Settings > Starters tab and a one-time first-login prompt (`pfsense-starter-prompt-v1`). Packs now carry `preferences` and `views`; `applyPack` returns a summary; `starterToToml` exports a starter as TOML. Replace removes ALL saved layouts and custom pages (the confirm says so); Reset does not undo a starter.
+- Known: packs do not carry custom widgets (an imported `widget:` instance shows "Widget removed"); config.toml layouts drop `instances`; removing a panel leaves a gap (Auto arrange); `/system` maps to page id `settings` but registers `system`; tab-container instances cannot be edited.
+- Light themes: header text now follows the theme (was white on light).

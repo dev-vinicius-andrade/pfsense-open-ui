@@ -1,6 +1,13 @@
 import { z } from 'zod';
-import { customPageSchema } from '@/config/schema';
+import {
+  customPageSchema,
+  fontScaleSchema,
+  layoutDensitySchema,
+  layoutPresetSchema,
+  tabOrientationSchema,
+} from '@/config/schema';
 import { CUSTOM_PAGE_PREFIX, PACK_FORMAT_VERSION } from '@/layout/contracts';
+import { MAX_VIEW_NAME_LENGTH } from '@/layout/layoutViews';
 
 export const MAX_PACK_BYTES = 512 * 1024;
 export const MAX_PAGES_PER_PACK = 100;
@@ -36,6 +43,69 @@ const themeSchema = z.object({
   custom: z.record(z.string(), z.union([z.string().max(256), z.number()])).optional(),
 });
 
+// --- Starter extras: preferences and saved views (src/packs/starters/types.ts) ---
+
+export const MAX_VIEWS_PER_PAGE = 20;
+export const MAX_MENU_ITEMS = 200;
+export const MAX_MENU_ID_LENGTH = 64;
+export const MAX_COMPONENT_CONFIG_KEYS = 500;
+
+const menuIdSchema = z.string().min(1).max(MAX_MENU_ID_LENGTH);
+const menuIdListSchema = z.array(menuIdSchema).max(MAX_MENU_ITEMS);
+
+/**
+ * Subset of AppConfig a pack may set. Same bounds as src/config/schema.ts, without its defaults
+ * (a key the pack leaves out must stay out). Unknown keys are dropped, as elsewhere in a pack.
+ */
+export const packPreferencesSchema = z.object({
+  layout: z
+    .object({
+      preset: layoutPresetSchema.optional(),
+      density: layoutDensitySchema.optional(),
+      fontScale: fontScaleSchema.optional(),
+      tabOrientation: tabOrientationSchema.optional(),
+      componentConfigs: z
+        .record(z.string().min(1).max(200), z.record(z.string().max(128), z.unknown()))
+        .refine((c) => Object.keys(c).length <= MAX_COMPONENT_CONFIG_KEYS, {
+          message: `at most ${MAX_COMPONENT_CONFIG_KEYS} component defaults`,
+        })
+        .optional(),
+    })
+    .optional(),
+  menu: z
+    .object({
+      order: menuIdListSchema.optional(),
+      hidden: menuIdListSchema.optional(),
+      favorites: menuIdListSchema.optional(),
+      customLabels: z
+        .record(menuIdSchema, z.string().max(80))
+        .refine((l) => Object.keys(l).length <= MAX_MENU_ITEMS, {
+          message: `at most ${MAX_MENU_ITEMS} custom labels`,
+        })
+        .optional(),
+    })
+    .optional(),
+});
+
+const packViewSchema = z.object({
+  name: z.string().trim().min(1, 'view name is required').max(MAX_VIEW_NAME_LENGTH),
+  layout: pageLayoutSchema,
+});
+
+const packViewListSchema = z
+  .array(packViewSchema)
+  .max(MAX_VIEWS_PER_PAGE)
+  .superRefine((views, ctx) => {
+    const seen = new Set<string>();
+    views.forEach((view, index) => {
+      const key = view.name.toLowerCase();
+      if (seen.has(key)) {
+        ctx.addIssue({ code: 'custom', message: `duplicate view name "${view.name}"`, path: [index, 'name'] });
+      }
+      seen.add(key);
+    });
+  });
+
 export const packSchema = z.object({
   pack: z.object({
     formatVersion: z.literal(PACK_FORMAT_VERSION),
@@ -50,6 +120,13 @@ export const packSchema = z.object({
       message: `a pack may contain at most ${MAX_PAGES_PER_PACK} page layouts`,
     }),
   theme: themeSchema.optional(),
+  preferences: packPreferencesSchema.optional(),
+  views: z
+    .record(z.string().regex(PAGE_ID_PATTERN, 'invalid page id'), packViewListSchema)
+    .refine((views) => Object.keys(views).length <= MAX_PAGES_PER_PACK, {
+      message: `a pack may contain views for at most ${MAX_PAGES_PER_PACK} pages`,
+    })
+    .optional(),
 });
 
 export type LayoutPackValidated = z.infer<typeof packSchema>;

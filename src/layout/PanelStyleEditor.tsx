@@ -16,7 +16,10 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import type { PanelLayout, PanelDefinition } from './types';
+import { usePanelInstanceCommands } from './panelInstanceCommands';
+import { isInstanceId } from './panelInstances';
 import { ComponentConfigEditor } from './ComponentConfigEditor';
 import { resolveComponentConfig } from './resolveComponentConfig';
 import type { CopySource } from './copyComponentConfig';
@@ -119,6 +122,7 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
   onCopyFrom,
   onClose,
 }: PanelStyleEditorProps) {
+  const instanceCommands = usePanelInstanceCommands();
   const [copyKey, setCopyKey] = useState('');
   const copySource = copySources?.find((s) => s.key === copyKey);
   const currentPadding = layout.padding ?? definition.defaultStyle?.padding ?? 16;
@@ -353,7 +357,20 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
       <Divider />
 
       {/* Reset button — sticky at bottom */}
-      <Box sx={{ p: 2, mt: 'auto', position: 'sticky', bottom: 0, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider' }}>
+      <Box sx={{ p: 2, mt: 'auto', position: 'sticky', bottom: 0, bgcolor: 'background.paper', borderTop: '1px solid', borderColor: 'divider', display: 'flex', flexDirection: 'column', gap: 1 }}>
+        {isInstanceId(panelId) && instanceCommands && (
+          // One undo step, so no confirmation.
+          <Button
+            size="small"
+            variant="outlined"
+            color="error"
+            startIcon={<DeleteOutlineIcon />}
+            onClick={() => instanceCommands.removeInstance(panelId)}
+            fullWidth
+          >
+            Remove this copy
+          </Button>
+        )}
         <Button
           size="small"
           variant="outlined"

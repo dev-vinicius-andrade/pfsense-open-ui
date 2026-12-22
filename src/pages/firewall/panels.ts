@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { registerPanels } from '@/layout/panelRegistry';
+import { registerPanelContext, registerPanels } from '@/layout/panelRegistry';
 import type { PanelDefinition } from '@/layout/types';
 
 const InterfaceTabsPanel = lazy(() =>
@@ -71,3 +71,9 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
 
 // Auto-register on module load
 registerPanels('firewall', FIREWALL_PANELS);
+
+// Rule panels read FirewallRuleContext; outside this page they get their own (with its dialogs).
+registerPanelContext(
+ 'firewall',
+ lazy(() => import('./FirewallRuleScope').then((m) => ({ default: m.FirewallRuleScope }))),
+);

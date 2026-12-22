@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 import { Box, Container, useMediaQuery, useTheme } from '@mui/material';
 import { Sidebar, SidebarContent } from './Sidebar';
@@ -6,6 +6,7 @@ import { TopBar } from './TopBar';
 import { Breadcrumbs } from './Breadcrumbs';
 import { DemoBanner } from '@/components/shared/DemoBanner';
 import { SearchPalette } from '@/components/shared/SearchPalette';
+import { StarterPrompt } from '@/components/StarterPrompt';
 import { useCommandPalette } from '@/hooks/useCommandPalette';
 import { useUiStore } from '@/stores/uiStore';
 import { useConfigStore } from '@/stores/configStore';
@@ -36,6 +37,8 @@ export function AppShell() {
  const layoutConfig = useConfigStore((state) => state.config.layout);
  const presetConfig = useLayoutPresetConfig();
  const [sidebarHovered, setSidebarHovered] = useState(false);
+ // Bumped after a starter is applied so the open page re-reads its layout from storage.
+ const [contentKey, setContentKey] = useState(0);
  const navigate = useNavigate();
  const { open: searchOpen, close: closeSearch, openPalette } = useCommandPalette();
 
@@ -158,11 +161,14 @@ export function AppShell() {
  }}
  >
  <Breadcrumbs />
+ <Fragment key={contentKey}>
  <Outlet />
+ </Fragment>
  </Container>
  </Box>
 
  <SearchPalette open={searchOpen} onClose={closeSearch} />
+ <StarterPrompt onApplied={() => setContentKey((k) => k + 1)} />
  </Box>
  );
 }

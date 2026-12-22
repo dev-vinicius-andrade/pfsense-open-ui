@@ -1,4 +1,5 @@
 import { useState, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -46,10 +47,12 @@ import { TomlConfigTab } from './TomlConfigTab';
 import { CustomThemeEditor } from './CustomThemeEditor';
 import { PacksTab } from './PacksTab';
 import { GalleryTab } from './GalleryTab';
+import { StartersTab } from './StartersTab';
 import { ComponentDefaultsTab } from './ComponentDefaultsTab';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
 import { getPanelsForPage } from '@/layout/panelRegistry';
+import { getPagePanelDefinitions } from '@/layout/pagePanels';
 import { loadPageLayout, savePageLayout, resetPageLayout } from '@/layout/layoutStorage';
 import { movePanel, orderPanels, setPanelVisible } from '@/layout/panelOrder';
 import type { PageLayout } from '@/layout/types';
@@ -91,11 +94,15 @@ const SETTINGS_TABS = [
   { id: 'component-defaults', label: 'Component Defaults' },
   { id: 'custom-widgets', label: 'Custom Widgets' },
   { id: 'packs', label: 'Layout Packs' },
+  { id: 'starters', label: 'Starters' },
   { id: 'gallery', label: 'Gallery' },
   { id: 'toml', label: 'Config (TOML)' },
 ] as const;
 
 type SettingsTabId = (typeof SETTINGS_TABS)[number]['id'];
+
+const isSettingsTabId = (value: string | null): value is SettingsTabId =>
+  SETTINGS_TABS.some((tab) => tab.id === value);
 
 export function SettingsPage() {
   const config = useConfigStore((s) => s.config);
@@ -104,7 +111,11 @@ export function SettingsPage() {
   const updateMenu = useConfigStore((s) => s.updateMenu);
   const resetToDefaults = useConfigStore((s) => s.resetToDefaults);
 
-  const [activeTab, setActiveTab] = useState<SettingsTabId>('appearance');
+  // The active tab lives in `?tab=` so other screens can link to a section (e.g. ?tab=starters).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const activeTab: SettingsTabId = isSettingsTabId(tabParam) ? tabParam : 'appearance';
+  const setActiveTab = (tabId: SettingsTabId) => setSearchParams({ tab: tabId }, { replace: true });
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   const handleSchemeSelect = useCallback(
@@ -702,6 +713,7 @@ export function SettingsPage() {
     'component-defaults': <ComponentDefaultsTab />,
     'custom-widgets': renderCustomWidgetsTab(),
     packs: <PacksTab />,
+    starters: <StartersTab />,
     gallery: <GalleryTab />,
     toml: <TomlConfigTab />,
   };
@@ -767,8 +779,11 @@ const DASHBOARD_PAGE_ID = 'dashboard';
 
 /** Visibility and order of the dashboard's real panels, written to its saved canvas layout. */
 function DashboardPanelsTab() {
-  const definitions = getPanelsForPage(DASHBOARD_PAGE_ID);
-  const [layout, setLayout] = useState(() => loadPageLayout(DASHBOARD_PAGE_ID, definitions));
+  const registered = getPanelsForPage(DASHBOARD_PAGE_ID);
+  const customWidgets = useConfigStore((s) => s.config.dashboard.customWidgets);
+  const [layout, setLayout] = useState(() => loadPageLayout(DASHBOARD_PAGE_ID, registered));
+  // Panel instances (copies, custom widgets) are listed too, so reordering never drops them.
+  const definitions = getPagePanelDefinitions(DASHBOARD_PAGE_ID, layout, customWidgets ?? []);
   const ordered = orderPanels(layout, definitions);
 
   const apply = (next: PageLayout) => {
@@ -777,7 +792,7 @@ function DashboardPanelsTab() {
     setLayout(next);
   };
 
-  const handleReset = () => setLayout(resetPageLayout(DASHBOARD_PAGE_ID, definitions));
+  const handleReset = () => setLayout(resetPageLayout(DASHBOARD_PAGE_ID, registered));
 
   return (
     <Box sx={{ py: 3 }}>

@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Link as RouterLink, useInRouterContext } from 'react-router-dom';
 import {
   Drawer,
   Box,
@@ -11,6 +12,7 @@ import {
   Paper,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import CheckIcon from '@mui/icons-material/Check';
 import CloseIcon from '@mui/icons-material/Close';
 import SearchIcon from '@mui/icons-material/Search';
 import MemoryIcon from '@mui/icons-material/Memory';
@@ -26,26 +28,47 @@ import TouchAppIcon from '@mui/icons-material/TouchApp';
 import TuneIcon from '@mui/icons-material/Tune';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import WidgetsIcon from '@mui/icons-material/Widgets';
-import type { PanelDefinition, PanelLayout } from './types';
+import type { CustomWidget } from '@/config/schema';
+import { useConfigStore } from '@/stores/configStore';
+import { useUiStore } from '@/stores/uiStore';
+import type { PanelDefinition, PanelInstance, PanelLayout } from './types';
 import {
+  buildCatalogItems,
+  buildCustomWidgetItems,
   buildGalleryItems,
   categoryLabel,
   filterGalleryItems,
   galleryCategories,
+  groupBySource,
   groupGalleryItems,
   type GalleryItem,
+  type InstanceGalleryItem,
 } from './widgetGallery';
+import { usePanelInstanceCommands } from './panelInstanceCommands';
+import { isInstanceId } from './panelInstances';
+import { listPanelCatalog } from './core/resolvePanelRef';
+import { CUSTOM_WIDGET_CATEGORY } from './pagePanels';
+import { panelPageTitle } from './pageTitles';
 
 interface AddPanelDrawerProps {
   open: boolean;
   onClose: () => void;
-  /** Every panel registered on the current page, visible or hidden. */
+  /** Every panel on the current page (registered panels and instances), visible or hidden. */
   panels: ReadonlyArray<{ definition: PanelDefinition; layout: PanelLayout }>;
   /** Shows a hidden panel on the page. The gallery stays open so several can be added. */
   onAddPanel: (panelId: string) => void;
+  /** Page the gallery adds to; used to tell which catalog panels the page already shows. */
+  pageId?: string;
+  /** Instances already placed on the page. */
+  instances?: ReadonlyArray<PanelInstance>;
 }
 
 const DRAWER_WIDTH = 420;
+/** How long an instance card's button reads "Added" after a click. */
+const ADDED_FEEDBACK_MS = 1600;
+const CUSTOM_WIDGETS_SETTINGS_PATH = '/ui-preferences?tab=custom-widgets';
+const EMPTY_WIDGETS: CustomWidget[] = [];
+const EMPTY_INSTANCES: PanelInstance[] = [];
 
 const CATEGORY_ICONS: Record<string, ReactNode> = {
   system: <MemoryIcon />,
@@ -66,12 +89,18 @@ function categoryIcon(category: string): ReactNode {
   return CATEGORY_ICONS[category] ?? <WidgetsIcon />;
 }
 
-/** Add widget gallery: search, filter by category and add hidden panels back to the page. */
-export function AddPanelDrawer({ open, onClose, panels, onAddPanel }: AddPanelDrawerProps) {
+/**
+ * Add widget gallery: search, filter by category, add hidden panels back to the page and, inside a
+ * LayoutBuilder, place custom widgets and extra copies of any registered panel.
+ */
+export function AddPanelDrawer({ open, onClose, panels, onAddPanel, pageId, instances }: AddPanelDrawerProps) {
   const titleId = useId();
+  const commands = usePanelInstanceCommands();
+  const customWidgets = useConfigStore((s) => s.config.dashboard.customWidgets ?? EMPTY_WIDGETS);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
+  const [justAdded, setJustAdded] = useState<string | null>(null);
   // Each opening starts with an empty search and no category filter.
   const [wasOpen, setWasOpen] = useState(open);
   if (wasOpen !== open) {
@@ -80,6 +109,7 @@ export function AddPanelDrawer({ open, onClose, panels, onAddPanel }: AddPanelDr
       setQuery('');
       setCategory(null);
       setAnnouncement('');
+      setJustAdded(null);
     }
   }
   const searchRef = useRef<HTMLInputElement>(null);
@@ -88,15 +118,44 @@ export function AddPanelDrawer({ open, onClose, panels, onAddPanel }: AddPanelDr
   const pendingFocusRef = useRef<string | null>(null);
 
   const items = useMemo(() => buildGalleryItems(panels), [panels]);
-  const categories = useMemo(() => galleryCategories(items), [items]);
-  const activeCategory = category != null && categories.includes(category) ? category : null;
-  const filtered = useMemo(
-    () => filterGalleryItems(items, { query, category: activeCategory }),
-    [items, query, activeCategory],
+
+  // Refs the page already shows: its registered panels and its instances.
+  const refsOnPage = useMemo(() => {
+    const refs = new Set<string>();
+    if (pageId) {
+      for (const { definition } of panels) {
+        if (!isInstanceId(definition.id)) refs.add(`${pageId}:${definition.id}`);
+      }
+    }
+    for (const instance of instances ?? EMPTY_INSTANCES) refs.add(instance.ref);
+    return refs;
+  }, [panels, pageId, instances]);
+
+  const widgetItems = useMemo(
+    () => (commands ? buildCustomWidgetItems(customWidgets, refsOnPage, CUSTOM_WIDGET_CATEGORY) : []),
+    [commands, customWidgets, refsOnPage],
   );
+  // The catalog is read when the gallery opens; panels register at import time, so it is complete.
+  const catalogItems = useMemo(
+    () => (commands && open ? buildCatalogItems(listPanelCatalog(), refsOnPage, panelPageTitle) : []),
+    [commands, open, refsOnPage],
+  );
+
+  const categories = useMemo(
+    () => galleryCategories([...items, ...widgetItems, ...catalogItems]),
+    [items, widgetItems, catalogItems],
+  );
+  const activeCategory = category != null && categories.includes(category) ? category : null;
+  const filter = { query, category: activeCategory };
+  const filtered = filterGalleryItems(items, filter);
+  const filteredWidgets = filterGalleryItems(widgetItems, filter);
+  const filteredCatalog = filterGalleryItems(catalogItems, filter);
   const groups = groupGalleryItems(filtered);
+  const catalogGroups = groupBySource(filteredCatalog);
   const totalHidden = items.filter((item) => item.status === 'hidden').length;
   const hasFilter = query.trim() !== '' || activeCategory != null;
+  const matchCount = filtered.length + filteredWidgets.length + filteredCatalog.length;
+  const totalCount = items.length + widgetItems.length + catalogItems.length;
 
   useEffect(() => {
     const target = pendingFocusRef.current;
@@ -106,6 +165,12 @@ export function AddPanelDrawer({ open, onClose, panels, onAddPanel }: AddPanelDr
     (button ?? searchRef.current)?.focus();
   }, [panels]);
 
+  useEffect(() => {
+    if (justAdded == null) return;
+    const timer = setTimeout(() => setJustAdded(null), ADDED_FEEDBACK_MS);
+    return () => clearTimeout(timer);
+  }, [justAdded]);
+
   const handleAdd = (item: GalleryItem) => {
     const index = groups.hidden.findIndex((h) => h.id === item.id);
     const next = groups.hidden[index + 1] ?? groups.hidden[index - 1];
@@ -114,13 +179,42 @@ export function AddPanelDrawer({ open, onClose, panels, onAddPanel }: AddPanelDr
     onAddPanel(item.id);
   };
 
+  const handleAddInstance = (item: InstanceGalleryItem) => {
+    if (!commands) return;
+    const added = commands.addInstance(item.ref);
+    if (added) {
+      setJustAdded(item.ref);
+      setAnnouncement(`${item.title} added to the page.`);
+    } else {
+      setAnnouncement(`${item.title} could not be added.`);
+    }
+  };
+
   const clearFilters = () => {
     setQuery('');
     setCategory(null);
     searchRef.current?.focus();
   };
 
-  const resultCount = `${filtered.length} ${filtered.length === 1 ? 'widget' : 'widgets'}`;
+  const resultCount = `${matchCount} ${matchCount === 1 ? 'widget' : 'widgets'}`;
+
+  const instanceAction = (item: InstanceGalleryItem, kind: 'widget' | 'panel') => {
+    const added = justAdded === item.ref;
+    const subject = kind === 'widget' ? `widget ${item.title}` : `${item.title} from ${item.group}`;
+    return (
+      <Button
+        size="small"
+        variant="outlined"
+        color={added ? 'success' : 'primary'}
+        startIcon={added ? <CheckIcon /> : <AddIcon />}
+        onClick={() => handleAddInstance(item)}
+        aria-label={item.onPage ? `Add another copy of ${subject}` : `Add ${subject} to page`}
+        sx={{ whiteSpace: 'nowrap' }}
+      >
+        {added ? 'Added' : item.onPage ? 'Add another copy' : 'Add to page'}
+      </Button>
+    );
+  };
 
   return (
     <Drawer
@@ -196,10 +290,10 @@ export function AddPanelDrawer({ open, onClose, panels, onAddPanel }: AddPanelDr
       </Box>
 
       <Box sx={{ flex: 1, overflowY: 'auto', p: 2, display: 'flex', flexDirection: 'column', gap: 2.5 }}>
-        {filtered.length === 0 ? (
+        {matchCount === 0 && (hasFilter || totalCount === 0) ? (
           <Box sx={{ textAlign: 'center', py: 4 }}>
             <Typography variant="subtitle2" component="p">
-              {items.length === 0 ? 'This page has no widgets.' : 'No widgets match your search.'}
+              {totalCount === 0 ? 'This page has no widgets.' : 'No widgets match your search.'}
             </Typography>
             {hasFilter && (
               <Button size="small" onClick={clearFilters} sx={{ mt: 1 }}>
@@ -209,44 +303,107 @@ export function AddPanelDrawer({ open, onClose, panels, onAddPanel }: AddPanelDr
           </Box>
         ) : (
           <>
-            <GallerySection title="Hidden on this page" count={groups.hidden.length}>
-              {totalHidden === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  Every widget on this page is already showing.
-                </Typography>
-              ) : groups.hidden.length === 0 ? (
-                <Typography variant="body2" color="text.secondary">
-                  No hidden widgets match your search.
-                </Typography>
-              ) : (
-                groups.hidden.map((item) => (
-                  <GalleryCard
-                    key={item.id}
-                    item={item}
-                    action={
-                      <Button
-                        ref={(node: HTMLButtonElement | null) => {
-                          if (node) addButtonRefs.current.set(item.id, node);
-                          else addButtonRefs.current.delete(item.id);
-                        }}
-                        size="small"
-                        variant="outlined"
-                        startIcon={<AddIcon />}
-                        onClick={() => handleAdd(item)}
-                        aria-label={`Add ${item.title}`}
-                        sx={{ whiteSpace: 'nowrap' }}
-                      >
-                        Add
-                      </Button>
-                    }
-                  />
-                ))
-              )}
-            </GallerySection>
+            {items.length > 0 && (
+              <GallerySection title="Hidden on this page" count={groups.hidden.length}>
+                {totalHidden === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    Every widget on this page is already showing.
+                  </Typography>
+                ) : groups.hidden.length === 0 ? (
+                  <Typography variant="body2" color="text.secondary">
+                    No hidden widgets match your search.
+                  </Typography>
+                ) : (
+                  groups.hidden.map((item) => (
+                    <GalleryCard
+                      key={item.id}
+                      title={item.title}
+                      description={item.description}
+                      category={item.category}
+                      muted
+                      meta={<StatusCaption hidden />}
+                      action={
+                        <Button
+                          ref={(node: HTMLButtonElement | null) => {
+                            if (node) addButtonRefs.current.set(item.id, node);
+                            else addButtonRefs.current.delete(item.id);
+                          }}
+                          size="small"
+                          variant="outlined"
+                          startIcon={<AddIcon />}
+                          onClick={() => handleAdd(item)}
+                          aria-label={`Add ${item.title}`}
+                          sx={{ whiteSpace: 'nowrap' }}
+                        >
+                          Add
+                        </Button>
+                      }
+                    />
+                  ))
+                )}
+              </GallerySection>
+            )}
             {groups.visible.length > 0 && (
               <GallerySection title="On this page" count={groups.visible.length}>
                 {groups.visible.map((item) => (
-                  <GalleryCard key={item.id} item={item} />
+                  <GalleryCard
+                    key={item.id}
+                    title={item.title}
+                    description={item.description}
+                    category={item.category}
+                    meta={<StatusCaption hidden={false} />}
+                  />
+                ))}
+              </GallerySection>
+            )}
+            {commands && (customWidgets.length === 0 ? !hasFilter : filteredWidgets.length > 0) && (
+              <GallerySection title="Your widgets" count={filteredWidgets.length}>
+                {customWidgets.length === 0 ? (
+                  <NoCustomWidgets onNavigate={onClose} />
+                ) : (
+                  filteredWidgets.map((item) => (
+                    <GalleryCard
+                      key={item.ref}
+                      title={item.title}
+                      description={item.description}
+                      category={item.category}
+                      meta={
+                        <Typography variant="caption" color="text.secondary">
+                          {item.typeLabel}
+                        </Typography>
+                      }
+                      action={instanceAction(item, 'widget')}
+                    />
+                  ))
+                )}
+              </GallerySection>
+            )}
+            {commands && catalogGroups.length > 0 && (
+              <GallerySection
+                title="More panels"
+                count={filteredCatalog.length}
+                hint="Add a copy of any panel, from this page or another one."
+                flat
+              >
+                {catalogGroups.map(([group, groupItems]) => (
+                  <CatalogGroup key={group} title={group}>
+                    {groupItems.map((item) => (
+                      <GalleryCard
+                        key={item.ref}
+                        title={item.title}
+                        description={item.description}
+                        category={item.category}
+                        meta={
+                          item.onPage ? (
+                            <Typography variant="caption" color="success.main">
+                              On this page
+                            </Typography>
+                          ) : undefined
+                        }
+                        action={instanceAction(item, 'panel')}
+                      />
+                    ))}
+                  </CatalogGroup>
                 ))}
               </GallerySection>
             )}
@@ -257,7 +414,59 @@ export function AddPanelDrawer({ open, onClose, panels, onAddPanel }: AddPanelDr
   );
 }
 
-function GallerySection({ title, count, children }: { title: string; count: number; children: ReactNode }) {
+/** Empty state of "Your widgets", with a way to the widget builder. */
+function NoCustomWidgets({ onNavigate }: { onNavigate: () => void }) {
+  const inRouter = useInRouterContext();
+  return (
+    <Box component="li" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
+      <Typography variant="body2" color="text.secondary">
+        No custom widgets yet. Build one in Settings &gt; Custom Widgets.
+      </Typography>
+      {inRouter && <CustomWidgetsLink onNavigate={onNavigate} />}
+    </Box>
+  );
+}
+
+function CustomWidgetsLink({ onNavigate }: { onNavigate: () => void }) {
+  const setLayoutEditMode = useUiStore((s) => s.setLayoutEditMode);
+  return (
+    <Button
+      size="small"
+      component={RouterLink}
+      to={CUSTOM_WIDGETS_SETTINGS_PATH}
+      onClick={() => {
+        // Leaving the page ends the edit session, keeping its changes (as Done does).
+        onNavigate();
+        setLayoutEditMode(false);
+      }}
+    >
+      Open Custom Widgets
+    </Button>
+  );
+}
+
+function StatusCaption({ hidden }: { hidden: boolean }) {
+  return (
+    <Typography variant="caption" color={hidden ? 'text.secondary' : 'success.main'}>
+      {hidden ? 'Hidden' : 'Visible'}
+    </Typography>
+  );
+}
+
+function GallerySection({
+  title,
+  count,
+  hint,
+  flat = false,
+  children,
+}: {
+  title: string;
+  count: number;
+  hint?: string;
+  /** Children bring their own lists (grouped sections). */
+  flat?: boolean;
+  children: ReactNode;
+}) {
   const headingId = useId();
   return (
     <Box component="section" aria-labelledby={headingId}>
@@ -266,9 +475,32 @@ function GallerySection({ title, count, children }: { title: string; count: numb
         variant="overline"
         component="h3"
         color="text.secondary"
-        sx={{ display: 'block', lineHeight: 1.5, mb: 1 }}
+        sx={{ display: 'block', lineHeight: 1.5, mb: hint ? 0.25 : 1 }}
       >
         {title} ({count})
+      </Typography>
+      {hint && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 1 }}>
+          {hint}
+        </Typography>
+      )}
+      {flat ? (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>{children}</Box>
+      ) : (
+        <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+          {children}
+        </Box>
+      )}
+    </Box>
+  );
+}
+
+function CatalogGroup({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <Box role="group" aria-labelledby={headingId}>
+      <Typography id={headingId} variant="subtitle2" component="h4" sx={{ mb: 0.75 }}>
+        {title}
       </Typography>
       <Box component="ul" sx={{ listStyle: 'none', m: 0, p: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
         {children}
@@ -277,13 +509,27 @@ function GallerySection({ title, count, children }: { title: string; count: numb
   );
 }
 
-function GalleryCard({ item, action }: { item: GalleryItem; action?: ReactNode }) {
-  const hidden = item.status === 'hidden';
+function GalleryCard({
+  title,
+  description,
+  category,
+  muted = false,
+  meta,
+  action,
+}: {
+  title: string;
+  description: string;
+  category: string;
+  /** Grey icon, for panels that are not on the page. */
+  muted?: boolean;
+  meta?: ReactNode;
+  action?: ReactNode;
+}) {
   return (
     <Paper
       component="li"
       variant="outlined"
-      aria-label={item.title}
+      aria-label={title}
       sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5, p: 1.5 }}
     >
       <Box
@@ -297,26 +543,26 @@ function GalleryCard({ item, action }: { item: GalleryItem; action?: ReactNode }
           alignItems: 'center',
           justifyContent: 'center',
           bgcolor: 'action.hover',
-          color: hidden ? 'text.secondary' : 'primary.main',
+          color: muted ? 'text.secondary' : 'primary.main',
         }}
       >
-        {categoryIcon(item.category)}
+        {categoryIcon(category)}
       </Box>
       <Box sx={{ flex: 1, minWidth: 0 }}>
         <Typography variant="subtitle2" component="p" noWrap>
-          {item.title}
+          {title}
         </Typography>
-        {item.description && (
+        {description && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.25 }}>
-            {item.description}
+            {description}
           </Typography>
         )}
-        <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 0.75 }}>
-          {item.category && <Chip label={categoryLabel(item.category)} size="small" variant="outlined" />}
-          <Typography variant="caption" color={hidden ? 'text.secondary' : 'success.main'}>
-            {hidden ? 'Hidden' : 'Visible'}
-          </Typography>
-        </Box>
+        {(category || meta) && (
+          <Box sx={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 1, mt: 0.75 }}>
+            {category && <Chip label={categoryLabel(category)} size="small" variant="outlined" />}
+            {meta}
+          </Box>
+        )}
       </Box>
       {action && <Box sx={{ flexShrink: 0, alignSelf: 'center' }}>{action}</Box>}
     </Paper>

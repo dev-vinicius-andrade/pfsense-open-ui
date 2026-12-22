@@ -13,6 +13,8 @@ import { currentDefaultsVersion } from './layoutDefaultsVersion';
 import { inspectorReserve, preparePanelsForSave } from './editModeLayout';
 import { useEditHistory } from './useEditHistory';
 import { LayoutViewsMenu } from './LayoutViewsMenu';
+import { addInstance, removeInstance } from './pagePanels';
+import { PanelInstanceCommandsContext, type PanelInstanceCommands } from './panelInstanceCommands';
 import type { PageLayout } from './types';
 
 const LAYOUT_STORAGE_PREFIX = 'pfsense-layout-';
@@ -41,6 +43,8 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
   if (selectionScope.pageId !== pageId || selectionScope.layoutEditMode !== layoutEditMode) {
     setSelectionScope({ pageId, layoutEditMode });
     setSelectedPanelId(null);
+    // The gallery never reopens by itself on the next edit session.
+    if (!layoutEditMode) setAddDrawerOpen(false);
   }
   const hasSelection =
     selectedPanelId != null && storedPanels.some((p) => p.definition.id === selectedPanelId && p.layout.visible);
@@ -214,6 +218,42 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
     [resolvedPanels, applyCommand],
   );
 
+  // Panel instances (a second copy of a panel, a custom widget): each add/remove is one undo step.
+  const handleAddInstance = useCallback(
+    (ref: string, title?: string) => {
+      const instance = addInstance(pageId, ref, title);
+      if (!instance) return undefined;
+      recordHistory({ coalesce: false });
+      setLayoutVersion((v) => v + 1);
+      // Same as adding a hidden panel: the new one is selected and scrolled into view.
+      setSelectedPanelId(instance.id);
+      pendingScrollRef.current = instance.id;
+      return instance;
+    },
+    [pageId, recordHistory],
+  );
+
+  const handleRemoveInstance = useCallback(
+    (instanceId: string) => {
+      if (!removeInstance(pageId, instanceId)) return false;
+      recordHistory({ coalesce: false });
+      setLayoutVersion((v) => v + 1);
+      setSelectedPanelId((selected) => (selected === instanceId ? null : selected));
+      return true;
+    },
+    [pageId, recordHistory],
+  );
+
+  const openGallery = useCallback(() => {
+    setLayoutEditMode(true);
+    setAddDrawerOpen(true);
+  }, [setLayoutEditMode]);
+
+  const instanceCommands = useMemo<PanelInstanceCommands>(
+    () => ({ addInstance: handleAddInstance, removeInstance: handleRemoveInstance, openGallery }),
+    [handleAddInstance, handleRemoveInstance, openGallery],
+  );
+
   useEffect(() => {
     const panelId = pendingScrollRef.current;
     if (panelId == null || !containerRef.current) return;
@@ -240,103 +280,116 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
   // does), so undo/redo/Cancel never write one view's layout over another's.
   const endEditSession = useCallback(() => setLayoutEditMode(false), [setLayoutEditMode]);
 
+  const editControls = layoutEditMode && (
+    <>
+      <EditModeToolbar
+        onUndo={history.undo}
+        onRedo={history.redo}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        onCancel={handleCancel}
+        hasChanges={history.hasChanges}
+        onReset={handleReset}
+        onFitWidth={handleFitWidth}
+        onFitHeight={handleFitHeight}
+        onAlignLeft={handleAlignLeft}
+        onAutoArrange={handleAutoArrange}
+        onAddWidget={() => setAddDrawerOpen(true)}
+        rightInset={reservedRight}
+      />
+      <AddPanelDrawer
+        open={addDrawerOpen}
+        onClose={() => setAddDrawerOpen(false)}
+        panels={resolvedPanels}
+        onAddPanel={handleAddPanel}
+        pageId={pageId}
+        instances={pageLayout.instances}
+      />
+    </>
+  );
+
+  // Edit controls sit at the same place in both trees below, so adding the first panel to an empty
+  // page (or undoing back to empty) keeps the gallery open instead of remounting it.
   if (panels.length === 0) {
-    return <>{children}</>;
+    // Fallback content (e.g. an empty custom page) can still place the first instance: in edit
+    // mode the toolbar and the gallery are there too, so undo/redo keep working back to empty.
+    return (
+      <PanelInstanceCommandsContext.Provider value={instanceCommands}>
+        {children}
+        {editControls}
+      </PanelInstanceCommandsContext.Provider>
+    );
   }
 
   return (
-    <Box ref={measuredRef} sx={{ position: 'relative', minHeight: '100%', width: '100%' }}>
-      {/* Saved layouts for this page. Right padding keeps it clear of the docked style editor. */}
-      <Box
-        sx={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          mb: 1,
-          boxSizing: 'border-box',
-          pr: `${reservedRight}px`,
-          transition: reservedRight ? 'padding-right 200ms ease' : 'none',
-        }}
-      >
-        <LayoutViewsMenu
-          key={pageId}
-          pageId={pageId}
-          currentLayout={pageLayout}
-          editMode={layoutEditMode}
-          onBeforeActivate={endEditSession}
-          onChanged={bumpLayoutVersion}
-        />
-      </Box>
-      {showNewDefault && (
-        <Alert
-          severity="info"
-          sx={{ mb: 1 }}
-          action={
-            <>
-              <Button size="small" color="inherit" onClick={handleReset}>Use new layout</Button>
-              <Button size="small" color="inherit" onClick={handleKeepMine}>Keep mine</Button>
-            </>
-          }
+    <PanelInstanceCommandsContext.Provider value={instanceCommands}>
+      <Box ref={measuredRef} sx={{ position: 'relative', minHeight: '100%', width: '100%' }}>
+        {/* Saved layouts for this page. Right padding keeps it clear of the docked style editor. */}
+        <Box
+          sx={{
+            display: 'flex',
+            justifyContent: 'flex-end',
+            mb: 1,
+            boxSizing: 'border-box',
+            pr: `${reservedRight}px`,
+            transition: reservedRight ? 'padding-right 200ms ease' : 'none',
+          }}
         >
-          A new default layout is available for this page. Your saved layout is unchanged until you choose.
-        </Alert>
-      )}
-      {/* Main content area. Right padding reserves room for the docked style editor. */}
-      <Box
-        sx={{
-          position: 'relative',
-          zIndex: 1,
-          width: '100%',
-          boxSizing: 'border-box',
-          pr: `${reservedRight}px`,
-          // Animate only the opening: when closing, panels already use the full width.
-          transition: reservedRight ? 'padding-right 200ms ease' : 'none',
-        }}
-      >
-        {layoutEditMode ? (
-          <CanvasEditWrapper
-            resolvedPanels={resolvedPanels}
-            pageLayout={pageLayout}
-            onLayoutChange={handleLayoutChange}
-            containerWidth={canvasWidth}
-            selectedPanelId={selectedPanelId}
-            onSelectPanel={setSelectedPanelId}
+          <LayoutViewsMenu
+            key={pageId}
+            pageId={pageId}
+            currentLayout={pageLayout}
+            editMode={layoutEditMode}
+            onBeforeActivate={endEditSession}
+            onChanged={bumpLayoutVersion}
           />
-        ) : (
-          <CanvasLayoutRenderer
-            resolvedPanels={resolvedPanels}
-            pageLayout={pageLayout}
-            isEditMode={false}
-            containerWidth={canvasWidth}
-          />
+        </Box>
+        {showNewDefault && (
+          <Alert
+            severity="info"
+            sx={{ mb: 1 }}
+            action={
+              <>
+                <Button size="small" color="inherit" onClick={handleReset}>Use new layout</Button>
+                <Button size="small" color="inherit" onClick={handleKeepMine}>Keep mine</Button>
+              </>
+            }
+          >
+            A new default layout is available for this page. Your saved layout is unchanged until you choose.
+          </Alert>
         )}
+        {/* Main content area. Right padding reserves room for the docked style editor. */}
+        <Box
+          sx={{
+            position: 'relative',
+            zIndex: 1,
+            width: '100%',
+            boxSizing: 'border-box',
+            pr: `${reservedRight}px`,
+            // Animate only the opening: when closing, panels already use the full width.
+            transition: reservedRight ? 'padding-right 200ms ease' : 'none',
+          }}
+        >
+          {layoutEditMode ? (
+            <CanvasEditWrapper
+              resolvedPanels={resolvedPanels}
+              pageLayout={pageLayout}
+              onLayoutChange={handleLayoutChange}
+              containerWidth={canvasWidth}
+              selectedPanelId={selectedPanelId}
+              onSelectPanel={setSelectedPanelId}
+            />
+          ) : (
+            <CanvasLayoutRenderer
+              resolvedPanels={resolvedPanels}
+              pageLayout={pageLayout}
+              isEditMode={false}
+              containerWidth={canvasWidth}
+            />
+          )}
+        </Box>
       </Box>
-
-      {/* Edit mode controls */}
-      {layoutEditMode && (
-        <>
-          <EditModeToolbar
-            onUndo={history.undo}
-            onRedo={history.redo}
-            canUndo={history.canUndo}
-            canRedo={history.canRedo}
-            onCancel={handleCancel}
-            hasChanges={history.hasChanges}
-            onReset={handleReset}
-            onFitWidth={handleFitWidth}
-            onFitHeight={handleFitHeight}
-            onAlignLeft={handleAlignLeft}
-            onAutoArrange={handleAutoArrange}
-            onAddWidget={() => setAddDrawerOpen(true)}
-            rightInset={reservedRight}
-          />
-          <AddPanelDrawer
-            open={addDrawerOpen}
-            onClose={() => setAddDrawerOpen(false)}
-            panels={resolvedPanels}
-            onAddPanel={handleAddPanel}
-          />
-        </>
-      )}
-    </Box>
+      {editControls}
+    </PanelInstanceCommandsContext.Provider>
   );
 }

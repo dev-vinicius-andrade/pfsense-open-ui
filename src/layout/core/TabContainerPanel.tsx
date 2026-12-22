@@ -5,6 +5,7 @@ import type { TabContainerConfig } from '../contracts';
 import { CORE_PANELS } from './corePanels';
 import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { resolvePanelRef } from './resolvePanelRef';
+import { withSourceContext } from './withSourceContext';
 import {
   describeTabRefProblem,
   isVerticalOrientation,
@@ -50,7 +51,8 @@ function TabChild({ panelRef }: { panelRef: string }) {
   return (
     <PanelErrorBoundary fallbackMessage={`"${entry.definition.title}" failed to render.`}>
       <Suspense fallback={<ChildSkeleton />}>
-        <Child panelId={entry.definition.id} />
+        {/* Each tab gets its own copy of the source page's context (if it registered one). */}
+        {withSourceContext(entry.sourcePageId, <Child panelId={entry.definition.id} />)}
       </Suspense>
     </PanelErrorBoundary>
   );

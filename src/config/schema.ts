@@ -52,12 +52,18 @@ const panelDefaultsSchema = z.object({
 
 export type PanelDefaults = z.infer<typeof panelDefaultsSchema>;
 
+// Field schemas shared with layout packs (src/packs/packSchema.ts), so both validate the same bounds.
+export const layoutPresetSchema = z.enum(['enterprise', 'relaxed', 'custom']);
+export const layoutDensitySchema = z.enum(['compact', 'comfortable']);
+export const fontScaleSchema = z.number().min(0.8).max(1.4);
+export const tabOrientationSchema = z.enum(['top', 'bottom', 'left', 'right']);
+
 const layoutSchema = z.object({
-  preset: z.enum(['enterprise', 'relaxed', 'custom']).default('enterprise'),
+  preset: layoutPresetSchema.default('enterprise'),
   sidebarWidth: z.number().min(200).max(400).optional(),
-  density: z.enum(['compact', 'comfortable']).optional(),
-  fontScale: z.number().min(0.8).max(1.4).optional(),
-  tabOrientation: z.enum(['top', 'bottom', 'left', 'right']).default('top'),
+  density: layoutDensitySchema.optional(),
+  fontScale: fontScaleSchema.optional(),
+  tabOrientation: tabOrientationSchema.default('top'),
   panelDefaults: panelDefaultsSchema.optional(),
   componentConfigs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });
