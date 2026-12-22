@@ -10,8 +10,8 @@ describe('panelShapeStyle', () => {
   });
 
   it('keeps the plain rectangle for rounded and for no value', () => {
-    expect(panelShapeStyle(undefined)).toEqual({ clipped: false });
-    expect(panelShapeStyle('rounded')).toEqual({ clipped: false });
+    expect(panelShapeStyle(undefined)).toEqual({ clipped: false, headerInset: 0 });
+    expect(panelShapeStyle('rounded')).toEqual({ clipped: false, headerInset: 0 });
   });
 
   it('clips the cut shapes and squares their corners', () => {

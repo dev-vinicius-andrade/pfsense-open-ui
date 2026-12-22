@@ -336,7 +336,8 @@ export const PanelWrapper = React.memo(function PanelWrapper({
             {
               display: 'flex',
               alignItems: 'center',
-              px: 1.5,
+              pl: `${12 + shape.headerInset}px`,
+              pr: 1.5,
               minHeight: 36,
               flexShrink: 0,
               borderBottom: '1px solid',
