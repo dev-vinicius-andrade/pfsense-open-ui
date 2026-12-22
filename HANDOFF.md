@@ -407,3 +407,7 @@ npm run lint         # oxlint
 - Packs: `[[scenes]]`. Merge and Replace both add scenes and update the same id, and never remove yours (as for widgets); a scene over the limits is left out. Export includes the scenes its preferences use. The import preview names the site a picture is loaded from.
 - Motion: tiles slide by one tile (`DriftLayer`), transform/opacity only, off under `prefers-reduced-motion` (checked in Chrome with reduced motion emulated).
 - Known limits: editing one scene from `config.toml` saves the whole list as a user override, so later changes to that list in the file no longer show for that user; versions before this one refuse a pack that uses the new scene ids. Frame rate was not measured.
+
+## Starters live in Gallery
+
+UI Preferences > Gallery shows the built-in starters (`StartersTab`, works offline) above the community packs; a failed download only affects the community part. The Starters section is gone; `?tab=starters` still opens Gallery (`LEGACY_SETTINGS_SECTIONS`). Older notes that mention a Starters tab mean this.

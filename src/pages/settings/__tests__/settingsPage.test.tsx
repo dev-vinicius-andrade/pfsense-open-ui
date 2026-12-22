@@ -3,7 +3,6 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 
 // The section bodies have their own tests; stubs keep this one about the page shell.
-vi.mock('../StartersTab', () => ({ StartersTab: () => <div>Starters body</div> }));
 vi.mock('../GalleryTab', () => ({ GalleryTab: () => <div>Gallery body</div> }));
 vi.mock('../PacksTab', () => ({ PacksTab: () => <div>Packs body</div> }));
 vi.mock('../TomlConfigTab', () => ({ TomlConfigTab: () => <div>TOML body</div> }));
@@ -54,12 +53,18 @@ beforeEach(() => {
 
 describe('UI Preferences shell', () => {
   it('is titled UI Preferences and opens the section named in ?tab=', () => {
-    renderPage('/ui-preferences?tab=starters');
+    renderPage('/ui-preferences?tab=gallery');
     expect(screen.getByRole('heading', { level: 1, name: 'UI Preferences' })).toBeTruthy();
-    const link = within(sectionNav()).getByRole('link', { name: 'Starters' });
+    const link = within(sectionNav()).getByRole('link', { name: 'Gallery' });
     expect(link.getAttribute('aria-current')).toBe('page');
-    expect(screen.getByRole('region', { name: 'Starters' })).toBeTruthy();
-    expect(screen.getByText('Starters body')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Gallery' })).toBeTruthy();
+    expect(screen.getByText('Gallery body')).toBeTruthy();
+  });
+
+  it('opens Gallery for old ?tab=starters links', () => {
+    renderPage('/ui-preferences?tab=starters');
+    expect(screen.getByText('Gallery body')).toBeTruthy();
+    expect(within(sectionNav()).queryByRole('link', { name: 'Starters' })).toBeNull();
   });
 
   it('groups the sections and falls back to Theme for an unknown tab', () => {
@@ -73,7 +78,7 @@ describe('UI Preferences shell', () => {
   });
 
   it('switches sections through ?tab= links', () => {
-    renderPage('/ui-preferences?tab=starters');
+    renderPage('/ui-preferences?tab=layout');
     fireEvent.click(within(sectionNav()).getByRole('link', { name: 'Gallery' }));
     expect(screen.getByTestId('location').textContent).toBe('/ui-preferences?tab=gallery');
     expect(screen.getByText('Gallery body')).toBeTruthy();

@@ -1,6 +1,6 @@
 /**
  * Sections of UI Preferences, grouped for the section list. The ids are the `?tab=` values other
- * screens link to (e.g. `/ui-preferences?tab=starters`), so they must not change.
+ * screens link to (e.g. `/ui-preferences?tab=gallery`), so they must not change.
  */
 export const SETTINGS_SECTION_GROUPS = [
   {
@@ -27,7 +27,6 @@ export const SETTINGS_SECTION_GROUPS = [
     id: 'setups',
     label: 'Setups',
     sections: [
-      { id: 'starters', label: 'Starters' },
       { id: 'packs', label: 'Layout Packs' },
       { id: 'gallery', label: 'Gallery' },
     ],
@@ -55,6 +54,9 @@ export const SETTINGS_SECTIONS: readonly SettingsSection[] = SETTINGS_SECTION_GR
 );
 
 export const DEFAULT_SETTINGS_SECTION: SettingsSectionId = 'appearance';
+
+/** Ids that were once sections of their own, so old links keep working. */
+export const LEGACY_SETTINGS_SECTIONS: Partial<Record<string, SettingsSectionId>> = { starters: 'gallery' };
 
 export const isSettingsSectionId = (value: string | null): value is SettingsSectionId =>
   SETTINGS_SECTIONS.some((section) => section.id === value);

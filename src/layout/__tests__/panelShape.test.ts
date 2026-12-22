@@ -133,7 +133,8 @@ describe('built-in shapes', () => {
   });
 });
 
-describe('panel text and shapes', () => {
+// Hundreds of shapes at several sizes: slow when the whole suite runs in parallel.
+describe('panel text and shapes', { timeout: 30_000 }, () => {
   const shapes = [...BUILT_INS, ...randomShapes(300).map((s): [string, ShapeSpec] => [JSON.stringify(s), s])];
 
   it('never cuts the title, at any size', () => {

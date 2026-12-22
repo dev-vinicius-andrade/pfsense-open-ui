@@ -65,7 +65,7 @@ export function StarterPrompt({ onApplied }: StarterPromptProps) {
 
   const handleBrowse = () => {
     dismiss();
-    navigate('/ui-preferences?tab=starters');
+    navigate('/ui-preferences?tab=gallery');
   };
 
   return (
