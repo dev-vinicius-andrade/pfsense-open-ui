@@ -11,6 +11,8 @@ import KeyboardIcon from '@mui/icons-material/Keyboard';
 import SecurityIcon from '@mui/icons-material/Security';
 import { useState, lazy, Suspense } from 'react';
 import { useUiStore } from '@/stores/uiStore';
+import { useConfigStore } from '@/stores/configStore';
+import { resolveHeaderTitle } from '@/scenes/loginText';
 import { useAuth } from '@/auth/useAuth';
 import { HealthChip } from '@/health/HealthChip';
 import { useShortcutsStore } from '@/shortcuts/shortcutsStore';
@@ -33,8 +35,12 @@ export function TopBar({ onSearchClick }: TopBarProps) {
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
-  const { themeMode, setThemeMode, floatingTerminalOpen, toggleFloatingTerminal, layoutEditMode, toggleLayoutEditMode } = useUiStore();
+  const { floatingTerminalOpen, toggleFloatingTerminal, layoutEditMode, toggleLayoutEditMode } = useUiStore();
   const toggleNav = useNavToggle();
+  // The saved theme mode (what ThemedApp renders) is the one to flip; 'auto' follows the system until the first click.
+  const configMode = useConfigStore((s) => s.config.theme.mode);
+  const updateTheme = useConfigStore((s) => s.updateTheme);
+  const shownMode = configMode === 'auto' ? (theme.palette.mode === 'dark' ? 'dark' : 'light') : configMode;
   // With the desktop nav in a top bar or bottom dock there is no sidebar to toggle: show the logo instead.
   const navPosition = useNavPosition();
   const hasNavToggle = isMobile || navUsesSidebar(navPosition);
@@ -42,6 +48,7 @@ export function TopBar({ onSearchClick }: TopBarProps) {
   const { user, logout } = useAuth();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const canEditLayout = useCanEditLayout();
+  const brandName = useConfigStore((s) => s.config.brand?.name);
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
   const shortcutHint = isMac ? '⌘K' : 'Ctrl+K';
@@ -89,7 +96,7 @@ export function TopBar({ onSearchClick }: TopBarProps) {
         )}
 
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-          {import.meta.env.VITE_APP_TITLE || 'pfSense UI'}
+          {resolveHeaderTitle(brandName, import.meta.env.VITE_APP_TITLE)}
         </Typography>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -166,9 +173,9 @@ export function TopBar({ onSearchClick }: TopBarProps) {
           <IconButton
             color="inherit"
             aria-label="toggle theme"
-            onClick={() => setThemeMode(themeMode === 'light' ? 'dark' : 'light')}
+            onClick={() => updateTheme({ mode: shownMode === 'light' ? 'dark' : 'light' })}
           >
-            {themeMode === 'light' ? <Brightness4Icon /> : <Brightness7Icon />}
+            {shownMode === 'light' ? <Brightness4Icon /> : <Brightness7Icon />}
           </IconButton>
 
           <IconButton

@@ -21,6 +21,7 @@ import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import SecurityIcon from '@mui/icons-material/Security';
 import AddIcon from '@mui/icons-material/Add';
 import { useUiStore } from '@/stores/uiStore';
+import { useBrandName } from '@/hooks/useBrand';
 import { NewPageDialog } from '@/pages/custom/NewPageDialog';
 import {
   isNavPathActive,
@@ -275,6 +276,7 @@ export function SidebarContent({ showLabels, onNavigate, collapsed, side = 'left
   const resolvedNavItems = useResolvedNavItems();
   const favoriteItems = useFavoriteNavItems();
   const customItems = useCustomSidebarItems();
+  const brandName = useBrandName();
 
   return (
     <>
@@ -291,7 +293,7 @@ export function SidebarContent({ showLabels, onNavigate, collapsed, side = 'left
           <SecurityIcon color="primary" />
           {showLabels && (
             <Typography variant="h6" noWrap sx={{ fontWeight: 700 }}>
-              pfSense UI
+              {brandName}
             </Typography>
           )}
         </Box>

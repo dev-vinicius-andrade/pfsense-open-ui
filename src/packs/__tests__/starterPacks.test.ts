@@ -4,6 +4,7 @@ import { parsePack, applyPack } from '../packImport';
 import { exportPack } from '../packExport';
 import { starterToToml } from '../starterToml';
 import type { StarterDefinition, StarterPack } from '../starters/types';
+import { getStarter } from '../starters';
 import { PACK_FORMAT_VERSION } from '@/layout/contracts';
 import type { PageLayout } from '@/layout/types';
 import { useConfigStore } from '@/stores/configStore';
@@ -308,6 +309,33 @@ describe('applyPack with preferences and views', () => {
     const widgets = useConfigStore.getState().config.dashboard.customWidgets ?? [];
     expect(widgets.map((w) => w.id).sort()).toEqual(['dup', 'mine']);
     expect(widgets.find((w) => w.id === 'dup')?.title).toBe('New');
+  });
+
+  it.each(['saga', 'door', 'booth'])('replace with the %s starter stores its scene, sign-in wording, backdrop and brand', (id) => {
+    const starter = getStarter(id)!;
+    const prefs = starter.pack.preferences!;
+    const summary = applyPack(starter.pack, 'replace');
+    expect(summary.preferencesApplied).toEqual(expect.arrayContaining(['layout.backdrop', 'layout.panelShape', 'layout.panelDefaults', 'login', 'brand']));
+    const { config } = useConfigStore.getState();
+    expect(config.login).toMatchObject(prefs.login!);
+    expect(config.layout.backdrop).toBe(prefs.layout?.backdrop);
+    expect(config.layout.panelDefaults?.opacity).toBe(prefs.layout?.panelDefaults?.opacity);
+    expect(config.brand?.name).toBe(prefs.brand?.name);
+    // Sparse overrides: the new keys are saved as user changes over config.toml.
+    const diff = overrides();
+    expect(diff.login).toBeDefined();
+    expect(diff.brand).toBeDefined();
+  });
+
+  it('the experience starters keep login and brand through a TOML export and re-import', () => {
+    for (const id of ['saga', 'door', 'booth']) {
+      const starter = getStarter(id)!;
+      const parsed = parsePack(starterToToml(starter));
+      expect(parsed.ok, id).toBe(true);
+      expect(parsed.pack?.preferences?.login, id).toEqual(starter.pack.preferences?.login);
+      expect(parsed.pack?.preferences?.brand, id).toEqual(starter.pack.preferences?.brand);
+      expect(parsed.pack?.preferences?.layout?.backdrop, id).toBe(starter.pack.preferences?.layout?.backdrop);
+    }
   });
 
   it('validates widgets in a pack and rejects an unknown widget type', () => {

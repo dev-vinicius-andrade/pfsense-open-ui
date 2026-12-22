@@ -45,7 +45,7 @@ export interface PackView {
   layout: PageLayout;
 }
 
-export type StarterPersona = 'specialist' | 'homelab' | 'junior' | 'wall' | 'cockpit' | 'ledger' | 'pocket' | 'terminal' | 'dock' | 'paper' | 'nightshift' | 'bridge' | 'reactor' | 'hangar';
+export type StarterPersona = 'specialist' | 'homelab' | 'junior' | 'wall' | 'cockpit' | 'ledger' | 'pocket' | 'terminal' | 'dock' | 'paper' | 'nightshift' | 'bridge' | 'reactor' | 'hangar' | 'saga' | 'door' | 'booth';
 
 export interface StarterPack extends LayoutPack {
   /** Custom widgets that `layouts` place as `widget:<id>` panel instances. Added by id on apply. */

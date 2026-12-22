@@ -3,15 +3,20 @@ import { getTheme } from '../theme';
 import { colorSchemes } from '../schemes';
 import { fontFamilyStacks } from '../typography';
 
-const NEW_SCHEMES: Record<string, 'light' | 'dark'> = {
-  phosphor: 'dark',
-  paper: 'light',
-  synthwave: 'dark',
-  amber: 'dark',
-  bridge: 'dark',
-  reactor: 'dark',
-  hangar: 'light',
-};
+/** [scheme, mode] pairs; a scheme with both variants is listed once per mode. */
+const NEW_SCHEMES: Array<[string, 'light' | 'dark']> = [
+  ['phosphor', 'dark'],
+  ['paper', 'light'],
+  ['synthwave', 'dark'],
+  ['amber', 'dark'],
+  ['bridge', 'dark'],
+  ['reactor', 'dark'],
+  ['hangar', 'light'],
+  ['saga', 'dark'],
+  ['door', 'dark'],
+  ['door', 'light'],
+  ['booth', 'dark'],
+];
 
 /** WCAG 2.x relative luminance of a #rrggbb colour. */
 function luminance(hex: string): number {
@@ -32,10 +37,10 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('new colour schemes', () => {
   it('are registered', () => {
-    for (const key of Object.keys(NEW_SCHEMES)) expect(colorSchemes[key], key).toBeDefined();
+    for (const [key] of NEW_SCHEMES) expect(colorSchemes[key], key).toBeDefined();
   });
 
-  it.each(Object.entries(NEW_SCHEMES))('%s resolves through getTheme without a fallback warning', (key, mode) => {
+  it.each(NEW_SCHEMES)('%s (%s) resolves through getTheme without a fallback warning', (key, mode) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const theme = getTheme(mode, key);
     expect(warn).not.toHaveBeenCalled();
@@ -45,7 +50,7 @@ describe('new colour schemes', () => {
     );
   });
 
-  it.each(Object.entries(NEW_SCHEMES))('%s meets WCAG AA contrast', (key, mode) => {
+  it.each(NEW_SCHEMES)('%s (%s) meets WCAG AA contrast', (key, mode) => {
     const p = getTheme(mode, key).palette;
     for (const bg of [p.background.default, p.background.paper]) {
       expect(contrast(p.text.primary, bg), `text.primary on ${bg}`).toBeGreaterThanOrEqual(4.5);

@@ -40,6 +40,7 @@ import { useConfigStore } from '@/stores/configStore';
 import { colorSchemes } from '@/theme/schemes';
 import { FontFamilyControl } from './FontFamilyControl';
 import { PanelShapeControl } from './PanelShapeControl';
+import { BackdropControl } from './BackdropControl';
 import { DEFAULT_NAV_ITEMS, resolveNavLabel, resolveNavOrder, type NavItemConfig } from '@/components/layout/navConfig';
 import { getIcon } from '@/components/layout/iconRegistry';
 import { PAGE_REGISTRY, getPagesByCategory, getPageById, getCategoryLabel } from '@/components/layout/pageRegistry';
@@ -61,6 +62,7 @@ import { StartersTab } from './StartersTab';
 import { ComponentDefaultsTab } from './ComponentDefaultsTab';
 import { NavPositionControl } from './NavPositionControl';
 import { ShortcutBindingsEditor } from './ShortcutBindingsEditor';
+import { BrandingLoginTab } from './BrandingLoginTab';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
 import { getPanelsForPage } from '@/layout/panelRegistry';
@@ -324,6 +326,7 @@ export function SettingsPage() {
       </ToggleButtonGroup>
       <FontFamilyControl />
       <PanelShapeControl />
+      <BackdropControl />
 
       <Divider sx={{ my: 3 }} />
 
@@ -733,6 +736,7 @@ export function SettingsPage() {
   const tabContentMap: Record<SettingsSectionId, React.ReactNode> = {
     appearance: renderAppearanceTab(),
     layout: renderLayoutTab(),
+    branding: <BrandingLoginTab />,
     navigation: renderNavigationTab(),
     dashboard: renderDashboardTab(),
     'component-defaults': <ComponentDefaultsTab />,

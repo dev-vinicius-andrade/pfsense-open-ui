@@ -1,5 +1,5 @@
 import { parse } from 'smol-toml';
-import type { AppConfig } from '@/config/schema';
+import { loginSchema, type AppConfig } from '@/config/schema';
 import { useConfigStore } from '@/stores/configStore';
 import { mergeCustomPages } from '@/pages/custom/customPageRoutes';
 import {
@@ -129,7 +129,9 @@ function applyPreferences(prefs: PackPreferences | undefined, mode: ApplyMode): 
   }
 
   if (prefs.login) {
-    store.updateLogin(prefs.login);
+    // Replace clears what the pack leaves out (a crawl from an earlier pack must not outlive it).
+    const cleared = mode === 'replace' ? Object.fromEntries(Object.keys(loginSchema.shape).map((k) => [k, undefined])) : {};
+    store.updateLogin({ ...cleared, ...prefs.login });
     applied.push('login');
   }
   if (prefs.brand) {
