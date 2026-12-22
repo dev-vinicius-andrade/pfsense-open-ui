@@ -65,7 +65,7 @@ export interface ApplyPackSummary {
   preferencesApplied: string[];
 }
 
-const LAYOUT_PREF_KEYS = ['preset', 'density', 'fontScale', 'tabOrientation', 'navPosition', 'fontFamily', 'panelShape'] as const;
+const LAYOUT_PREF_KEYS = ['preset', 'density', 'fontScale', 'tabOrientation', 'navPosition', 'fontFamily', 'panelShape', 'backdrop'] as const;
 const MENU_LIST_KEYS = ['order', 'hidden', 'favorites'] as const;
 
 /** Drops entries whose value is an empty object, as `setComponentDefaults` does. */
@@ -126,6 +126,15 @@ function applyPreferences(prefs: PackPreferences | undefined, mode: ApplyMode): 
       applied.push('menu.customLabels');
     }
     if (Object.keys(patch).length > 0) store.updateMenu(patch);
+  }
+
+  if (prefs.login) {
+    store.updateLogin(prefs.login);
+    applied.push('login');
+  }
+  if (prefs.brand) {
+    store.updateBrand(prefs.brand);
+    applied.push('brand');
   }
 
   return applied;

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AppConfig, CustomPage, CustomTheme, CustomWidget, TemplateWidget } from '@/config/schema';
+import type { AppConfig, BrandConfig, CustomPage, CustomTheme, CustomWidget, LoginConfig, TemplateWidget } from '@/config/schema';
 import { defaultConfig } from '@/config/defaults';
 import type { CustomPanelTemplate } from '@/designer/types';
 import { customPageId } from '@/layout/contracts';
@@ -33,6 +33,9 @@ interface ConfigState {
   updateTheme: (theme: Partial<AppConfig['theme']>) => void;
   updateLayout: (layout: Partial<AppConfig['layout']>) => void;
   updateMenu: (menu: Partial<AppConfig['menu']>) => void;
+  /** Merges into the sign-in screen settings; a key set to undefined goes back to the default. */
+  updateLogin: (login: Partial<LoginConfig>) => void;
+  updateBrand: (brand: Partial<BrandConfig>) => void;
   /** Replaces the global component defaults for one panel (key = `pageId:panelId`). An empty object clears them. */
   setComponentDefaults: (key: string, values: Record<string, unknown>) => void;
   addCustomWidget: (widget: CustomWidget) => void;
@@ -84,6 +87,10 @@ export const useConfigStore = create<ConfigState>()(
         set((state) => ({
           config: { ...state.config, menu: { ...state.config.menu, ...menu } },
         })),
+      updateLogin: (login) =>
+        set((state) => ({ config: { ...state.config, login: { ...state.config.login, ...login } } })),
+      updateBrand: (brand) =>
+        set((state) => ({ config: { ...state.config, brand: { ...state.config.brand, ...brand } } })),
       addCustomWidget: (widget) =>
         set((state) => ({
           config: {

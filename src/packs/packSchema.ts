@@ -4,6 +4,9 @@ import {
   customWidgetSchema,
   fontFamilySchema,
   panelShapeSchema,
+  sceneSchema,
+  loginSchema,
+  brandSchema,
   fontScaleSchema,
   layoutDensitySchema,
   layoutPresetSchema,
@@ -73,6 +76,7 @@ export const packPreferencesSchema = z.object({
       navPosition: navPositionSchema.optional(),
       fontFamily: fontFamilySchema.optional(),
       panelShape: panelShapeSchema.optional(),
+      backdrop: sceneSchema.optional(),
       panelDefaults: panelDefaultsSchema.optional(),
       componentConfigs: z
         .record(z.string().min(1).max(200), z.record(z.string().max(128), z.unknown()))
@@ -82,6 +86,8 @@ export const packPreferencesSchema = z.object({
         .optional(),
     })
     .optional(),
+  login: loginSchema.optional(),
+  brand: brandSchema.optional(),
   menu: z
     .object({
       order: menuIdListSchema.optional(),

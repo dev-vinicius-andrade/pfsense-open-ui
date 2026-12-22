@@ -6,7 +6,7 @@
  * optional preferences and saved views, and display metadata for the gallery.
  */
 import type { LayoutPack } from '@/layout/contracts';
-import type { CustomWidget, PanelDefaults } from '@/config/schema';
+import type { BrandConfig, CustomWidget, LoginConfig, PanelDefaults, SceneId } from '@/config/schema';
 import type { PageLayout } from '@/layout/types';
 
 /** Subset of AppConfig a starter may set. Mirrors src/config/schema.ts layoutSchema / menuSchema. */
@@ -20,12 +20,17 @@ export interface PackPreferences {
     navPosition?: 'left' | 'right' | 'top' | 'bottom';
     fontFamily?: 'sans' | 'mono' | 'serif' | 'rounded';
     /** Outline of every panel card. */
+    /** A scene drawn behind the whole app. */
+    backdrop?: SceneId;
     panelShape?: 'rounded' | 'chamfer' | 'hex' | 'tab' | 'slant' | 'elbow' | 'leaf' | 'arrow' | 'ticket' | 'scoop' | 'canopy' | 'steps';
     /** Global panel look; `borderRadius` also sets the corner radius of the whole theme. */
     panelDefaults?: PanelDefaults;
     /** Global component defaults, keyed `<pageId>:<panelId>` (see src/layout/globalComponentDefaults.ts). */
     componentConfigs?: Record<string, Record<string, unknown>>;
   };
+  /** The sign-in screen: scene and wording. */
+  login?: LoginConfig;
+  brand?: BrandConfig;
   menu?: {
     order?: string[];
     hidden?: string[];
