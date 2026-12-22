@@ -1,5 +1,5 @@
 import type { FormEvent, ReactNode } from 'react';
-import type { LoginSceneId } from '@/config/schema';
+import type { CustomScene, LoginSceneId } from '@/config/schema';
 import type { LoginText } from '@/scenes/loginText';
 
 /** How the sign-in form is drawn: `plain` is the stock card, the others match their scene. */
@@ -8,6 +8,8 @@ export type LoginFormVariant = 'plain' | LoginSceneId;
 export interface LoginSceneProps {
   /** Scene to draw; undefined draws the plain page. */
   scene: LoginSceneId | undefined;
+  /** The user-defined scenes, for a `custom:<id>` scene. One that is not among them draws the plain page. */
+  customScenes?: readonly CustomScene[];
   /** `#rrggbb` main colour of the scene (`login.accent`); undefined keeps the scene's own. */
   accent?: string;
   /** Picture for the `image` scene (`login.image`). */

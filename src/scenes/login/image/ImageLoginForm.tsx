@@ -2,6 +2,7 @@ import { Box, Button, Card, CardContent, Typography } from '@mui/material';
 import { alpha } from '@mui/material/styles';
 import SecurityIcon from '@mui/icons-material/Security';
 import { SceneError, SceneFields, SubmitContent } from '../SceneFormParts';
+import { guardedCardAlpha } from './cardAlpha';
 import type { LoginFormSkinProps } from '../types';
 
 /**
@@ -12,8 +13,11 @@ export const FROSTED_CARD_ALPHA = 0.88;
 
 const BLUR = 'blur(14px) saturate(120%)';
 
-/** The stock sign-in card as frosted glass, for the `image` scene. Solid paper where blur is unsupported. */
-export function ImageLoginForm(skin: LoginFormSkinProps) {
+/**
+ * The stock sign-in card as frosted glass, for the `image` scene and (`guarded`) every scene without a form
+ * of its own. Solid paper where blur is unsupported.
+ */
+export function ImageLoginForm({ guarded = false, ...skin }: LoginFormSkinProps & { guarded?: boolean }) {
   const { text, loading, canSubmit, onSubmit, error } = skin;
   return (
     <Card
@@ -23,7 +27,7 @@ export function ImageLoginForm(skin: LoginFormSkinProps) {
         maxWidth: 420,
         width: '100%',
         mx: 2,
-        bgcolor: alpha(theme.palette.background.paper, FROSTED_CARD_ALPHA),
+        bgcolor: alpha(theme.palette.background.paper, guarded ? guardedCardAlpha(theme.palette, FROSTED_CARD_ALPHA) : FROSTED_CARD_ALPHA),
         backdropFilter: BLUR,
         WebkitBackdropFilter: BLUR,
         border: `1px solid ${alpha(theme.palette.common.white, theme.palette.mode === 'dark' ? 0.12 : 0.5)}`,

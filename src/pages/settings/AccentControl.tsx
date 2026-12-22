@@ -6,6 +6,7 @@ import { normaliseHex } from '@/scenes/login/sceneAccent';
 import { STAR_YELLOW } from '@/scenes/login/starfield/palette';
 import { DOOR_PURPLE } from '@/scenes/login/purpleDoor/palette';
 import { NEON_BLUE } from '@/scenes/login/pub/palette';
+import { ART_ACCENTS } from '@/scenes/backdrop/artRecipes';
 
 const TITLE = 'Scene colour';
 
@@ -59,6 +60,66 @@ const SCENE_ACCENTS: Record<SceneId, SceneAccentInfo> = {
       { name: 'Violet', hex: '#b78cff' },
     ],
   },
+  skyline: {
+    fallback: ART_ACCENTS.skyline,
+    hint: 'Colour of the lit windows.',
+    swatches: [
+      { name: 'Lamplight', hex: ART_ACCENTS.skyline },
+      { name: 'Orange', hex: '#ff9a4d' },
+      { name: 'Pink', hex: '#ff7ac8' },
+      { name: 'Cyan', hex: '#6fe3ff' },
+      { name: 'Green', hex: '#7dffa8' },
+      { name: 'White', hex: '#ffffff' },
+    ],
+  },
+  'neon-grid': {
+    fallback: ART_ACCENTS['neon-grid'],
+    hint: 'Colour of the grid and its glow.',
+    swatches: [
+      { name: 'Pink', hex: ART_ACCENTS['neon-grid'] },
+      { name: 'Cyan', hex: '#36e0ff' },
+      { name: 'Violet', hex: '#a56bff' },
+      { name: 'Green', hex: '#4dff9a' },
+      { name: 'Orange', hex: '#ff9340' },
+      { name: 'Yellow', hex: '#ffe45c' },
+    ],
+  },
+  rain: {
+    fallback: ART_ACCENTS.rain,
+    hint: 'Colour of the rain and the cool lamps.',
+    swatches: [
+      { name: 'Blue', hex: ART_ACCENTS.rain },
+      { name: 'Teal', hex: '#6fd6d0' },
+      { name: 'Green', hex: '#6dff9d' },
+      { name: 'Violet', hex: '#b79bff' },
+      { name: 'Rose', hex: '#ff9bb5' },
+      { name: 'Silver', hex: '#d5dde8' },
+    ],
+  },
+  aurora: {
+    fallback: ART_ACCENTS.aurora,
+    hint: 'Colour of the front curtain of light.',
+    swatches: [
+      { name: 'Green', hex: ART_ACCENTS.aurora },
+      { name: 'Cyan', hex: '#4fdcff' },
+      { name: 'Blue', hex: '#5f8dff' },
+      { name: 'Pink', hex: '#ff74c4' },
+      { name: 'Red', hex: '#ff6262' },
+      { name: 'Lime', hex: '#b8f05a' },
+    ],
+  },
+  circuit: {
+    fallback: ART_ACCENTS.circuit,
+    hint: 'Colour of the lit traces.',
+    swatches: [
+      { name: 'Green', hex: ART_ACCENTS.circuit },
+      { name: 'Cyan', hex: '#43d9ff' },
+      { name: 'Amber', hex: '#ffb340' },
+      { name: 'Red', hex: '#ff6257' },
+      { name: 'Violet', hex: '#b088ff' },
+      { name: 'White', hex: '#f4fffb' },
+    ],
+  },
 };
 
 const isBuiltInScene = (scene: string | undefined): scene is SceneId =>
@@ -98,7 +159,7 @@ export function AccentControl() {
 
   const hint = info
     ? `${info.hint} Adjusted where needed so text stays readable. Empty uses the scene's own colour.`
-    : "Main colour of the Deep space, Purple door and Corner pub scenes. Empty uses the scene's own colour.";
+    : "Main colour of the built-in scenes. Empty uses the scene's own colour.";
 
   return (
     <Box sx={{ maxWidth: 640 }}>

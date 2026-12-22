@@ -59,6 +59,10 @@ preset = "enterprise"
 #
 # Available page IDs: dhcp-static-mappings, dhcp-leases, terminal,
 # dns-host-overrides, vpn-openvpn, vpn-wireguard, monitoring-logs, etc.
+#
+# Scene behind the app: starfield, purple-door, pub, skyline, neon-grid, rain, aurora, circuit,
+# or "custom:<id>" for one of your [[scenes]] (format: README, "Background scenes").
+# backdrop = "skyline"
 
 [dashboard]
 # Panel visibility and order are edited per page: Customize on the dashboard, or UI Preferences > Dashboard.

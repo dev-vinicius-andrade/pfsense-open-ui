@@ -43,8 +43,9 @@ describe('BrandingLoginTab', () => {
   it('picks a scene, and None removes it', () => {
     render(<BrandingLoginTab />);
     expect((screen.getByRole('radio', { name: /^None/ }) as HTMLInputElement).checked).toBe(true);
-    expect(screen.getByText(/golden peephole frame/)).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: /^Purple door/ }));
+    // The hint of the chosen scene shows under the tiles (and describes its radio button).
+    expect(screen.getAllByText(/golden peephole frame/)).toHaveLength(2);
     expect(state().login?.scene).toBe('purple-door');
     fireEvent.click(screen.getByRole('radio', { name: /^None/ }));
     expect(state().login?.scene).toBeUndefined();

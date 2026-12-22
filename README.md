@@ -103,7 +103,7 @@ landingPage = "/dashboard"
   16 files in all; a cycle is skipped).
 - Files apply in the listed order, then the including file on top, so `config.toml` always wins.
   Tables merge key by key. Lists of entries with an `id` (`customPages`, `customThemes`, `customShapes`,
-  `dashboard.customWidgets`, `menu.customItems`, ...) merge by id: the same id is replaced, new ids are
+  `dashboard.customWidgets`, `menu.customItems`, `scenes`, ...) merge by id: the same id is replaced, new ids are
   added. Any other list or value is replaced.
 - A missing, unreadable, non-TOML or oversize (over 256 KiB) file is skipped and the rest still loads.
   If the merged result is not a valid configuration, the offending includes are dropped. UI Preferences >
@@ -141,7 +141,7 @@ can set them too (`[preferences.login]`, `[preferences.brand]`).
 name = "Home Lab"     # header, menu, sign-in title and browser tab; default "pfSense UI"
 
 [login]
-scene = "starfield"   # "starfield" (Deep space), "purple-door" (Purple door), "pub" (Corner pub) or "image" (your picture); leave out for the plain card
+scene = "starfield"   # a built-in scene, "custom:<id>" (see "Background scenes") or "image" (your picture); leave out for the plain card
 accent = "#4dd8ff"    # main colour of the scene: crawl and button, door, or neon; kept readable automatically
 image = "https://example.com/wall.jpg"   # picture for scene = "image": an http(s) address or a /path on this server
 title = "Home Lab"    # default: the brand name
@@ -211,6 +211,54 @@ edges.top = { style = "bump", depth = 10, width = 120, count = 1 }   # also righ
 - A config holds up to 50 shapes. To share yours, turn on "Include panel shape and your own shapes" in UI
   Preferences > Layout Packs. A pack carries up to 10 `[[customShapes]]` and picks one with
   `[preferences.layout] panelShape`. Importing adds shapes by `id` (the same id is updated, others are kept).
+
+### Background scenes
+
+A scene is drawn behind the app (`layout.backdrop`), on the sign-in screen (`login.scene`), or both. Built in:
+`starfield`, `purple-door`, `pub`, `skyline`, `neon-grid`, `rain`, `aurora` and `circuit`.
+
+You can also make your own in UI Preferences > Scenes and download it as a layout pack for others to import.
+A scene is a list of layers, first one at the back. In `config.toml` (or an include, or a layout pack):
+
+```toml
+[layout]
+backdrop = "custom:harbour"   # "custom:" and the id of a scene; an id that does not exist draws nothing
+
+[[scenes]]
+id = "harbour"                # letters, digits, - and _
+name = "Harbour at night"
+
+[[scenes.layers]]
+type = "gradient"             # colors (2 to 4) are the only required key
+colors = ["#0b1026", "#1d2b53"]
+shape = "linear"              # or "radial", with its centre in percent: x = 50 and y = 50
+angle = 180                   # linear: direction, 0 to 360
+opacity = 1                   # 0 to 1
+
+[[scenes.layers]]
+type = "pattern"
+pattern = "skyline"           # grid, dots, diagonal, waves, diamonds, circuit, floor, hills, skyline
+color = "#05070f"
+opacity = 0.9                 # default 0.5
+scale = 1                     # 0.5 to 3
+speed = 0                     # 0 (still, the default) to 3
+
+[[scenes.layers]]
+type = "particles"
+kind = "rain"                 # stars, rain, snow, embers
+color = "#9fc4ff"
+density = 20                  # 1 to 60
+size = 1                      # 0.5 to 2
+speed = 1                     # 0 to 3
+```
+
+The other layer types are `solid` (`color`, `opacity`) and `image` (`src`, `opacity`), where `src` follows the
+rules of `login.image`. Colours are `#rrggbb`. A scene has 1 to 8 layers with at most one picture, and there
+can be 24 scenes; unknown keys are ignored and invalid values refused, so a shared scene never carries CSS, SVG or
+script. A picture given as an address is loaded from that site by every browser that shows the scene.
+
+Behind the app a dark scene turns light on a light theme (and the other way round), and its layers fade where
+the theme's text would be hard to read. The sign-in screen shows it as you made it, with the form on its own card.
 
 ### Build the bundle yourself
 

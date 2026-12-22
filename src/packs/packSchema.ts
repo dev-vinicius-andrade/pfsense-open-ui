@@ -4,7 +4,8 @@ import {
   customWidgetSchema,
   sharedFontSchema,
   panelShapeSchema,
-  sceneSchema,
+  customScenesSchema,
+  sceneRefSchema,
   loginSchema,
   brandSchema,
   fontScaleSchema,
@@ -77,7 +78,7 @@ export const packPreferencesSchema = z.object({
       navPosition: navPositionSchema.optional(),
       fontFamily: sharedFontSchema.optional(),
       panelShape: panelShapeSchema.optional(),
-      backdrop: sceneSchema.optional(),
+      backdrop: sceneRefSchema.optional(),
       panelDefaults: panelDefaultsSchema.optional(),
       componentConfigs: z
         .record(z.string().min(1).max(200), z.record(z.string().max(128), z.unknown()))
@@ -135,6 +136,8 @@ export const packSchema = z.object({
   widgets: z.array(customWidgetSchema).max(MAX_WIDGETS_PER_PACK).optional(),
   /** Panel shapes, for `preferences.layout.panelShape = "custom:<id>"`. */
   customShapes: z.array(customPanelShapeSchema).max(MAX_SHAPES_PER_PACK).optional(),
+  /** User-defined scenes, which `preferences` can use as `custom:<id>`. */
+  scenes: customScenesSchema.optional(),
   layouts: z
     .record(z.string().regex(PAGE_ID_PATTERN, 'invalid page id'), pageLayoutSchema)
     .refine((layouts) => Object.keys(layouts).length <= MAX_PAGES_PER_PACK, {

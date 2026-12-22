@@ -3,6 +3,7 @@ import { customPanelShapesSchema, panelShapeSchema } from './panelShapeSchema';
 
 export { panelShapeSchema };
 export type { CustomPanelShape, PanelShape } from './panelShapeSchema';
+import { customScenesSchema, hexColorSchema, loginImageSchema, loginSceneSchema, sceneRefSchema } from './sceneSchema';
 
 /** Palette color overrides for a single MUI palette group (primary, secondary, etc.) */
 const paletteColorGroupSchema = z.object({
@@ -74,25 +75,8 @@ export type SharedFont = z.infer<typeof sharedFontSchema>;
 /** App font. `custom` is the font the user uploaded; it exists in that browser only, elsewhere the default shows. */
 export const fontFamilySchema = z.enum([...sharedFontSchema.options, 'custom']);
 
-/**
- * Built-in scenes: original artwork drawn with CSS and SVG (no image files, nothing fetched). A scene can
- * dress the sign-in screen (`login.scene`) and sit behind the whole app (`layout.backdrop`).
- */
-export const sceneSchema = z.enum(['starfield', 'purple-door', 'pub']);
-export type SceneId = z.infer<typeof sceneSchema>;
-
-/** Scenes the sign-in screen can use: the built-in ones plus `image`, the user's own picture (`login.image`). */
-export const loginSceneSchema = z.enum([...sceneSchema.options, 'image']);
-export type LoginSceneId = z.infer<typeof loginSceneSchema>;
-
-/** `#rrggbb`. */
-export const hexColorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Use a #rrggbb colour');
-
-/** An image the sign-in screen may show: a data URL of a raster image (what the uploader writes) or an http(s) / same-site path. No SVG, so it can never carry script. */
-export const loginImageSchema = z
-  .string()
-  .max(900_000)
-  .refine((v) => /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) || /^(https?:\/\/|\/)[^\s"'()<>]+$/.test(v), 'Use an uploaded image or an http(s) address');
+// Scenes, scene recipes and the picture rules live in ./sceneSchema.
+export * from './sceneSchema';
 
 /** Text, scene, colour and picture of the sign-in screen. Every field is optional; a missing one keeps the plain default. */
 export const loginSchema = z.object({
@@ -127,7 +111,7 @@ const layoutSchema = z.object({
   fontFamily: fontFamilySchema.optional(),
   panelShape: panelShapeSchema.optional(),
   /** A scene drawn behind the whole app, visible in the gaps between panels. */
-  backdrop: sceneSchema.optional(),
+  backdrop: sceneRefSchema.optional(),
   panelDefaults: panelDefaultsSchema.optional(),
   componentConfigs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });
@@ -278,6 +262,8 @@ export const configSchema = z.object({
   customThemes: z.array(customThemeSchema).optional(),
   /** Panel outlines made by the user, an admin or a pack; `layout.panelShape = "custom:<id>"` uses one. */
   customShapes: customPanelShapesSchema.optional(),
+  /** User-defined scenes, used as `custom:<id>` in `layout.backdrop` and `login.scene`. */
+  scenes: customScenesSchema.optional(),
   shortcuts: shortcutsSchema.optional(),
   login: loginSchema.optional(),
   brand: brandSchema.optional(),

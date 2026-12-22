@@ -2,6 +2,8 @@ import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Box, Container, GlobalStyles, alpha, useMediaQuery, useTheme } from '@mui/material';
 import { AppBackdrop } from '@/scenes/backdrop/AppBackdrop';
+import { sceneRefOf } from '@/scenes/resolveScene';
+import { useScene } from '@/scenes/useScene';
 import { Sidebar, SidebarContent, type SidebarSide } from './Sidebar';
 import { TopBar } from './TopBar';
 import { TopNavBar } from './TopNavBar';
@@ -61,7 +63,9 @@ export function AppShell() {
   useGlobalShortcuts({ openSearch: openPalette, toggleNav });
 
   // A backdrop scene paints behind the app: the page body and the shell's own fills turn see-through.
-  const backdrop = layoutConfig.backdrop;
+  // A user-defined scene that no longer exists counts as none.
+  const backdropScene = useScene(layoutConfig.backdrop);
+  const backdrop = backdropScene && sceneRefOf(backdropScene);
   const shellBg = backdrop ? 'transparent' : 'background.default';
   useLayoutEffect(() => {
     if (!backdrop) return;
@@ -128,7 +132,7 @@ export function AppShell() {
           }}
         />
       )}
-      <AppBackdrop scene={backdrop} />
+      <AppBackdrop scene={backdropScene} />
       {/* Desktop sidebar (navPosition left or right) */}
       {hasSidebar && (
         <Box

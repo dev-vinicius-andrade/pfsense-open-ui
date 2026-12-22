@@ -6,7 +6,7 @@
  * optional preferences and saved views, and display metadata for the gallery.
  */
 import type { LayoutPack } from '@/layout/contracts';
-import type { BrandConfig, CustomPanelShape, CustomWidget, LoginConfig, PanelDefaults, PanelShape, SceneId, SharedFont } from '@/config/schema';
+import type { BrandConfig, CustomPanelShape, CustomScene, CustomWidget, LoginConfig, PanelDefaults, PanelShape, SceneRef, SharedFont } from '@/config/schema';
 import type { PageLayout } from '@/layout/types';
 
 /** Subset of AppConfig a starter may set. Mirrors src/config/schema.ts layoutSchema / menuSchema. */
@@ -22,7 +22,7 @@ export interface PackPreferences {
     fontFamily?: SharedFont;
     /** Outline of every panel card. */
     /** A scene drawn behind the whole app. */
-    backdrop?: SceneId;
+    backdrop?: SceneRef;
     panelShape?: PanelShape;
     /** Global panel look; `borderRadius` also sets the corner radius of the whole theme. */
     panelDefaults?: PanelDefaults;
@@ -53,6 +53,8 @@ export interface StarterPack extends LayoutPack {
   widgets?: CustomWidget[];
   /** Panel shapes `preferences.layout.panelShape` can use as `custom:<id>`. Added by id on apply. */
   customShapes?: CustomPanelShape[];
+  /** User-defined scenes, used as `custom:<id>`. Added by id on apply, like widgets. */
+  scenes?: CustomScene[];
   preferences?: PackPreferences;
   /** pageId -> views. The first view is NOT auto-activated; `layouts[pageId]` is the active layout. */
   views?: Record<string, PackView[]>;

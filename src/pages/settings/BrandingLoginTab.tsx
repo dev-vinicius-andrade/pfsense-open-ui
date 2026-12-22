@@ -4,22 +4,24 @@ import {
   Button,
   Dialog,
   Divider,
-  FormControlLabel,
   Grid,
-  Radio,
-  RadioGroup,
   TextField,
   Typography,
 } from '@mui/material';
+import ImageIcon from '@mui/icons-material/ImageOutlined';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { useConfigStore } from '@/stores/configStore';
-import { loginSceneSchema, type LoginConfig, type LoginSceneId } from '@/config/schema';
+import { loginSceneSchema, sceneSchema, type LoginConfig, type SceneId } from '@/config/schema';
 import { AccentControl } from './AccentControl';
 import { ImageControl } from './ImageControl';
 import { SCENE_OPTIONS } from '@/scenes/scenes';
 import { DEFAULT_BRAND_NAME, LOGIN_TEXT_DEFAULTS, resolveBrandName, resolveLoginText } from '@/scenes/loginText';
 import { LoginScene } from '@/scenes/login/LoginScene';
 import { LoginForm } from '@/scenes/login/LoginForm';
+import { safeLoginImage } from '@/scenes/login/image/safeLoginImage';
+import { SceneThumb } from '@/scenes/SceneThumb';
+import { customSceneRef, knownLoginScene } from '@/scenes/resolveScene';
+import { ScenePicker, TILE_WIDTH, type ScenePickerOption } from './ScenePicker';
 
 const NO_SCENE = 'none';
 
@@ -66,8 +68,9 @@ const noSignIn = async () => {};
 function LoginPreviewDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const login = useConfigStore((s) => s.config.login);
   const brandName = useConfigStore((s) => s.config.brand?.name);
+  const customScenes = useConfigStore((s) => s.config.scenes);
   const text = resolveLoginText(login, brandName);
-  const scene = login?.scene;
+  const scene = knownLoginScene(login?.scene, customScenes);
 
   return (
     <Dialog
@@ -94,7 +97,7 @@ function LoginPreviewDialog({ open, onClose }: { open: boolean; onClose: () => v
       >
         Close
       </Button>
-      <LoginScene scene={scene} accent={login?.accent} image={login?.image} crawl={text.crawl}>
+      <LoginScene scene={scene} customScenes={customScenes} accent={login?.accent} image={login?.image} crawl={text.crawl}>
         <LoginForm variant={scene ?? 'plain'} accent={login?.accent} text={text} onSubmit={noSignIn} preview />
       </LoginScene>
     </Dialog>
@@ -102,7 +105,7 @@ function LoginPreviewDialog({ open, onClose }: { open: boolean; onClose: () => v
 }
 
 /** UI Preferences > Branding & login: the app name and the sign-in screen's scene and text. */
-export function BrandingLoginTab() {
+export function BrandingLoginTab({ onOpenScenes }: { onOpenScenes?: () => void }) {
   const brand = useConfigStore((s) => s.config.brand);
   const login = useConfigStore((s) => s.config.login);
   const adminBrand = useConfigStore((s) => s.baseConfig?.brand);
@@ -111,18 +114,44 @@ export function BrandingLoginTab() {
   const updateLogin = useConfigStore((s) => s.updateLogin);
   const [previewOpen, setPreviewOpen] = useState(false);
 
-  const scene = login?.scene;
+  const customScenes = useConfigStore((s) => s.config.scenes);
+
+  const scene = knownLoginScene(login?.scene, customScenes);
   const brandName = resolveBrandName(brand?.name);
 
   const setText = (key: TextKey | 'crawl', value: string) => updateLogin({ [key]: orUnset(value) });
 
-  const handleSceneChange = (_: React.ChangeEvent<HTMLInputElement>, value: string) => {
-    if (value === NO_SCENE) updateLogin({ scene: undefined });
-    else {
-      const parsed = loginSceneSchema.safeParse(value);
-      if (parsed.success) updateLogin({ scene: parsed.data });
-    }
+  const handleSceneChange = (value: string) => {
+    const parsed = loginSceneSchema.safeParse(value);
+    updateLogin({ scene: parsed.success ? parsed.data : undefined });
   };
+
+  const sceneOptions: ScenePickerOption[] = [
+    {
+      value: NO_SCENE,
+      label: 'None',
+      hint: 'The standard sign-in card in your theme',
+      preview: <SceneThumb surface="sign-in" width={TILE_WIDTH} />,
+    },
+    ...SCENE_OPTIONS.map(({ id, label, hint }) => ({
+      value: id,
+      label,
+      hint,
+      preview: <BuiltInThumb scene={id} accent={scene === id ? login?.accent : undefined} />,
+    })),
+    ...(customScenes ?? []).map((custom) => ({
+      value: customSceneRef(custom.id),
+      label: custom.name,
+      hint: 'Your own scene, made under Scenes',
+      preview: <SceneThumb scene={custom} surface="sign-in" width={TILE_WIDTH} />,
+    })),
+    {
+      value: 'image',
+      label: 'Your picture',
+      hint: 'Upload a photo or point to an image address; the form floats on a frosted card above it',
+      preview: <PictureThumb image={login?.image} />,
+    },
+  ];
 
   const textIsDefault = TEXT_KEYS.every((key) => login?.[key] === adminLogin?.[key]);
   const resetText = () =>
@@ -177,13 +206,12 @@ export function BrandingLoginTab() {
       >
         Artwork drawn around the sign-in form. Animations stop when your system asks for reduced motion.
       </GroupHeader>
-      <RadioGroup value={scene ?? NO_SCENE} onChange={handleSceneChange} aria-label="Sign-in scene">
-        <SceneOption value={NO_SCENE} label="None" hint="The standard sign-in card in your theme" />
-        {SCENE_OPTIONS.map((option) => (
-          <SceneOption key={option.id} value={option.id} label={option.label} hint={option.hint} />
-        ))}
-        <SceneOption value="image" label="Your picture" hint="Upload a photo or point to an image address; the form floats on a frosted card above it" />
-      </RadioGroup>
+      <ScenePicker label="Sign-in scene" value={scene ?? NO_SCENE} options={sceneOptions} onChange={handleSceneChange} />
+      {onOpenScenes && (
+        <Button size="small" onClick={onOpenScenes} sx={{ mt: 1 }}>
+          Make your own scene
+        </Button>
+      )}
 
       {scene === 'image' ? (
         <>
@@ -191,7 +219,7 @@ export function BrandingLoginTab() {
           <ImageControl />
         </>
       ) : (
-        scene && (
+        sceneSchema.safeParse(scene).success && (
           <>
             <Divider sx={{ my: 3 }} />
             <AccentControl />
@@ -248,20 +276,32 @@ export function BrandingLoginTab() {
   );
 }
 
-function SceneOption({ value, label, hint }: { value: LoginSceneId | typeof NO_SCENE; label: string; hint: string }) {
+/** A built-in sign-in scene as a tile: the real screen without its form, scaled down and still. */
+function BuiltInThumb({ scene, accent }: { scene: SceneId; accent?: string }) {
   return (
-    <FormControlLabel
-      value={value}
-      control={<Radio />}
-      label={
-        <Box>
-          <Typography variant="subtitle2">{label}</Typography>
-          <Typography variant="caption" color="text.secondary">
-            {hint}
-          </Typography>
+    <SceneThumb surface="sign-in" width={TILE_WIDTH}>
+      {/* The screens fill the viewport's height; here they fill the tile's stage. */}
+      <Box sx={{ height: '100%', overflow: 'hidden', '& > *': { height: '100%', minHeight: '0 !important' }, '& *': { animation: 'none !important' } }}>
+        <LoginScene scene={scene} accent={accent}>
+          {null}
+        </LoginScene>
+      </Box>
+    </SceneThumb>
+  );
+}
+
+/** The saved sign-in picture as a tile, or an icon while there is none. */
+function PictureThumb({ image }: { image: string | undefined }) {
+  const src = safeLoginImage(image);
+  return (
+    <SceneThumb surface="sign-in" width={TILE_WIDTH}>
+      {src ? (
+        <Box component="img" src={src} alt="" referrerPolicy="no-referrer" sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+      ) : (
+        <Box sx={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', bgcolor: 'action.hover' }}>
+          <ImageIcon color="action" sx={{ fontSize: 280 }} />
         </Box>
-      }
-      sx={{ alignItems: 'flex-start', mb: 1, '& .MuiRadio-root': { mt: -0.75 } }}
-    />
+      )}
+    </SceneThumb>
   );
 }

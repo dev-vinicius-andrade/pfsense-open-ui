@@ -116,15 +116,19 @@ function encode(
   return dataUrl.startsWith(`data:${type};base64,`) ? dataUrl : null;
 }
 
-const fits = (dataUrl: string) => dataUrl.length <= IMAGE_CHAR_BUDGET && loginImageSchema.safeParse(dataUrl).success;
+const fits = (dataUrl: string, maxChars: number) => dataUrl.length <= maxChars && loginImageSchema.safeParse(dataUrl).success;
 
 /**
  * Turns an uploaded file into a data URL small enough to keep in localStorage: scaled to at most
  * 1600px on the long side and re-encoded as JPEG (tiny pictures stay PNG). Tries smaller sizes and
- * lower quality until it fits `IMAGE_CHAR_BUDGET`; gives an error, never a partial result, when it
+ * lower quality until it fits `maxChars`; gives an error, never a partial result, when it
  * cannot. Animated GIFs keep their first frame.
  */
-export async function prepareImage(file: Blob, deps: PrepareImageDeps = defaultDeps): Promise<PrepareImageResult> {
+export async function prepareImage(
+  file: Blob,
+  deps: PrepareImageDeps = defaultDeps,
+  maxChars: number = IMAGE_CHAR_BUDGET,
+): Promise<PrepareImageResult> {
   if (!isAcceptedImageType(file.type)) return { ok: false, error: IMAGE_ERRORS.type };
 
   let image: LoadedImage;
@@ -142,7 +146,7 @@ export async function prepareImage(file: Blob, deps: PrepareImageDeps = defaultD
       const png = encode(deps, image, { width: image.width, height: image.height }, 'image/png');
       if (png) {
         encodedAny = true;
-        if (fits(png)) return { ok: true, dataUrl: png, width: image.width, height: image.height };
+        if (fits(png, maxChars)) return { ok: true, dataUrl: png, width: image.width, height: image.height };
       }
     }
 
@@ -151,7 +155,7 @@ export async function prepareImage(file: Blob, deps: PrepareImageDeps = defaultD
       const jpeg = encode(deps, image, size, 'image/jpeg', step.quality);
       if (!jpeg) continue;
       encodedAny = true;
-      if (fits(jpeg)) return { ok: true, dataUrl: jpeg, ...size };
+      if (fits(jpeg, maxChars)) return { ok: true, dataUrl: jpeg, ...size };
     }
     return { ok: false, error: encodedAny ? IMAGE_ERRORS.tooLarge : IMAGE_ERRORS.encode };
   } finally {

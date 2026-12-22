@@ -1,5 +1,6 @@
 import { decomposeColor, hslToRgb } from '@mui/material/styles';
 import type { SceneId } from '@/config/schema';
+import { ART_RECIPES, SIGN_IN_ART, isArtScene } from './artRecipes';
 
 export type SceneMode = 'light' | 'dark';
 
@@ -46,6 +47,7 @@ export const vignette = (color: string) => ({
 export const TARGET_CONTRAST = 4.55;
 
 export const SCENE_RECIPES: Record<SceneId, Record<SceneMode, SceneRecipe>> = {
+  ...ART_RECIPES,
   starfield: {
     dark: {
       base: ['#05070e', '#0a0e1c'],
@@ -144,16 +146,16 @@ export const SCENE_RECIPES: Record<SceneId, Record<SceneMode, SceneRecipe>> = {
   },
 };
 
-type Rgba = [number, number, number, number];
+export type Rgba = [number, number, number, number];
 
-function parse(color: string): Rgba {
+export function parse(color: string): Rgba {
   const { type, values } = decomposeColor(color.startsWith('hsl') ? hslToRgb(color) : color);
   if (type === 'color') return [values[0] * 255, values[1] * 255, values[2] * 255, values[3] ?? 1];
   return [values[0], values[1], values[2], values[3] ?? 1];
 }
 
 /** `top` painted over an opaque `bottom`, as the browser composites it (sRGB). */
-function over(top: Rgba, bottom: Rgba): Rgba {
+export function over(top: Rgba, bottom: Rgba): Rgba {
   const a = top[3];
   return [top[0] * a + bottom[0] * (1 - a), top[1] * a + bottom[1] * (1 - a), top[2] * a + bottom[2] * (1 - a), 1];
 }
@@ -162,7 +164,7 @@ function mix(from: Rgba, to: Rgba, t: number): Rgba {
   return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t, 1];
 }
 
-function luminance([r, g, b]: Rgba): number {
+export function luminance([r, g, b]: Rgba): number {
   const lin = (v: number) => {
     const c = v / 255;
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
@@ -178,7 +180,7 @@ export function textContrast(text: string, surface: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-const css = ([r, g, b, a]: Rgba) =>
+export const css = ([r, g, b, a]: Rgba) =>
   a >= 1 ? `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})` : `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${+a.toFixed(3)})`;
 
 function tone(recipe: SceneRecipe, background: string, strength: number, overlayStrength: number): ScenePalette {
@@ -219,7 +221,7 @@ function minContrast(surfaces: string[], texts: string[]): number {
 }
 
 /** The largest value in [0, 1] for which `passes` holds, assuming it holds at 0 and fails at 1. */
-function largestPassing(passes: (t: number) => boolean): number {
+export function largestPassing(passes: (t: number) => boolean): number {
   let lo = 0;
   let hi = 1;
   for (let i = 0; i < 14; i++) {
@@ -251,4 +253,20 @@ export function resolveScenePalette(
   if (contrastAt(1, 1) >= goal) return at(1, 1);
   if (contrastAt(1, 0) >= goal) return at(1, largestPassing((o) => contrastAt(1, o) >= goal));
   return at(largestPassing((s) => contrastAt(s, 0) >= goal), 0);
+}
+
+/**
+ * A scene's colours for the sign-in screen, where the form has its own card and no text sits on the art:
+ * always the full-strength night version. `accent` replaces the scene's main colour, keeping its opacity.
+ */
+export function signInScenePalette(scene: SceneId, accent?: string): ScenePalette {
+  const art = isArtScene(scene) ? SIGN_IN_ART[scene] : { ...SCENE_RECIPES[scene].dark, accentKeys: [] };
+  const recolour = (colors: Record<string, string>) => {
+    if (!accent) return { ...colors };
+    const [r, g, b] = parse(accent);
+    return Object.fromEntries(
+      Object.entries(colors).map(([key, value]) => [key, art.accentKeys.includes(key) ? css([r, g, b, parse(value)[3]]) : value]),
+    );
+  };
+  return { base: art.base, overlays: recolour(art.overlays), lines: recolour(art.lines), strength: 1, overlayStrength: 1 };
 }

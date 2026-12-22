@@ -28,6 +28,18 @@ import { useConfigStore } from '@/stores/configStore';
 import { exportPack } from '@/packs/packExport';
 import { parsePack, applyPack } from '@/packs/packImport';
 import type { StarterPack } from '@/packs/starters/types';
+import type { CustomScene } from '@/config/schema';
+
+/** Scene names of a pack; one whose picture comes from another site says which, since opening it contacts that site. */
+function describeScenes(scenes: CustomScene[]): string {
+  return scenes
+    .map((scene) => {
+      const src = scene.layers.find((l) => l.type === 'image')?.src;
+      const host = src?.match(/^https?:\/\/([^/]+)/)?.[1];
+      return host ? `${scene.name} (loads a picture from ${host})` : scene.name;
+    })
+    .join(', ');
+}
 
 export function PacksTab() {
   const config = useConfigStore((s) => s.config);
@@ -37,6 +49,7 @@ export function PacksTab() {
   const [selectedPageIds, setSelectedPageIds] = useState<string[]>([]);
   const [includeTheme, setIncludeTheme] = useState(false);
   const [includeShapes, setIncludeShapes] = useState(false);
+  const [includeScenes, setIncludeScenes] = useState(false);
   const [exportedText, setExportedText] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -72,15 +85,19 @@ export function PacksTab() {
     }
   }, [selectedPageIds, allPageIds]);
 
-  const handleExport = useCallback(() => {
-    if (selectedPageIds.length === 0 && !includeShapes) return;
+  const scenes = config.scenes ?? [];
+  const sceneIds = includeScenes ? scenes.map((s) => s.id) : [];
+  const nothingToExport = selectedPageIds.length === 0 && !includeShapes && sceneIds.length === 0;
+
+  const handleExport = () => {
+    if (nothingToExport) return;
     try {
-      const text = exportPack({ pageIds: selectedPageIds, includeTheme, includeShapes });
+      const text = exportPack({ pageIds: selectedPageIds, includeTheme, includeShapes, sceneIds });
       setExportedText(text);
     } catch (e) {
       setExportedText(`# Export failed: ${e instanceof Error ? e.message : String(e)}`);
     }
-  }, [selectedPageIds, includeTheme, includeShapes]);
+  };
 
   const handleCopy = useCallback(async () => {
     if (!exportedText) return;
@@ -156,6 +173,7 @@ export function PacksTab() {
         pages: Object.keys(parsedPack.layouts),
         customPages: parsedPack.customPages?.map((p) => p.title) ?? [],
         shapes: parsedPack.customShapes?.map((s) => s.name) ?? [],
+        scenes: describeScenes(parsedPack.scenes ?? []),
         hasTheme: !!parsedPack.theme,
         name: parsedPack.pack.name,
         author: parsedPack.pack.author,
@@ -243,12 +261,19 @@ export function PacksTab() {
         label="Include panel shape and your own shapes"
         sx={{ mb: 2 }}
       />
+      {scenes.length > 0 && (
+        <FormControlLabel
+          control={<Switch checked={includeScenes} onChange={(e) => setIncludeScenes(e.target.checked)} size="small" />}
+          label={`Include my scenes (${scenes.length})`}
+          sx={{ mb: 2 }}
+        />
+      )}
 
       <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
         <Button
           variant="contained"
           onClick={handleExport}
-          disabled={selectedPageIds.length === 0 && !includeShapes}
+          disabled={nothingToExport}
         >
           Generate Pack
         </Button>
@@ -343,6 +368,11 @@ export function PacksTab() {
           {packPreview.shapes.length > 0 && (
             <Typography variant="body2">
               <strong>Panel shapes:</strong> {packPreview.shapes.join(', ')}
+            </Typography>
+          )}
+          {packPreview.scenes && (
+            <Typography variant="body2">
+              <strong>Scenes:</strong> {packPreview.scenes}
             </Typography>
           )}
           <Typography variant="body2">
