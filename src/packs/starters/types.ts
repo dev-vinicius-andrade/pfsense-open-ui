@@ -6,7 +6,7 @@
  * optional preferences and saved views, and display metadata for the gallery.
  */
 import type { LayoutPack } from '@/layout/contracts';
-import type { BrandConfig, CustomWidget, LoginConfig, PanelDefaults, SceneId } from '@/config/schema';
+import type { BrandConfig, CustomWidget, LoginConfig, PanelDefaults, SceneId, SharedFont } from '@/config/schema';
 import type { PageLayout } from '@/layout/types';
 
 /** Subset of AppConfig a starter may set. Mirrors src/config/schema.ts layoutSchema / menuSchema. */
@@ -18,7 +18,8 @@ export interface PackPreferences {
     tabOrientation?: 'top' | 'bottom' | 'left' | 'right';
     /** Where the main navigation sits (desktop). Default 'left'. */
     navPosition?: 'left' | 'right' | 'top' | 'bottom';
-    fontFamily?: 'sans' | 'mono' | 'serif' | 'rounded';
+    /** A system stack or a bundled font; an uploaded font cannot travel in a pack. */
+    fontFamily?: SharedFont;
     /** Outline of every panel card. */
     /** A scene drawn behind the whole app. */
     backdrop?: SceneId;

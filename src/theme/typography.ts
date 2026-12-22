@@ -1,10 +1,10 @@
 import type { AppConfig } from '@/config/schema';
+import { BUNDLED_FONTS, USER_FONT_FAMILY } from './fonts/catalog';
 
 /** `layout.fontFamily` choices (see fontFamilySchema). */
 export type FontFamily = NonNullable<AppConfig['layout']['fontFamily']>;
 
-/** System font stacks per `layout.fontFamily`. No web fonts: the box may be offline. */
-export const fontFamilyStacks: Record<FontFamily, string> = {
+const systemStacks = {
   sans: [
     'Inter',
     '-apple-system',
@@ -18,6 +18,23 @@ export const fontFamilyStacks: Record<FontFamily, string> = {
   mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', '"Liberation Mono"', 'monospace'].join(','),
   serif: ['ui-serif', 'Georgia', 'Cambria', '"Times New Roman"', 'serif'].join(','),
   rounded: ['ui-rounded', '"SF Pro Rounded"', '"Nunito"', '"Segoe UI"', 'system-ui', 'sans-serif'].join(','),
+};
+
+const withFallback = (families: string[], fallback: string): string => [...families.map((f) => `"${f}"`), fallback].join(',');
+
+/**
+ * Font stack per `layout.fontFamily`. Every stack ends in system fonts, which show while a bundled or
+ * uploaded font loads and when it is missing.
+ */
+export const fontFamilyStacks: Record<FontFamily, string> = {
+  ...systemStacks,
+  ...(Object.fromEntries(
+    Object.entries(BUNDLED_FONTS).map(([id, font]) => [
+      id,
+      withFallback(font.families, font.kind === 'nerd' ? systemStacks.mono : systemStacks.sans),
+    ]),
+  ) as Record<keyof typeof BUNDLED_FONTS, string>),
+  custom: withFallback([USER_FONT_FAMILY], systemStacks.sans),
 };
 
 /** Resolves a font family choice to its stack; undefined means the default (sans). */
