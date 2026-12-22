@@ -59,8 +59,16 @@ export const fontScaleSchema = z.number().min(0.8).max(1.4);
 export const tabOrientationSchema = z.enum(['top', 'bottom', 'left', 'right']);
 /** Where the main navigation sits on desktop: a side rail, a bar under the header, or a floating dock. */
 export const navPositionSchema = z.enum(['left', 'right', 'top', 'bottom']);
-/** System font stacks only (no web fonts: the box may have no internet). */
-export const fontFamilySchema = z.enum(['sans', 'mono', 'serif', 'rounded']);
+/** System font stacks: whatever the device has installed. */
+export const systemFontSchema = z.enum(['sans', 'mono', 'serif', 'rounded']);
+/** Fonts shipped with the app under public/fonts/ (see src/theme/fonts/catalog.ts); never fetched from elsewhere. */
+export const bundledFontSchema = z.enum(['inter', 'atkinson-hyperlegible', 'space-grotesk', 'jetbrains-mono', 'fira-code', 'hack']);
+export type BundledFont = z.infer<typeof bundledFontSchema>;
+/** Fonts every install has, so a layout pack may ask for them. */
+export const sharedFontSchema = z.enum([...systemFontSchema.options, ...bundledFontSchema.options]);
+export type SharedFont = z.infer<typeof sharedFontSchema>;
+/** App font. `custom` is the font the user uploaded; it exists in that browser only, elsewhere the default shows. */
+export const fontFamilySchema = z.enum([...sharedFontSchema.options, 'custom']);
 /** Outline of every panel card. Cut shapes are clipped with CSS; elbow and leaf use uneven corner radii. */
 export const panelShapeSchema = z.enum(['rounded', 'chamfer', 'hex', 'tab', 'slant', 'elbow', 'leaf', 'arrow', 'ticket', 'scoop', 'canopy', 'steps']);
 export type PanelShape = z.infer<typeof panelShapeSchema>;

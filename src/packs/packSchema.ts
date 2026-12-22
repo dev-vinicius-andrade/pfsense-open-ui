@@ -2,7 +2,7 @@ import { z } from 'zod';
 import {
   customPageSchema,
   customWidgetSchema,
-  fontFamilySchema,
+  sharedFontSchema,
   panelShapeSchema,
   sceneSchema,
   loginSchema,
@@ -74,7 +74,7 @@ export const packPreferencesSchema = z.object({
       fontScale: fontScaleSchema.optional(),
       tabOrientation: tabOrientationSchema.optional(),
       navPosition: navPositionSchema.optional(),
-      fontFamily: fontFamilySchema.optional(),
+      fontFamily: sharedFontSchema.optional(),
       panelShape: panelShapeSchema.optional(),
       backdrop: sceneSchema.optional(),
       panelDefaults: panelDefaultsSchema.optional(),

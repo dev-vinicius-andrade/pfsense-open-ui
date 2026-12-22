@@ -9,6 +9,7 @@ import { useConfigStore } from './stores/configStore';
 import { router } from './router/router';
 import { MutationErrorToaster } from '@/components/shared/MutationErrorToaster';
 import { useBrandDocumentTitle } from '@/hooks/useBrand';
+import { useAppFont } from '@/theme/fonts/useAppFont';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -50,6 +51,7 @@ function ThemedApp() {
   const panelDefaults = useConfigStore((state) => state.config.layout.panelDefaults);
   const resolvedMode = useResolvedThemeMode(configMode);
   useBrandDocumentTitle();
+  useAppFont(fontFamily);
   const theme = useMemo(
     () => getTheme(resolvedMode, scheme, undefined, undefined, undefined, panelDefaults, customThemes, fontFamily),
     [resolvedMode, scheme, panelDefaults, customThemes, fontFamily],

@@ -1,51 +1,107 @@
-import { Box, Button, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import type { ChangeEvent } from 'react';
+import { Box, Button, FormHelperText, ListSubheader, MenuItem, TextField, Typography } from '@mui/material';
+import { bundledFontSchema, fontFamilySchema } from '@/config/schema';
 import { useConfigStore } from '@/stores/configStore';
+import { registerBundledFont } from '@/theme/fonts/bundledFonts';
+import { BUNDLED_FONTS } from '@/theme/fonts/catalog';
+import { useUserFontStore } from '@/theme/fonts/userFontStore';
 import { fontFamilyStacks, type FontFamily } from '@/theme/typography';
+import { UserFontUpload } from './UserFontUpload';
 
-const FONT_OPTIONS: { value: FontFamily; label: string }[] = [
-  { value: 'sans', label: 'Sans' },
-  { value: 'mono', label: 'Mono' },
-  { value: 'serif', label: 'Serif' },
-  { value: 'rounded', label: 'Rounded' },
-];
-
-function isFontFamily(value: unknown): value is FontFamily {
-  return FONT_OPTIONS.some((option) => option.value === value);
+interface FontOption {
+  value: FontFamily;
+  label: string;
 }
 
-/** Picks the app-wide font (`layout.fontFamily`); each option is drawn in its own font as a preview. */
+const bundledOptions = (kind: 'reading' | 'nerd'): FontOption[] =>
+  bundledFontSchema.options
+    .filter((id) => BUNDLED_FONTS[id].kind === kind)
+    .map((id) => ({ value: id, label: BUNDLED_FONTS[id].label }));
+
+const FONT_GROUPS: { title: string; options: FontOption[] }[] = [
+  {
+    title: 'System fonts',
+    options: [
+      { value: 'sans', label: 'Sans' },
+      { value: 'mono', label: 'Mono' },
+      { value: 'serif', label: 'Serif' },
+      { value: 'rounded', label: 'Rounded' },
+    ],
+  },
+  { title: 'Reading fonts', options: bundledOptions('reading') },
+  { title: 'Nerd Fonts (monospace, with icons)', options: bundledOptions('nerd') },
+];
+
+/**
+ * Picks the app-wide font (`layout.fontFamily`) or uploads one. Each name is drawn in its own font; the
+ * bundled ones are made available when the menu first opens, so the page itself loads only the font in use.
+ */
 export function FontFamilyControl() {
   const fontFamily = useConfigStore((s) => s.config.layout.fontFamily);
   const adminFontFamily = useConfigStore((s) => s.baseConfig?.layout.fontFamily);
   const updateLayout = useConfigStore((s) => s.updateLayout);
+  const userFontName = useUserFontStore((s) => s.name);
+  const userFontLoaded = useUserFontStore((s) => s.loaded);
 
   const current: FontFamily = fontFamily ?? adminFontFamily ?? 'sans';
-  const isDefault = fontFamily === adminFontFamily;
+  const userFontMissing = current === 'custom' && userFontLoaded && userFontName === null;
 
-  const handleChange = (_: React.MouseEvent<HTMLElement>, value: unknown) => {
-    if (isFontFamily(value)) updateLayout({ fontFamily: value });
+  const groups =
+    userFontName !== null || current === 'custom'
+      ? [...FONT_GROUPS, { title: 'Your font', options: [{ value: 'custom' as const, label: userFontName ?? 'Uploaded font' }] }]
+      : FONT_GROUPS;
+
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
+    // A click on a group title reports no value.
+    const parsed = fontFamilySchema.safeParse(event.target.value);
+    if (parsed.success) updateLayout({ fontFamily: parsed.data });
+  };
+
+  const handleRemoved = () => {
+    if (current === 'custom') updateLayout({ fontFamily: adminFontFamily === 'custom' ? 'sans' : adminFontFamily });
   };
 
   return (
-    <Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1, maxWidth: 520 }}>
+    <Box sx={{ maxWidth: 520, mb: 4 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
         <Typography variant="h6">Font</Typography>
-        <Button size="small" onClick={() => updateLayout({ fontFamily: adminFontFamily })} disabled={isDefault}>
+        <Button
+          size="small"
+          onClick={() => updateLayout({ fontFamily: adminFontFamily })}
+          disabled={fontFamily === adminFontFamily}
+        >
           Reset to default
         </Button>
       </Box>
-      <ToggleButtonGroup value={current} exclusive onChange={handleChange} aria-label="Font" sx={{ mb: 4, flexWrap: 'wrap' }}>
-        {FONT_OPTIONS.map((option) => (
-          <ToggleButton
-            key={option.value}
-            value={option.value}
-            aria-label={`${option.label} font`}
-            sx={{ fontFamily: fontFamilyStacks[option.value], textTransform: 'none', px: 2 }}
-          >
-            {option.label}
-          </ToggleButton>
-        ))}
-      </ToggleButtonGroup>
+      <TextField
+        select
+        fullWidth
+        size="small"
+        value={current}
+        onChange={handleChange}
+        slotProps={{
+          htmlInput: { 'aria-label': 'Font' },
+          select: {
+            onOpen: () => bundledFontSchema.options.forEach(registerBundledFont),
+            sx: { fontFamily: fontFamilyStacks[current] },
+          },
+        }}
+      >
+        {groups.flatMap((group) => [
+          <ListSubheader key={group.title}>{group.title}</ListSubheader>,
+          ...group.options.map((option) => (
+            <MenuItem key={option.value} value={option.value} sx={{ fontFamily: fontFamilyStacks[option.value] }}>
+              {option.label}
+            </MenuItem>
+          )),
+        ])}
+      </TextField>
+      {userFontMissing && (
+        <FormHelperText>
+          The uploaded font is not in this browser, so the default font is shown. Upload it here or pick another one.
+        </FormHelperText>
+      )}
+      <UserFontUpload onUploaded={() => updateLayout({ fontFamily: 'custom' })} onRemoved={handleRemoved} />
     </Box>
   );
 }

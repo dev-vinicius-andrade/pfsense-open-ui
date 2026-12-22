@@ -162,6 +162,27 @@ can upload a picture (it is shrunk and saved in that browser only) or give an ad
 it on every browser puts the address in `config.toml`. SVG is refused, so a picture can never carry script.
 Users reach the screen from the user menu (top right) > Customise sign-in screen.
 
+### Fonts
+
+UI Preferences > Theme > Font picks the font of the whole app. The value is `fontFamily` under `[layout]` in
+`config.toml` (or `[preferences.layout]` in a layout pack):
+
+| Value | Font |
+|---|---|
+| `sans`, `mono`, `serif`, `rounded` | whatever the device has installed |
+| `inter`, `atkinson-hyperlegible`, `space-grotesk` | reading fonts |
+| `jetbrains-mono`, `fira-code`, `hack` | [Nerd Fonts](https://www.nerdfonts.com): monospace, and Nerd Fonts icons pasted into names and labels show up |
+
+The fonts ship with the app (about 1.5 MB) and come from the firewall itself, so they work without internet. The
+browser loads only the font in use. They cover Latin alphabets; other characters use the device's fonts.
+
+Users can also upload one font of their own (WOFF2, WOFF, TTF or OTF, up to 5 MB). It is saved in that browser
+only and cannot travel in a pack.
+
+Sources, versions and licences are in [`public/fonts/SOURCES.md`](public/fonts/SOURCES.md); each font folder holds
+its licence text. To add or update one, edit and run `scripts/fonts/build-fonts.py`, then list it in
+`bundledFontSchema` (`src/config/schema.ts`) and `src/theme/fonts/catalog.ts`.
+
 ### Build the bundle yourself
 
 ```sh
