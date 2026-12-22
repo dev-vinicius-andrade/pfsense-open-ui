@@ -95,9 +95,16 @@ describe('PanelShapeControl', () => {
     expect(config().customShapes?.[1]).toEqual({ ...gem, id: 'gem-copy', name: 'Gem copy' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     click('Hex panels');
-    click('Copy Hex');
+    click('Copy current shape');
     click('Create');
     expect(config().customShapes?.[2]).toMatchObject({ id: 'hex-copy', corners: { bottomLeft: { style: 'cut', size: 18 } } });
+  });
+
+  it('copies the plain card with its round corners', () => {
+    render(<PanelShapeControl />);
+    click('Copy current shape');
+    click('Create');
+    expect(config().customShapes?.[0]).toMatchObject({ name: 'Rounded copy', corners: { bottomRight: { style: 'round', size: 8 } } });
   });
 
   it('deletes after a confirm; panels that used it go back to the admin shape', () => {

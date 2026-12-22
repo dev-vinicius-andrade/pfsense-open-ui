@@ -386,3 +386,14 @@ npm run lint         # oxlint
 - Upload: `userFontStore.ts` checks size and leading bytes, lets the browser decode the file, then saves it to IndexedDB (`pfsense-ui-fonts`). One font at a time; bold is synthesised from the same file. A `custom` value in a browser without the font shows the default stack, and the picker says so.
 - Checked in Edge with the packed on-box build under `/ui/` and the demo build under `/pfsense-open-ui/`: no font request by default, only the chosen font's files after choosing, icons drawn, upload survives a reload, no third-party request. Not verified: a real pfSense appliance, Firefox, Safari.
 - Not covered: places that ask for `monospace` directly (MAC addresses, logs, code fields) and the terminal keep their own fonts; Cyrillic, Greek and Vietnamese use the device's fonts.
+
+## Custom panel shapes
+
+- Every shape, built in or custom, is data: a style and size per corner, a style, depth, width and count per edge. Schema and limits: `src/config/panelShapeSchema.ts`. `src/layout/shapeGeometry.ts` turns the data into one `clip-path: polygon()` in px-from-edge terms (round-only shapes stay plain `border-radius`, so they keep their border) and works out the insets. `BUILT_IN_SHAPES` is in `src/layout/panelShape.ts`. The old per-shape CSS and the ticket/scoop masks are gone.
+- New built-ins: `pill`, `octagon`, `bevel`, `stamp`, `notch`, `bracket`, `castle`, `wave`, `shield`.
+- `layout.panelShape` is a built-in name or `custom:<id>` from top-level `customShapes`. A missing id draws as rounded; any other unknown name is still refused.
+- Insets: header left/right and card top, plus a margin around the body's scroll area (outside it, so scrolled content never slides under a cut). The body margin uses up the panel's own padding first. This also fixed clipping in older shapes: body text at the bottom corners and at ticket's bites, and content along slant's sides (slant panels now give up 24px on each side).
+- Limits that keep this true: corners up to 30px (above the 36px header line). The outline is tested not to fold over itself down to 100x60.
+- Store: `saveCustomShape`, `removeCustomShape` (panels using it go back to the admin shape). Packs: `customShapes` (max 10), added by id in merge and in replace, like widgets; `exportPack({ includeShapes })`.
+- UI: `PanelShapeControl` (tile grid and list), `PanelShapeEditorDialog`, `PanelShapePreview`. Packs tab has a switch to export shapes, also without any page.
+- Known: a user's `customShapes` list replaces the admin's list as a whole (as for custom themes), so shapes an admin adds later do not reach a user who has made their own. Wave, stamp and castle have a fixed count, so their parts spread out on wide panels. No per-panel shapes.

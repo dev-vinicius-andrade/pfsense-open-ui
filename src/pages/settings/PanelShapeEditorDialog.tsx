@@ -245,10 +245,25 @@ export function PanelShapeEditorDialog({ initial, isNew, onSave, onClose }: Pane
             <Box
               role="group"
               aria-label="Preview"
-              sx={{ order: { xs: 1, md: 2 }, position: { md: 'sticky' }, top: { md: 0 }, alignSelf: 'start', display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}
+              // Stays in view while the form scrolls, also above it on a phone.
+              sx={{
+                order: { xs: 1, md: 2 },
+                position: 'sticky',
+                top: 0,
+                zIndex: 1,
+                py: { xs: 1, md: 0 },
+                bgcolor: 'background.paper',
+                alignSelf: 'start',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+                minWidth: 0,
+              }}
             >
-              <PanelShapePreview spec={draft} title={title} body={SAMPLE_BODY} width="100%" height={200} />
-              <PanelShapePreview spec={draft} title={title} body="A small panel" width={180} height={110} />
+              <PanelShapePreview spec={draft} title={title} body={SAMPLE_BODY} width="100%" height={{ xs: 130, md: 200 }} />
+              <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+                <PanelShapePreview spec={draft} title={title} body="A small panel" width={180} height={110} />
+              </Box>
             </Box>
           </Box>
         </DialogContent>

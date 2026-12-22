@@ -19,7 +19,9 @@ import AddIcon from '@mui/icons-material/Add';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import { defaultPanelDefaults } from '@/config/defaults';
 import {
+  MAX_CORNER_SIZE,
   MAX_CUSTOM_SHAPES,
   customShapeRef,
   type CustomPanelShape,
@@ -37,6 +39,12 @@ const NO_SHAPES: CustomPanelShape[] = [];
 const NEW_SHAPE: ShapeSpec = {
   corners: { topLeft: { style: 'cut', size: 16 }, bottomRight: { style: 'cut', size: 16 } },
 };
+
+/** The plain card as data, to start a copy from. */
+function roundedSpec(radius: number): ShapeSpec {
+  const corner = { style: 'round' as const, size: Math.min(MAX_CORNER_SIZE, radius) };
+  return { corners: { topLeft: corner, topRight: corner, bottomRight: corner, bottomLeft: corner } };
+}
 
 interface ShapeTileProps {
   value: PanelShape;
@@ -71,6 +79,7 @@ export function PanelShapeControl() {
   const shape = useConfigStore((s) => s.config.layout.panelShape);
   const adminShape = useConfigStore((s) => s.baseConfig?.layout.panelShape);
   const customShapes = useConfigStore((s) => s.config.customShapes ?? NO_SHAPES);
+  const radius = useConfigStore((s) => s.config.layout.panelDefaults?.borderRadius ?? defaultPanelDefaults.borderRadius);
   const updateLayout = useConfigStore((s) => s.updateLayout);
   const saveCustomShape = useConfigStore((s) => s.saveCustomShape);
   const removeCustomShape = useConfigStore((s) => s.removeCustomShape);
@@ -133,8 +142,8 @@ export function PanelShapeControl() {
         <Typography variant="subtitle1" component="h3" sx={{ flexGrow: 1 }}>
           Your shapes
         </Typography>
-        <Button size="small" startIcon={<ContentCopyIcon />} disabled={isFull} onClick={() => create(copyName(currentName, customShapes), currentSpec ?? {})}>
-          Copy {currentName}
+        <Button size="small" startIcon={<ContentCopyIcon />} disabled={isFull} onClick={() => create(copyName(currentName, customShapes), currentSpec ?? roundedSpec(radius))}>
+          Copy current shape
         </Button>
         <Button size="small" variant="outlined" startIcon={<AddIcon />} disabled={isFull} onClick={() => create('', NEW_SHAPE)}>
           New shape

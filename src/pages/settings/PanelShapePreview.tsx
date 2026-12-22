@@ -29,7 +29,7 @@ interface PanelShapePreviewProps {
   title: string;
   body: string;
   width: number | string;
-  height: number;
+  height: number | { xs: number; md: number };
 }
 
 /** A sample panel at real size, with the spacing real panels get from the shape. */
