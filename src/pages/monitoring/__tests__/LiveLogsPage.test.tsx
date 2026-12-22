@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen, act, fireEvent } from '@testing-library/react';
 
 vi.mock('@/api/modules/monitoring', () => ({
   fetchLogs: vi.fn(),
@@ -47,5 +47,47 @@ describe('LiveLogsPage auto-scroll', () => {
     expect(scrollTo.mock.contexts[0]).toBe(container);
     expect(scrollTo).toHaveBeenCalledWith({ top: container?.scrollHeight, behavior: 'smooth' });
     expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+});
+
+describe('LiveLogsPage max entries', () => {
+  // `fetchLogs` returns oldest first.
+  const entries = (from: number, to: number) =>
+    Array.from({ length: to - from + 1 }, (_, i) => ({
+      timestamp: new Date(Date.now() - (100 - from - i) * 1000).toISOString(),
+      severity: 'info',
+      source: 'filterlog',
+      message: `entry ${from + i};`,
+    }));
+  const poll = () => act(() => vi.advanceTimersByTimeAsync(3000));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows the newest entries, keeping an expanded row open as older ones drop off', async () => {
+    const first = entries(1, 5);
+    vi.mocked(fetchLogs)
+      .mockResolvedValueOnce({ data: first } as never)
+      .mockResolvedValue({ data: [...first, ...entries(6, 6)] } as never);
+    render(<LiveLogsPage config={{ maxEntries: 3 }} />);
+
+    await poll();
+    expect(screen.queryByText('entry 2;')).toBeNull();
+    screen.getByText('entry 3;');
+    screen.getByText('entry 5;');
+
+    fireEvent.click(screen.getByText('entry 5;'));
+    const expanded = screen.getAllByText('entry 5;').length;
+    expect(expanded).toBeGreaterThan(1);
+
+    await poll();
+    screen.getByText('entry 6;');
+    expect(screen.queryByText('entry 3;')).toBeNull();
+    expect(screen.getAllByText('entry 5;')).toHaveLength(expanded);
   });
 });
