@@ -324,6 +324,16 @@ export const PanelWrapper = React.memo(function PanelWrapper({
           borderRadius:
             shape.borderRadius ?? (effectiveBorderRadius != null ? `${effectiveBorderRadius}px` : 1),
           ...(shape.clipPath ? { clipPath: shape.clipPath } : {}),
+          ...(shape.maskImage
+            ? {
+                maskImage: shape.maskImage,
+                WebkitMaskImage: shape.maskImage,
+                maskComposite: 'intersect',
+                WebkitMaskComposite: 'source-in',
+              }
+            : {}),
+          ...(shape.topInset ? { paddingTop: `${shape.topInset}px` } : {}),
+          ...(shape.rightInset ? { paddingRight: `${shape.rightInset}px` } : {}),
           bgcolor: effectiveBgColor ?? undefined,
           opacity: resolvedStyle.opacity,
           transition: 'border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease',

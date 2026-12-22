@@ -62,7 +62,7 @@ export const navPositionSchema = z.enum(['left', 'right', 'top', 'bottom']);
 /** System font stacks only (no web fonts: the box may have no internet). */
 export const fontFamilySchema = z.enum(['sans', 'mono', 'serif', 'rounded']);
 /** Outline of every panel card. Cut shapes are clipped with CSS; elbow and leaf use uneven corner radii. */
-export const panelShapeSchema = z.enum(['rounded', 'chamfer', 'hex', 'tab', 'slant', 'elbow', 'leaf']);
+export const panelShapeSchema = z.enum(['rounded', 'chamfer', 'hex', 'tab', 'slant', 'elbow', 'leaf', 'arrow', 'ticket', 'scoop', 'canopy', 'steps']);
 export type PanelShape = z.infer<typeof panelShapeSchema>;
 
 const layoutSchema = z.object({

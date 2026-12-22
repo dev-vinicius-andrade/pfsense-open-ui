@@ -10,17 +10,34 @@ describe('panelShapeStyle', () => {
   });
 
   it('keeps the plain rectangle for rounded and for no value', () => {
-    expect(panelShapeStyle(undefined)).toEqual({ clipped: false, headerInset: 0 });
-    expect(panelShapeStyle('rounded')).toEqual({ clipped: false, headerInset: 0 });
+    expect(panelShapeStyle(undefined)).toEqual({ clipped: false, headerInset: 0, topInset: 0, rightInset: 0 });
+    expect(panelShapeStyle('rounded')).toEqual({ clipped: false, headerInset: 0, topInset: 0, rightInset: 0 });
   });
 
   it('clips the cut shapes and squares their corners', () => {
-    for (const shape of ['chamfer', 'hex', 'tab', 'slant'] as const) {
+    for (const shape of ['chamfer', 'hex', 'tab', 'slant', 'arrow', 'canopy', 'steps'] as const) {
       const style = panelShapeStyle(shape);
       expect(style.clipped, shape).toBe(true);
       expect(style.clipPath, shape).toMatch(/^polygon\(/);
       expect(style.borderRadius, shape).toBe('0');
     }
+  });
+
+  it('masks the shapes with round bites and keeps their glow edge', () => {
+    for (const shape of ['ticket', 'scoop'] as const) {
+      const style = panelShapeStyle(shape);
+      expect(style.clipped, shape).toBe(true);
+      expect(style.maskImage, shape).toContain('radial-gradient');
+    }
+  });
+
+  it('pads content clear of edges that are cut away', () => {
+    expect(panelShapeStyle('canopy').topInset).toBeGreaterThan(0);
+    expect(panelShapeStyle('arrow').rightInset).toBeGreaterThan(0);
+  });
+
+  it('scales sizes with the unit', () => {
+    expect(panelShapeStyle('tab', 0.5).clipPath).toContain('15px');
   });
 
   it('uses uneven corner radii, not a clip, for elbow and leaf', () => {

@@ -73,7 +73,7 @@ export const COCKPIT_STARTER: StarterDefinition = {
     'Dashboard in three uneven columns: services list (26%), key numbers over a traffic graph (44%), gateways over interfaces (30%)',
     'The traffic graph is a placed copy of the Monitoring panel, so it is live on the Dashboard',
     'Adds a Debug bench page under Firewall: firewall rules beside the live log',
-    'Nord theme, enterprise layout, compact density',
+    'Nord theme, enterprise layout, compact density, panels with a raised canopy bump along the top edge',
   ],
   pack: {
     pack: {
@@ -83,7 +83,7 @@ export const COCKPIT_STARTER: StarterDefinition = {
       description: 'Asymmetric three-column dashboard around a live traffic graph, plus a rules-and-log bench page.',
     },
     theme: { scheme: 'nord', mode: 'dark' },
-    preferences: { layout: { preset: 'enterprise', density: 'compact', fontScale: 1 } },
+    preferences: { layout: { preset: 'enterprise', density: 'compact', fontScale: 1, panelShape: 'canopy' } },
     customPages: [benchPage],
     layouts: { dashboard: cockpitDashboard(), [BENCH_PAGE_ID]: benchLayout },
   },
