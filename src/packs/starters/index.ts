@@ -1,9 +1,13 @@
 import { COCKPIT_STARTER } from './cockpit';
+import { DOCK_STARTER } from './dock';
 import { HOMELAB_STARTER } from './homelab';
 import { JUNIOR_STARTER } from './junior';
 import { LEDGER_STARTER } from './ledger';
+import { NIGHTSHIFT_STARTER } from './nightshift';
+import { PAPER_STARTER } from './paper';
 import { POCKET_STARTER } from './pocket';
 import { SPECIALIST_STARTER } from './specialist';
+import { TERMINAL_STARTER } from './terminal';
 import type { StarterDefinition } from './types';
 import { WALL_STARTER } from './wall';
 
@@ -18,6 +22,10 @@ export const STARTERS: StarterDefinition[] = [
   COCKPIT_STARTER,
   LEDGER_STARTER,
   POCKET_STARTER,
+  TERMINAL_STARTER,
+  DOCK_STARTER,
+  PAPER_STARTER,
+  NIGHTSHIFT_STARTER,
 ];
 
 /** The starter with this id; accepts any string (e.g. from a URL) and returns undefined when unknown. */

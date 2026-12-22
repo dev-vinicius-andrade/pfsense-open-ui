@@ -33,7 +33,10 @@ export const SETTINGS_SECTION_GROUPS = [
   {
     id: 'advanced',
     label: 'Advanced',
-    sections: [{ id: 'toml', label: 'Config (TOML)' }],
+    sections: [
+      { id: 'keyboard', label: 'Keyboard shortcuts' },
+      { id: 'toml', label: 'Config (TOML)' },
+    ],
   },
 ] as const;
 

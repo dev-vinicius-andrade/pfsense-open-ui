@@ -286,14 +286,34 @@ describe('applyPack with preferences and views', () => {
     localStorage.setItem('pfsense-layout-dashboard', JSON.stringify(layout('dashboard', 'mine')));
     saveCurrentAsView('dashboard', 'Old');
     const summary = applyPack(basePack(), 'replace');
-    expect(summary).toEqual({ layouts: 1, customPages: 0, views: 0, preferencesApplied: [] });
+    expect(summary).toEqual({ layouts: 1, customPages: 0, widgets: 0, views: 0, preferencesApplied: [] });
     expect(loadViewsState('dashboard').views).toEqual([]);
   });
 
   it('an old pack still applies with no preference changes', () => {
     const summary = applyPack(basePack(), 'merge');
-    expect(summary).toEqual({ layouts: 1, customPages: 0, views: 0, preferencesApplied: [] });
+    expect(summary).toEqual({ layouts: 1, customPages: 0, widgets: 0, views: 0, preferencesApplied: [] });
     expect(overrides().layout).toBeUndefined();
     expect(overrides().menu).toBeUndefined();
+  });
+
+  it('adds pack widgets by id, updates one with the same id and keeps the others', () => {
+    const mine = { id: 'mine', type: 'config' as const, title: 'Mine', refreshInterval: 30, dataSource: 'system-cpu', displayType: 'gauge' as const };
+    useConfigStore.setState({
+      config: { ...useConfigStore.getState().config, dashboard: { customWidgets: [mine, { ...mine, id: 'dup', title: 'Old' }] } },
+    });
+    const incoming = { ...mine, id: 'dup', title: 'New' };
+    const summary = applyPack({ ...basePack(), widgets: [incoming] }, 'replace');
+    expect(summary.widgets).toBe(1);
+    const widgets = useConfigStore.getState().config.dashboard.customWidgets ?? [];
+    expect(widgets.map((w) => w.id).sort()).toEqual(['dup', 'mine']);
+    expect(widgets.find((w) => w.id === 'dup')?.title).toBe('New');
+  });
+
+  it('validates widgets in a pack and rejects an unknown widget type', () => {
+    const ok = { ...basePack(), widgets: [{ id: 'w', type: 'config', title: 'W', dataSource: 'system-cpu', displayType: 'gauge' }] };
+    expect(validatePack(ok).ok).toBe(true);
+    const bad = { ...basePack(), widgets: [{ id: 'w', type: 'nope', title: 'W' }] };
+    expect(validatePack(bad).ok).toBe(false);
   });
 });

@@ -8,6 +8,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import EditIcon from '@mui/icons-material/Edit';
 import CheckIcon from '@mui/icons-material/Check';
 import KeyboardIcon from '@mui/icons-material/Keyboard';
+import SecurityIcon from '@mui/icons-material/Security';
 import { useState, lazy, Suspense } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuth } from '@/auth/useAuth';
@@ -15,6 +16,7 @@ import { HealthChip } from '@/health/HealthChip';
 import { useShortcutsStore } from '@/shortcuts/shortcutsStore';
 import { useCanEditLayout } from './useCanEditLayout';
 import { useNavToggle } from './useNavToggle';
+import { navUsesSidebar, useNavPosition } from './navModel';
 
 const TerminalFloatingPanel = lazy(() =>
  import('@/components/terminal/TerminalFloatingPanel').then((m) => ({ default: m.TerminalFloatingPanel })),
@@ -33,6 +35,9 @@ export function TopBar({ onSearchClick }: TopBarProps) {
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
   const { themeMode, setThemeMode, floatingTerminalOpen, toggleFloatingTerminal, layoutEditMode, toggleLayoutEditMode } = useUiStore();
   const toggleNav = useNavToggle();
+  // With the desktop nav in a top bar or bottom dock there is no sidebar to toggle: show the logo instead.
+  const navPosition = useNavPosition();
+  const hasNavToggle = isMobile || navUsesSidebar(navPosition);
   const openShortcuts = useShortcutsStore((s) => s.setDialogOpen);
   const { user, logout } = useAuth();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -69,15 +74,19 @@ export function TopBar({ onSearchClick }: TopBarProps) {
     >
       {/* Touch widths: every header icon button is at least a 40px square (density can shrink them). */}
       <Toolbar sx={{ [theme.breakpoints.down('md')]: { '& .MuiIconButton-root': { minWidth: 40, minHeight: 40 } } }}>
-        <IconButton
-          edge="start"
-          color="inherit"
-          aria-label="toggle sidebar"
-          onClick={toggleNav}
-          sx={{ mr: 2 }}
-        >
-          <MenuIcon />
-        </IconButton>
+        {hasNavToggle ? (
+          <IconButton
+            edge="start"
+            color="inherit"
+            aria-label="toggle sidebar"
+            onClick={toggleNav}
+            sx={{ mr: 2 }}
+          >
+            <MenuIcon />
+          </IconButton>
+        ) : (
+          <SecurityIcon color="primary" aria-hidden sx={{ mr: 1.5 }} />
+        )}
 
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
           {import.meta.env.VITE_APP_TITLE || 'pfSense UI'}

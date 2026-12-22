@@ -38,6 +38,7 @@ import CircleOutlinedIcon from '@mui/icons-material/CircleOutlined';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { useConfigStore } from '@/stores/configStore';
 import { colorSchemes } from '@/theme/schemes';
+import { FontFamilyControl } from './FontFamilyControl';
 import { DEFAULT_NAV_ITEMS, resolveNavLabel, resolveNavOrder, type NavItemConfig } from '@/components/layout/navConfig';
 import { getIcon } from '@/components/layout/iconRegistry';
 import { PAGE_REGISTRY, getPagesByCategory, getPageById, getCategoryLabel } from '@/components/layout/pageRegistry';
@@ -57,6 +58,8 @@ import { PacksTab } from './PacksTab';
 import { GalleryTab } from './GalleryTab';
 import { StartersTab } from './StartersTab';
 import { ComponentDefaultsTab } from './ComponentDefaultsTab';
+import { NavPositionControl } from './NavPositionControl';
+import { ShortcutBindingsEditor } from './ShortcutBindingsEditor';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
 import { getPanelsForPage } from '@/layout/panelRegistry';
@@ -318,6 +321,7 @@ export function SettingsPage() {
         <ToggleButton value="dark" aria-label="Dark mode">Dark</ToggleButton>
         <ToggleButton value="auto" aria-label="Auto mode">Auto</ToggleButton>
       </ToggleButtonGroup>
+      <FontFamilyControl />
 
       <Divider sx={{ my: 3 }} />
 
@@ -462,6 +466,8 @@ export function SettingsPage() {
           </RadioGroup>
         </Box>
       )}
+
+      <NavPositionControl />
 
       <Divider sx={{ my: 3 }} />
 
@@ -732,6 +738,7 @@ export function SettingsPage() {
     packs: <PacksTab />,
     starters: <StartersTab />,
     gallery: <GalleryTab />,
+    keyboard: <ShortcutBindingsEditor />,
     toml: <TomlConfigTab />,
   };
 

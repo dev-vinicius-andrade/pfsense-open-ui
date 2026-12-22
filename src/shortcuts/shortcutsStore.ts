@@ -18,15 +18,19 @@ interface ShortcutsState {
   dialogOpen: boolean;
   /** True between `g` and the second key of a go-to shortcut (drives the hint). */
   goPending: boolean;
+  /** The canonical prefix chord that is waiting (`g`), null when none. */
+  pendingPrefix: string | null;
   setEnabled: (enabled: boolean) => void;
   setDialogOpen: (open: boolean) => void;
   setGoPending: (pending: boolean) => void;
+  setPendingPrefix: (prefix: string | null) => void;
 }
 
 export const useShortcutsStore = create<ShortcutsState>()((set) => ({
   enabled: readEnabled(),
   dialogOpen: false,
   goPending: false,
+  pendingPrefix: null,
   setEnabled: (enabled) => {
     try {
       if (enabled) localStorage.removeItem(SHORTCUTS_DISABLED_KEY);
@@ -34,8 +38,9 @@ export const useShortcutsStore = create<ShortcutsState>()((set) => ({
     } catch {
       // Storage unavailable: the choice lasts for this session only.
     }
-    set({ enabled, ...(enabled ? {} : { goPending: false }) });
+    set({ enabled, ...(enabled ? {} : { goPending: false, pendingPrefix: null }) });
   },
   setDialogOpen: (dialogOpen) => set({ dialogOpen }),
   setGoPending: (goPending) => set({ goPending }),
+  setPendingPrefix: (pendingPrefix) => set({ pendingPrefix }),
 }));

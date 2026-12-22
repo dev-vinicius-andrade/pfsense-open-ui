@@ -89,6 +89,9 @@ do_uninstall() {
     [ -d "$TARGET" ] || { info "nothing to remove: $TARGET does not exist"; exit 0; }
     # Only ever delete a folder this script created.
     [ -f "$TARGET/.pfsense-open-ui" ] || die "$TARGET was not created by this installer (no .pfsense-open-ui marker); refusing to delete it"
+    if [ -d "$TARGET/config.d" ]; then
+        info "this also deletes $TARGET/config.toml and $TARGET/config.d/ (copy them elsewhere first to keep them)"
+    fi
     if [ "$ASSUME_YES" -ne 1 ] && [ -t 0 ]; then
         printf 'Remove %s (version %s)? [y/N] ' "$TARGET" "$(installed_version)"
         read -r answer
@@ -169,6 +172,12 @@ do_install() {
         cp "$TARGET/config.toml" "$work/stage/config.toml"
         info "kept your existing config.toml"
     fi
+    # Same for config.d/, the files config.toml can pull in with `include`.
+    if [ -d "$TARGET/config.d" ] && [ -f "$TARGET/.pfsense-open-ui" ]; then
+        rm -rf "$work/stage/config.d"
+        cp -R "$TARGET/config.d" "$work/stage/config.d"
+        info "kept your existing config.d/"
+    fi
 
     previous=$(installed_version)
     if [ -e "$TARGET" ] && [ ! -f "$TARGET/.pfsense-open-ui" ]; then
@@ -190,7 +199,7 @@ do_install() {
     say "Open the UI and sign in with your pfSense admin account:"
     list_urls
     say ""
-    say "Upgrade:    re-run the install command (your config.toml is kept)"
+    say "Upgrade:    re-run the install command (your config.toml and config.d/ are kept)"
     say "Uninstall:  sh install.sh uninstall --yes"
 }
 

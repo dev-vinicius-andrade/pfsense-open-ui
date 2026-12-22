@@ -57,13 +57,15 @@ export interface ApplyPackSummary {
   layouts: number;
   /** Custom pages added. */
   customPages: number;
+  /** Custom widgets added or updated from the pack. */
+  widgets: number;
   /** Saved views written. */
   views: number;
   /** Dot paths of the preferences that were set, e.g. `layout.fontScale`, `menu.hidden`. */
   preferencesApplied: string[];
 }
 
-const LAYOUT_PREF_KEYS = ['preset', 'density', 'fontScale', 'tabOrientation'] as const;
+const LAYOUT_PREF_KEYS = ['preset', 'density', 'fontScale', 'tabOrientation', 'navPosition', 'fontFamily'] as const;
 const MENU_LIST_KEYS = ['order', 'hidden', 'favorites'] as const;
 
 /** Drops entries whose value is an empty object, as `setComponentDefaults` does. */
@@ -88,6 +90,10 @@ function applyPreferences(prefs: PackPreferences | undefined, mode: ApplyMode): 
       if (value === undefined) continue;
       (patch as Record<string, unknown>)[key] = value;
       applied.push(`layout.${key}`);
+    }
+    if (prefs.layout.panelDefaults) {
+      patch.panelDefaults = { ...(config.layout.panelDefaults ?? {}), ...prefs.layout.panelDefaults };
+      applied.push('layout.panelDefaults');
     }
     const incoming = prefs.layout.componentConfigs;
     if (incoming) {
@@ -130,6 +136,7 @@ function applyPreferences(prefs: PackPreferences | undefined, mode: ApplyMode): 
  *
  * merge:
  *  - layouts: written only for pages that have no stored layout yet.
+ *  - widgets: added by id (a widget with the same id is updated; your other widgets are kept).
  *  - customPages: added after the existing ones (same id skipped, colliding URL slug renamed).
  *  - theme: shallow-merged over the current theme.
  *  - preferences: key by key; a key the pack leaves out is untouched. Scalars (preset, density,
@@ -193,9 +200,17 @@ export function applyPack(pack: StarterPack, mode: ApplyMode): ApplyPackSummary 
   const existingPages = mode === 'replace' ? [] : (currentConfig.customPages ?? []);
   const customPages = mergeCustomPages(existingPages, pack.customPages ?? []);
 
+  // Widgets are added by id; a widget with the same id as the pack's is updated, others are kept.
+  const packWidgets = pack.widgets ?? [];
+  const currentWidgets = currentConfig.dashboard.customWidgets ?? [];
+  const widgetIds = new Set(packWidgets.map((w) => w.id));
+  const customWidgets =
+    packWidgets.length > 0 ? [...currentWidgets.filter((w) => !widgetIds.has(w.id)), ...packWidgets] : currentWidgets;
+
   const nextConfig = {
     ...currentConfig,
     customPages,
+    ...(packWidgets.length > 0 ? { dashboard: { ...currentConfig.dashboard, customWidgets } } : {}),
     ...(pack.theme && mode === 'replace' ? { theme: pack.theme } : {}),
     ...(pack.theme && mode === 'merge' ? { theme: { ...currentConfig.theme, ...pack.theme } } : {}),
   };
@@ -224,6 +239,7 @@ export function applyPack(pack: StarterPack, mode: ApplyMode): ApplyPackSummary 
   return {
     layouts: layoutsWritten,
     customPages: customPages.length - existingPages.length,
+    widgets: packWidgets.length,
     views: viewsWritten,
     preferencesApplied,
   };

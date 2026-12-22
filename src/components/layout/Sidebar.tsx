@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Drawer,
@@ -19,19 +19,17 @@ import {
 } from '@mui/material';
 import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import SecurityIcon from '@mui/icons-material/Security';
-import DashboardIcon from '@mui/icons-material/Dashboard';
 import AddIcon from '@mui/icons-material/Add';
 import { useUiStore } from '@/stores/uiStore';
-import { useConfigStore } from '@/stores/configStore';
-import { DEFAULT_NAV_ITEMS } from './navConfig';
-import { getIcon } from './iconRegistry';
-import { getPageById } from './pageRegistry';
 import { NewPageDialog } from '@/pages/custom/NewPageDialog';
-import { customPagePath } from '@/pages/custom/customPageRoutes';
-import type { CustomPage } from '@/config/schema';
-
-/** Stable module-level fallback so the store selector never allocates per render. */
-const EMPTY_CUSTOM_PAGES: CustomPage[] = [];
+import {
+  isNavPathActive,
+  useCustomPageNavItems,
+  useCustomSidebarItems,
+  useFavoriteNavItems,
+  useResolvedNavItems,
+} from './navModel';
+import { NavIcon } from './NavIcon';
 
 export const DRAWER_WIDTH = 260;
 
@@ -45,138 +43,23 @@ function railListSx(collapsed: boolean) {
     : {};
 }
 
-/**
- * Resolve nav items with config overrides applied.
- * Returns items in configured order, with hidden items removed,
- * and custom labels/icons applied.
- */
-function useResolvedNavItems() {
-  const menuConfig = useConfigStore((state) => state.config.menu);
-
-  return useMemo(() => {
-    const hiddenSet = new Set(menuConfig.hidden ?? []);
-    const orderArray = menuConfig.order ?? [];
-    const customLabels = menuConfig.customLabels ?? {};
-    const customIcons = menuConfig.customIcons ?? {};
-
-    // Apply overrides to each default item
-    const overriddenItems = DEFAULT_NAV_ITEMS.map((item) => ({
-      ...item,
-      label: customLabels[item.id] ?? item.label,
-      iconKey: customIcons[item.id] ?? item.icon,
-    }));
-
-    // Filter out hidden items
-    const visibleItems = overriddenItems.filter((item) => !hiddenSet.has(item.id));
-
-    // Sort by configured order; items not in order array appear at end in default order
-    if (orderArray.length > 0) {
-      const orderIndex = new Map(orderArray.map((id, index) => [id, index]));
-      visibleItems.sort((a, b) => {
-        const aIndex = orderIndex.get(a.id);
-        const bIndex = orderIndex.get(b.id);
-        if (aIndex !== undefined && bIndex !== undefined) return aIndex - bIndex;
-        if (aIndex !== undefined) return -1;
-        if (bIndex !== undefined) return 1;
-        return 0;
-      });
-    }
-
-    return visibleItems;
-  }, [menuConfig]);
-}
-
-/**
- * Resolve favorite nav items from config.
- * Supports both top-level nav items and sub-pages from PAGE_REGISTRY.
- * Invalid IDs are silently ignored.
- */
-function useFavoriteNavItems() {
-  const menuConfig = useConfigStore((state) => state.config.menu);
-  const resolvedItems = useResolvedNavItems();
-
-  return useMemo(() => {
-    const favoriteIds = menuConfig.favorites ?? [];
-    if (favoriteIds.length === 0) return [];
-
-    const allItemsMap = new Map(
-      DEFAULT_NAV_ITEMS.map((item) => [
-        item.id,
-        {
-          ...item,
-          label: menuConfig.customLabels?.[item.id] ?? item.label,
-          iconKey: menuConfig.customIcons?.[item.id] ?? item.icon,
-        },
-      ]),
-    );
-
-    const resolvedMap = new Map(resolvedItems.map((item) => [item.id, item]));
-
-    const favorites: Array<{ id: string; label: string; path: string; iconKey: string }> = [];
-    for (const id of favoriteIds) {
-      const resolved = resolvedMap.get(id);
-      if (resolved) {
-        favorites.push(resolved);
-        continue;
-      }
-      const allItem = allItemsMap.get(id);
-      if (allItem) {
-        favorites.push(allItem);
-        continue;
-      }
-      // Check PAGE_REGISTRY for sub-pages
-      const pageEntry = getPageById(id);
-      if (pageEntry) {
-        favorites.push({
-          id: pageEntry.id,
-          label: menuConfig.customLabels?.[pageEntry.id] ?? pageEntry.label,
-          path: pageEntry.path,
-          iconKey: menuConfig.customIcons?.[pageEntry.id] ?? pageEntry.icon,
-        });
-      }
-    }
-
-    return favorites;
-  }, [menuConfig, resolvedItems]);
-}
-
-/**
- * Resolve custom pinned sidebar items from config.menu.customItems.
- * Each item references a PAGE_REGISTRY entry with optional label/icon overrides.
- */
-function useCustomSidebarItems() {
-  const menuConfig = useConfigStore((state) => state.config.menu);
-
-  return useMemo(() => {
-    const customItems = menuConfig.customItems ?? [];
-    if (customItems.length === 0) return [];
-
-    const result: Array<{ id: string; label: string; path: string; iconKey: string }> = [];
-    for (const item of customItems) {
-      const pageEntry = getPageById(item.id);
-      if (!pageEntry) continue;
-      result.push({
-        id: pageEntry.id,
-        label: item.label ?? pageEntry.label,
-        path: pageEntry.path,
-        iconKey: item.icon ?? pageEntry.icon,
-      });
-    }
-
-    return result;
-  }, [menuConfig]);
-}
-
 interface NavEntryProps {
   label: string;
   iconKey: string;
   isActive: boolean;
   onClick: () => void;
   collapsed?: boolean;
+  /** Screen edge the sidebar sits on: the active marker and tooltips mirror to it. */
+  side?: SidebarSide;
 }
 
-function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProps) {
-  const IconComponent = getIcon(iconKey, DashboardIcon);
+/** Screen edge of the desktop sidebar (navPosition `left` or `right`). */
+export type SidebarSide = 'left' | 'right';
+
+function NavEntry({ label, iconKey, isActive, onClick, collapsed, side = 'left' }: NavEntryProps) {
+  // The active marker sits on the outer edge; the inner edge mirrors it in the rail.
+  const outerBorder = side === 'right' ? 'borderRight' : 'borderLeft';
+  const innerBorder = side === 'right' ? 'borderLeft' : 'borderRight';
   // Expanded: long (custom) labels are cut with an ellipsis; show the full label on hover/focus.
   const [labelCut, setLabelCut] = useState(false);
   const measureLabel = (event: React.SyntheticEvent<HTMLElement>) => {
@@ -188,6 +71,7 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
   const button = (
     <ListItemButton
       selected={isActive}
+      aria-current={isActive ? 'page' : undefined}
       onClick={onClick}
       onMouseEnter={measureLabel}
       onFocus={measureLabel}
@@ -200,10 +84,10 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
         minWidth: collapsed ? 40 : undefined,
         width: collapsed ? 40 : undefined,
         justifyContent: collapsed ? 'center' : 'initial',
-        borderLeft: isActive ? '4px solid' : '4px solid transparent',
+        [outerBorder]: isActive ? '4px solid' : '4px solid transparent',
         borderColor: isActive ? 'primary.main' : 'transparent',
-        // Rail: a matching transparent right border keeps the icon centred in the 40px button.
-        ...(collapsed ? { borderRight: '4px solid transparent', borderRightColor: 'transparent' } : {}),
+        // Rail: a matching transparent inner border keeps the icon centred in the 40px button.
+        ...(collapsed ? { [innerBorder]: '4px solid transparent', [`${innerBorder}Color`]: 'transparent' } : {}),
         transition: 'background-color 150ms ease, transform 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease',
         '&:hover': {
           // action.hover (4% on light themes) was nearly invisible against the paper.
@@ -242,7 +126,7 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
           transition: 'color 150ms ease',
         }}
       >
-        <IconComponent fontSize="small" />
+        <NavIcon iconKey={iconKey} fontSize="small" />
       </ListItemIcon>
       {!collapsed && (
         <ListItemText
@@ -269,7 +153,7 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
   );
 
   return (
-    <Tooltip title={collapsed || labelCut ? label : ''} placement="right" arrow>
+    <Tooltip title={collapsed || labelCut ? label : ''} placement={side === 'right' ? 'left' : 'right'} arrow>
       {button}
     </Tooltip>
   );
@@ -326,13 +210,14 @@ function SectionLabel({ children, visible }: SectionLabelProps) {
  * and inside a Drawer for mobile overlay.
  */
 /** User-created pages section with "New page" button and list of custom pages. */
-function MyPagesSection({ showLabels, onNavigate, collapsed }: {
+function MyPagesSection({ showLabels, onNavigate, collapsed, side }: {
  showLabels: boolean;
  onNavigate: (path: string) => void;
  collapsed: boolean;
+ side: SidebarSide;
 }) {
  const [dialogOpen, setDialogOpen] = useState(false);
- const customPages = useConfigStore((s) => s.config.customPages ?? EMPTY_CUSTOM_PAGES);
+ const customPages = useCustomPageNavItems();
  const location = useLocation();
 
  return (
@@ -341,19 +226,17 @@ function MyPagesSection({ showLabels, onNavigate, collapsed }: {
  <SectionLabel visible={showLabels}>My Pages</SectionLabel>
  {customPages.length > 0 && (
  <List sx={{ py: 0.5, ...railListSx(collapsed) }}>
- {customPages.map((page) => {
- const path = customPagePath(page);
- return (
+ {customPages.map((page) => (
  <NavEntry
  key={`mypage-${page.id}`}
- label={page.title}
- iconKey={page.icon}
- isActive={location.pathname === path}
- onClick={() => onNavigate(path)}
+ label={page.label}
+ iconKey={page.iconKey}
+ isActive={isNavPathActive(location.pathname, page.path, true)}
+ onClick={() => onNavigate(page.path)}
  collapsed={collapsed}
+ side={side}
  />
- );
- })}
+ ))}
  </List>
  )}
  {showLabels && (
@@ -380,10 +263,12 @@ function MyPagesSection({ showLabels, onNavigate, collapsed }: {
  );
 }
 
-export function SidebarContent({ showLabels, onNavigate, collapsed }: {
+export function SidebarContent({ showLabels, onNavigate, collapsed, side = 'left' }: {
   showLabels: boolean;
   onNavigate: (path: string) => void;
   collapsed: boolean;
+  /** Desktop edge the sidebar sits on (mirrors active markers and tooltips). Default left. */
+  side?: SidebarSide;
 }) {
   const location = useLocation();
 
@@ -423,9 +308,10 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
                 key={`fav-${item.id}`}
                 label={item.label}
                 iconKey={item.iconKey}
-                isActive={location.pathname.startsWith(item.path)}
+                isActive={isNavPathActive(location.pathname, item.path)}
                 onClick={() => onNavigate(item.path)}
                 collapsed={collapsed}
+                side={side}
               />
             ))}
           </List>
@@ -443,9 +329,10 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
                 key={`custom-${item.id}`}
                 label={item.label}
                 iconKey={item.iconKey}
-                isActive={location.pathname.startsWith(item.path)}
+                isActive={isNavPathActive(location.pathname, item.path)}
                 onClick={() => onNavigate(item.path)}
                 collapsed={collapsed}
+                side={side}
               />
             ))}
           </List>
@@ -454,7 +341,7 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
       )}
 
       {/* User-created pages section */}
-      <MyPagesSection showLabels={showLabels} onNavigate={onNavigate} collapsed={collapsed} />
+      <MyPagesSection showLabels={showLabels} onNavigate={onNavigate} collapsed={collapsed} side={side} />
 
       {/* Main navigation */}
       <SectionLabel visible={showLabels}>Navigation</SectionLabel>
@@ -464,9 +351,10 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
             key={item.id}
             label={item.label}
             iconKey={item.iconKey}
-            isActive={location.pathname.startsWith(item.path)}
+            isActive={isNavPathActive(location.pathname, item.path)}
             onClick={() => onNavigate(item.path)}
             collapsed={collapsed}
+            side={side}
           />
         ))}
       </List>

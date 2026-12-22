@@ -41,7 +41,7 @@ const themeSchema = z.object({
   custom: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
 });
 
-const panelDefaultsSchema = z.object({
+export const panelDefaultsSchema = z.object({
   padding: z.number().min(0).max(64).optional(),
   fontSize: z.number().min(10).max(32).optional(),
   letterSpacing: z.number().min(-0.1).max(1.0).optional(),
@@ -57,6 +57,10 @@ export const layoutPresetSchema = z.enum(['enterprise', 'relaxed', 'custom']);
 export const layoutDensitySchema = z.enum(['compact', 'comfortable']);
 export const fontScaleSchema = z.number().min(0.8).max(1.4);
 export const tabOrientationSchema = z.enum(['top', 'bottom', 'left', 'right']);
+/** Where the main navigation sits on desktop: a side rail, a bar under the header, or a floating dock. */
+export const navPositionSchema = z.enum(['left', 'right', 'top', 'bottom']);
+/** System font stacks only (no web fonts: the box may have no internet). */
+export const fontFamilySchema = z.enum(['sans', 'mono', 'serif', 'rounded']);
 
 const layoutSchema = z.object({
   preset: layoutPresetSchema.default('enterprise'),
@@ -64,6 +68,8 @@ const layoutSchema = z.object({
   density: layoutDensitySchema.optional(),
   fontScale: fontScaleSchema.optional(),
   tabOrientation: tabOrientationSchema.default('top'),
+  navPosition: navPositionSchema.optional(),
+  fontFamily: fontFamilySchema.optional(),
   panelDefaults: panelDefaultsSchema.optional(),
   componentConfigs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });
@@ -190,6 +196,15 @@ export const customPageSchema = z.object({
 
 export type CustomPageParent = z.infer<typeof customPageParentSchema>;
 
+/**
+ * Admin-set keyboard shortcuts (base for every user; a user's own changes win). Keys are shortcut
+ * ids (see src/shortcuts/shortcutDefinitions.ts), values are bindings like `mod+k` or `g d`;
+ * an empty string means no shortcut (TOML has no null).
+ */
+const shortcutsSchema = z.object({
+  bindings: z.record(z.string(), z.string()).default(() => ({})),
+});
+
 const defaultsSchema = z.object({
   landingPage: z.string().default('/dashboard'),
 });
@@ -203,6 +218,7 @@ export const configSchema = z.object({
   layouts: z.record(z.string(), pageLayoutSchema).optional(),
   customPages: z.array(customPageSchema).optional(),
   customThemes: z.array(customThemeSchema).optional(),
+  shortcuts: shortcutsSchema.optional(),
 });
 
 export type CustomPage = z.infer<typeof customPageSchema>;

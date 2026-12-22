@@ -1,5 +1,11 @@
-export const typography = {
-  fontFamily: [
+import type { AppConfig } from '@/config/schema';
+
+/** `layout.fontFamily` choices (see fontFamilySchema). */
+export type FontFamily = NonNullable<AppConfig['layout']['fontFamily']>;
+
+/** System font stacks per `layout.fontFamily`. No web fonts: the box may be offline. */
+export const fontFamilyStacks: Record<FontFamily, string> = {
+  sans: [
     'Inter',
     '-apple-system',
     'BlinkMacSystemFont',
@@ -9,6 +15,18 @@ export const typography = {
     'Arial',
     'sans-serif',
   ].join(','),
+  mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Consolas', '"Liberation Mono"', 'monospace'].join(','),
+  serif: ['ui-serif', 'Georgia', 'Cambria', '"Times New Roman"', 'serif'].join(','),
+  rounded: ['ui-rounded', '"SF Pro Rounded"', '"Nunito"', '"Segoe UI"', 'system-ui', 'sans-serif'].join(','),
+};
+
+/** Resolves a font family choice to its stack; undefined means the default (sans). */
+export function resolveFontFamily(family?: FontFamily): string {
+  return fontFamilyStacks[family ?? 'sans'] ?? fontFamilyStacks.sans;
+}
+
+export const typography = {
+  fontFamily: fontFamilyStacks.sans,
   h1: { fontSize: '2rem', fontWeight: 700, letterSpacing: '-0.02em' },
   h2: { fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.01em' },
   h3: { fontSize: '1.25rem', fontWeight: 600, letterSpacing: '-0.01em' },

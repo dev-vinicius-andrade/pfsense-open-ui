@@ -22,7 +22,7 @@ import { CUSTOM_PAGE_PREFIX, TAB_CONTAINER_REF, customPageId } from '@/layout/co
 import { currentDefaultsVersion } from '@/layout/layoutDefaultsVersion';
 import { resolvePanelWidth, resolvePanelX } from '@/layout/resolveWidth';
 import { DEFAULT_NAV_ITEMS } from '@/components/layout/navConfig';
-import { customPageSchema } from '@/config/schema';
+import { customPageSchema, type CustomWidget } from '@/config/schema';
 import { colorSchemes } from '@/theme/schemes';
 import { effectiveSlug, validateSlug } from '@/pages/custom/customPageRoutes';
 import type { ComponentConfigField, PageLayout, PanelDefinition } from '@/layout/types';
@@ -39,8 +39,8 @@ function allLayouts(starter: StarterDefinition): Array<{ label: string; pageId: 
   return [...active, ...views];
 }
 
-function definitionsFor(pageId: string, layout: PageLayout): PanelDefinition[] {
-  return getPagePanelDefinitions(pageId, layout, []);
+function definitionsFor(pageId: string, layout: PageLayout, widgets: CustomWidget[] = []): PanelDefinition[] {
+  return getPagePanelDefinitions(pageId, layout, widgets);
 }
 
 function isValidValue(field: ComponentConfigField, value: unknown): boolean {
@@ -90,6 +90,10 @@ describe('STARTERS', () => {
       'cockpit',
       'ledger',
       'pocket',
+      'terminal',
+      'dock',
+      'paper',
+      'nightshift',
     ]);
     for (const starter of STARTERS) expect(getStarter(starter.id)).toBe(starter);
     expect(getStarter('nope')).toBeUndefined();
@@ -166,7 +170,7 @@ describe.each(STARTERS.map((s) => [s.id, s] as const))('starter %s', (_id, start
   it('every layout panel exists on its page (registered panel or resolvable instance)', () => {
     for (const { label, pageId, layout } of allLayouts(starter)) {
       expect(layout.pageId, label).toBe(pageId);
-      const ids = new Set(definitionsFor(pageId, layout).map((d) => d.id));
+      const ids = new Set(definitionsFor(pageId, layout, starter.pack.widgets ?? []).map((d) => d.id));
       expect(ids.size, `${label}: page has no panels`).toBeGreaterThan(0);
       for (const panel of layout.panels) expect(ids.has(panel.id), `${label}: unknown panel ${panel.id}`).toBe(true);
       expect(new Set(layout.panels.map((p) => p.id)).size, `${label}: duplicate panel entries`).toBe(layout.panels.length);
@@ -177,14 +181,14 @@ describe.each(STARTERS.map((s) => [s.id, s] as const))('starter %s', (_id, start
     for (const { label, pageId, layout } of allLayouts(starter)) {
       if (pageId.startsWith(CUSTOM_PAGE_PREFIX)) continue;
       const placed = new Set(layout.panels.map((p) => p.id));
-      for (const def of definitionsFor(pageId, layout)) expect(placed.has(def.id), `${label}: ${def.id} not placed`).toBe(true);
+      for (const def of definitionsFor(pageId, layout, starter.pack.widgets ?? [])) expect(placed.has(def.id), `${label}: ${def.id} not placed`).toBe(true);
       expect(layout.defaultsVersion, label).toBe(currentDefaultsVersion(pageId));
     }
   });
 
   it('component config keys exist in the panel schema and values are valid', () => {
     for (const { label, pageId, layout } of allLayouts(starter)) {
-      const defs = new Map(definitionsFor(pageId, layout).map((d) => [d.id, d]));
+      const defs = new Map(definitionsFor(pageId, layout, starter.pack.widgets ?? []).map((d) => [d.id, d]));
       for (const panel of layout.panels) {
         const def = defs.get(panel.id)!;
         if (!panel.componentConfig) continue;
@@ -202,7 +206,7 @@ describe.each(STARTERS.map((s) => [s.id, s] as const))('starter %s', (_id, start
 
   it('panels respect their minimum size at a 1200px canvas', () => {
     for (const { label, pageId, layout } of allLayouts(starter)) {
-      const defs = new Map(definitionsFor(pageId, layout).map((d) => [d.id, d]));
+      const defs = new Map(definitionsFor(pageId, layout, starter.pack.widgets ?? []).map((d) => [d.id, d]));
       for (const panel of layout.panels) {
         const def = defs.get(panel.id)!;
         const box = toBox(panel);
@@ -232,7 +236,12 @@ describe.each(STARTERS.map((s) => [s.id, s] as const))('starter %s', (_id, start
     for (const { label, layout } of allLayouts(starter)) {
       for (const instance of layout.instances ?? []) {
         expect(isInstanceId(instance.id), `${label}: ${instance.id}`).toBe(true);
-        expect(resolvePanelRef(instance.ref), `${label}: instance ref ${instance.ref}`).toBeDefined();
+        if (instance.ref.startsWith('widget:')) {
+          const widgetId = instance.ref.slice('widget:'.length);
+          expect((starter.pack.widgets ?? []).some((w) => w.id === widgetId), `${label}: widget ${widgetId} is not in the pack`).toBe(true);
+        } else {
+          expect(resolvePanelRef(instance.ref), `${label}: instance ref ${instance.ref}`).toBeDefined();
+        }
         const entry = layout.panels.find((p) => p.id === instance.id);
         expect(entry, `${label}: instance ${instance.id} has no layout entry`).toBeDefined();
         if (instance.ref !== TAB_CONTAINER_REF) continue;

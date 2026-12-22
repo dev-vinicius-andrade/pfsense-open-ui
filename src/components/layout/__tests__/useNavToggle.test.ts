@@ -17,6 +17,21 @@ describe('navToggleAction', () => {
   it('collapses the sidebar on other desktop presets (unchanged)', () => {
     expect(navToggleAction(false, false)).toBe('collapse-sidebar');
   });
+
+  it('keeps the side-rail behaviour when the nav sits on the right', () => {
+    expect(navToggleAction(false, true, 'right')).toBe('pin-rail');
+    expect(navToggleAction(false, false, 'right')).toBe('collapse-sidebar');
+  });
+
+  it('does nothing on desktop when the nav is a top bar or bottom dock', () => {
+    expect(navToggleAction(false, true, 'top')).toBe('none');
+    expect(navToggleAction(false, false, 'bottom')).toBe('none');
+  });
+
+  it('still opens the drawer below md whatever the position', () => {
+    expect(navToggleAction(true, true, 'top')).toBe('mobile-drawer');
+    expect(navToggleAction(true, false, 'bottom')).toBe('mobile-drawer');
+  });
 });
 
 describe('runNavToggle', () => {
@@ -41,6 +56,12 @@ describe('runNavToggle', () => {
     runNavToggle('collapse-sidebar');
     expect(useUiStore.getState().sidebarOpen).toBe(false);
     expect(useUiStore.getState().sidebarPinned).toBe(false);
+  });
+
+  it('none leaves every nav state alone', () => {
+    runNavToggle('none');
+    expect(useUiStore.getState()).toMatchObject({ sidebarPinned: false, sidebarOpen: true, mobileNavOpen: false });
+    expect(localStorage.getItem(SIDEBAR_PINNED_KEY)).toBeNull();
   });
 
   it('mobile-drawer toggles the overlay drawer only', () => {
