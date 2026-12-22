@@ -13,6 +13,7 @@ import {
   DialogContent,
   DialogContentText,
   DialogTitle,
+  Divider,
   Grid,
   Paper,
   Stack,
@@ -24,6 +25,7 @@ import CloudDownloadIcon from '@mui/icons-material/CloudDownload';
 import type { GalleryIndex, LayoutPack } from '@/layout/contracts';
 import { fetchGalleryIndex, fetchGalleryPack } from '@/packs/galleryClient';
 import { applyPack } from '@/packs/packImport';
+import { StartersTab } from './StartersTab';
 
 interface GalleryPackEntry {
   id: string;
@@ -34,7 +36,18 @@ interface GalleryPackEntry {
   tags?: string[];
 }
 
+/** Ready-made setups: the built-in starters (work offline), then packs shared by the community. */
 export function GalleryTab() {
+  return (
+    <>
+      <StartersTab />
+      <Divider />
+      <CommunityPacks />
+    </>
+  );
+}
+
+function CommunityPacks() {
   const [index, setIndex] = useState<GalleryIndex | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +146,7 @@ export function GalleryTab() {
   return (
     <Box sx={{ py: 3 }}>
       <Typography variant="h6" gutterBottom>
-        Community Gallery
+        Community packs
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         Browse layout packs shared by the community. Click a pack to preview its contents before importing.

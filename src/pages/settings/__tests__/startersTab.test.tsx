@@ -41,7 +41,7 @@ import { STARTER_PROMPT_KEY } from '../starterHelpers';
 
 function renderTab() {
   return render(
-    <MemoryRouter initialEntries={['/ui-preferences?tab=starters']}>
+    <MemoryRouter initialEntries={['/ui-preferences?tab=gallery']}>
       <Routes>
         <Route path="/ui-preferences" element={<StartersTab />} />
         <Route path="/dashboard" element={<div>Dashboard page</div>} />
@@ -61,7 +61,7 @@ beforeEach(() => {
 describe('StartersTab', () => {
   it('renders one labelled card per starter with highlights and chips', () => {
     renderTab();
-    expect(screen.getByRole('heading', { name: 'Starter setups' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Built-in setups' })).toBeTruthy();
     expect(screen.getAllByRole('region')).toHaveLength(3);
     const specialist = card('Firewall specialist');
     expect(within(specialist).getByText('Firewall specialist highlight one')).toBeTruthy();

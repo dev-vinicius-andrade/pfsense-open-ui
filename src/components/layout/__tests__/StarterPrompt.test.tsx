@@ -107,7 +107,7 @@ describe('StarterPrompt decisions', () => {
     expect(applyPackMock).not.toHaveBeenCalled();
   });
 
-  it('Browse in UI Preferences opens the Starters tab and remembers the choice', () => {
+  it('Browse in UI Preferences opens the Gallery and remembers the choice', () => {
     renderPrompt();
     fireEvent.click(screen.getByRole('button', { name: 'Browse in UI Preferences' }));
     expect(screen.getByText('UI Preferences page')).toBeTruthy();

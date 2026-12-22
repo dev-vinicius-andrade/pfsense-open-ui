@@ -70,7 +70,7 @@ export function SettingsHelp() {
           <li>Anything you never changed keeps following config.toml, so the administrator&apos;s updates still reach you.</li>
           <li>Reset returns a setting to the administrator&apos;s value.</li>
           <li>
-            Layouts are saved per page in this browser. Views, Layout Packs and Starters can export and import them.
+            Layouts are saved per page in this browser. Views, Layout Packs and the Gallery can export and import them.
           </li>
         </Box>
       </AccordionDetails>

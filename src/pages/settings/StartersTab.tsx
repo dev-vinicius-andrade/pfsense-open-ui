@@ -75,7 +75,7 @@ export function StartersTab() {
   return (
     <Box sx={{ py: 3 }}>
       <Typography variant="h6" component="h2" gutterBottom>
-        Starter setups
+        Built-in setups
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         Pick the setup closest to how you work. Applying changes layouts, pages, navigation and density; you can still

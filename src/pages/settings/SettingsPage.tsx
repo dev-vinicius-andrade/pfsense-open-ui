@@ -50,6 +50,7 @@ import {
   DEFAULT_SETTINGS_SECTION,
   SETTINGS_SECTIONS,
   isSettingsSectionId,
+  LEGACY_SETTINGS_SECTIONS,
   type SettingsSectionId,
 } from './settingsSections';
 import { ThemePreviewCard } from './ThemePreviewCard';
@@ -58,7 +59,6 @@ import { TomlConfigTab } from './TomlConfigTab';
 import { CustomThemeEditor } from './CustomThemeEditor';
 import { PacksTab } from './PacksTab';
 import { GalleryTab } from './GalleryTab';
-import { StartersTab } from './StartersTab';
 import { ComponentDefaultsTab } from './ComponentDefaultsTab';
 import { NavPositionControl } from './NavPositionControl';
 import { ShortcutBindingsEditor } from './ShortcutBindingsEditor';
@@ -129,9 +129,10 @@ export function SettingsPage() {
   const updateMenu = useConfigStore((s) => s.updateMenu);
   const resetToDefaults = useConfigStore((s) => s.resetToDefaults);
 
-  // The active tab lives in `?tab=` so other screens can link to a section (e.g. ?tab=starters).
+  // The active tab lives in `?tab=` so other screens can link to a section (e.g. ?tab=gallery).
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab');
+  const rawTab = searchParams.get('tab');
+  const tabParam = LEGACY_SETTINGS_SECTIONS[rawTab ?? ''] ?? rawTab;
   const activeTab: SettingsSectionId = isSettingsSectionId(tabParam) ? tabParam : DEFAULT_SETTINGS_SECTION;
   const setActiveTab = (tabId: SettingsSectionId) => setSearchParams({ tab: tabId }, { replace: true });
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
@@ -744,7 +745,6 @@ export function SettingsPage() {
     'component-defaults': <ComponentDefaultsTab />,
     'custom-widgets': renderCustomWidgetsTab(),
     packs: <PacksTab />,
-    starters: <StartersTab />,
     gallery: <GalleryTab />,
     keyboard: <ShortcutBindingsEditor />,
     toml: <TomlConfigTab />,
