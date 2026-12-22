@@ -173,7 +173,7 @@ export function LiveLogsPage({ config }: LiveLogsPageProps = {}) {
   const [presetNameInput, setPresetNameInput] = useState('');
   const [exportMenuAnchor, setExportMenuAnchor] = useState<null | HTMLElement>(null);
 
-  const tableEndRef = useRef<HTMLDivElement>(null);
+  const tableContainerRef = useRef<HTMLDivElement>(null);
 
   const pollCallback = useCallback(async () => {
     try {
@@ -207,8 +207,11 @@ export function LiveLogsPage({ config }: LiveLogsPageProps = {}) {
   });
 
   useEffect(() => {
-    if (autoScroll && tableEndRef.current) {
-      tableEndRef.current.scrollIntoView({ behavior: 'smooth' });
+    const container = tableContainerRef.current;
+    // Scroll only the table's own container: scrollIntoView would also move the
+    // page when this view is a panel on a canvas page.
+    if (autoScroll && container) {
+      container.scrollTo?.({ top: container.scrollHeight, behavior: 'smooth' });
     }
   }, [logs, autoScroll]);
 
@@ -512,7 +515,7 @@ export function LiveLogsPage({ config }: LiveLogsPageProps = {}) {
       )}
 
       {/* Log Table */}
-      <TableContainer component={Paper} sx={{ maxHeight: 650, overflowY: 'auto' }}>
+      <TableContainer ref={tableContainerRef} component={Paper} sx={{ maxHeight: 650, overflowY: 'auto' }}>
         <Table stickyHeader size="small">
           <TableHead>
             <TableRow>
@@ -559,7 +562,6 @@ export function LiveLogsPage({ config }: LiveLogsPageProps = {}) {
             )}
           </TableBody>
         </Table>
-        <div ref={tableEndRef} />
       </TableContainer>
 
       {/* Row Count */}
