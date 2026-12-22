@@ -10,6 +10,7 @@ export const SETTINGS_SECTION_GROUPS = [
       { id: 'appearance', label: 'Theme' },
       { id: 'layout', label: 'Layout' },
       { id: 'branding', label: 'Branding & login' },
+      { id: 'scenes', label: 'Scenes' },
     ],
   },
   {

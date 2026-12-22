@@ -4,7 +4,7 @@ import type { ScenePalette } from './scenePalette';
 export const svgUrl = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 
 /** Deterministic pseudo-random numbers (mulberry32), so the same sky is drawn on every load. */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

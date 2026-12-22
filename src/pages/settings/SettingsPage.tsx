@@ -63,6 +63,7 @@ import { ComponentDefaultsTab } from './ComponentDefaultsTab';
 import { NavPositionControl } from './NavPositionControl';
 import { ShortcutBindingsEditor } from './ShortcutBindingsEditor';
 import { BrandingLoginTab } from './BrandingLoginTab';
+import { ScenesTab } from './ScenesTab';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
 import { getPanelsForPage } from '@/layout/panelRegistry';
@@ -326,7 +327,7 @@ export function SettingsPage() {
       </ToggleButtonGroup>
       <FontFamilyControl />
       <PanelShapeControl />
-      <BackdropControl />
+      <BackdropControl onOpenScenes={() => setActiveTab('scenes')} />
 
       <Divider sx={{ my: 3 }} />
 
@@ -736,7 +737,8 @@ export function SettingsPage() {
   const tabContentMap: Record<SettingsSectionId, React.ReactNode> = {
     appearance: renderAppearanceTab(),
     layout: renderLayoutTab(),
-    branding: <BrandingLoginTab />,
+    branding: <BrandingLoginTab onOpenScenes={() => setActiveTab('scenes')} />,
+    scenes: <ScenesTab />,
     navigation: renderNavigationTab(),
     dashboard: renderDashboardTab(),
     'component-defaults': <ComponentDefaultsTab />,
@@ -802,7 +804,7 @@ export function SettingsPage() {
         <DialogContent>
           <DialogContentText>
             Every preference here goes back to the administrator&apos;s value from config.toml (or the built-in
-            default). Custom widgets, custom pages and custom themes you created are removed too. Saved page layouts
+            default). Custom widgets, custom pages, custom themes and scenes you created are removed too. Saved page layouts
             are not changed.
           </DialogContentText>
         </DialogContent>

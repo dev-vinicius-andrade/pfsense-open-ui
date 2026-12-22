@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AppConfig, BrandConfig, CustomPage, CustomPanelShape, CustomTheme, CustomWidget, LoginConfig, TemplateWidget } from '@/config/schema';
+import type { AppConfig, BrandConfig, CustomPage, CustomPanelShape, CustomScene, CustomTheme, CustomWidget, LoginConfig, TemplateWidget } from '@/config/schema';
 import { defaultConfig } from '@/config/defaults';
 import type { CustomPanelTemplate } from '@/designer/types';
 import { withoutCustomShape, withCustomShape } from '@/layout/customShapes';
@@ -61,6 +61,10 @@ interface ConfigState {
   saveCustomShape: (shape: CustomPanelShape) => void;
   /** Removes a panel shape; when it is in use, panels go back to the admin's shape. */
   removeCustomShape: (id: string) => void;
+  /** Adds or updates a user-defined scene. Throws when the browser has no room to save it. */
+  saveScene: (scene: CustomScene) => void;
+  /** Removes a user-defined scene, and switches off the background or sign-in screen that used it. */
+  removeScene: (id: string) => void;
   resetToDefaults: () => void;
 }
 
@@ -239,6 +243,21 @@ export const useConfigStore = create<ConfigState>()(
       saveCustomShape: (shape) => set((state) => ({ config: withCustomShape(state.config, shape) })),
       removeCustomShape: (id) =>
         set((state) => ({ config: withoutCustomShape(state.config, id, state.baseConfig?.layout.panelShape) })),
+      saveScene: (scene) =>
+        set((state) => {
+          const scenes = state.config.scenes ?? [];
+          const known = scenes.some((s) => s.id === scene.id);
+          const next = known ? scenes.map((s) => (s.id === scene.id ? scene : s)) : [...scenes, scene];
+          return { config: { ...state.config, scenes: next } };
+        }),
+      removeScene: (id) =>
+        set(({ config }) => {
+          const ref = `custom:${id}`;
+          const next: AppConfig = { ...config, scenes: (config.scenes ?? []).filter((s) => s.id !== id) };
+          if (config.layout.backdrop === ref) next.layout = { ...config.layout, backdrop: undefined };
+          if (config.login?.scene === ref) next.login = { ...config.login, scene: undefined };
+          return { config: next };
+        }),
       resetToDefaults: () => set((state) => ({ config: state.baseConfig ?? defaultConfig })),
     }),
     {

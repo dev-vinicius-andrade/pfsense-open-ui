@@ -1,5 +1,5 @@
 import { parse } from 'smol-toml';
-import { loginSchema, type AppConfig } from '@/config/schema';
+import { customScenesSchema, loginSchema, type AppConfig, type CustomScene } from '@/config/schema';
 import { mergeCustomShapes } from '@/layout/customShapes';
 import { useConfigStore } from '@/stores/configStore';
 import { mergeCustomPages } from '@/pages/custom/customPageRoutes';
@@ -62,6 +62,8 @@ export interface ApplyPackSummary {
   widgets: number;
   /** Panel shapes added or updated from the pack. */
   shapes: number;
+  /** User-defined scenes added or updated from the pack; absent when it has none. */
+  scenes?: number;
   /** Saved views written. */
   views: number;
   /** Dot paths of the preferences that were set, e.g. `layout.fontScale`, `menu.hidden`. */
@@ -146,12 +148,30 @@ function applyPreferences(prefs: PackPreferences | undefined, mode: ApplyMode): 
 }
 
 /**
+ * Adds a pack's scenes to the user's by id. One that no longer fits (too many scenes, or too much picture
+ * data for the browser's storage) is left out; a setting that names it then shows no scene.
+ */
+function mergeScenes(current: CustomScene[], incoming: CustomScene[]): { scenes: CustomScene[]; written: number } {
+  let scenes = current;
+  let written = 0;
+  for (const scene of incoming) {
+    const known = scenes.some((s) => s.id === scene.id);
+    const next = known ? scenes.map((s) => (s.id === scene.id ? scene : s)) : [...scenes, scene];
+    if (!customScenesSchema.safeParse(next).success) continue;
+    scenes = next;
+    written++;
+  }
+  return { scenes, written };
+}
+
+/**
  * Applies a validated pack (a LayoutPack, optionally with starter `preferences` and `views`).
  *
  * merge:
  *  - layouts: written only for pages that have no stored layout yet.
  *  - widgets: added by id (a widget with the same id is updated; your other widgets are kept).
  *  - customShapes: added by id, like widgets (in replace mode too, so your own shapes are never lost).
+ *  - scenes: added by id, like widgets.
  *  - customPages: added after the existing ones (same id skipped, colliding URL slug renamed).
  *  - theme: shallow-merged over the current theme.
  *  - preferences: key by key; a key the pack leaves out is untouched. Scalars (preset, density,
@@ -165,6 +185,7 @@ function applyPreferences(prefs: PackPreferences | undefined, mode: ApplyMode): 
  *  - layouts: every stored page layout is removed, then the pack's are written. Before that, a page
  *    whose active view is a saved one switches to Default (its on-screen layout is first saved back
  *    into that view), so saved views of other pages stay intact and consistent.
+ *  - widgets and scenes: added by id, as in merge; yours are never removed.
  *  - customPages: replaced by the pack's list.  theme: replaced when the pack has one.
  *  - preferences: replaced for the keys the pack provides (componentConfigs and customLabels as a
  *    whole); keys it leaves out are untouched.
@@ -223,12 +244,16 @@ export function applyPack(pack: StarterPack, mode: ApplyMode): ApplyPackSummary 
     packWidgets.length > 0 ? [...currentWidgets.filter((w) => !widgetIds.has(w.id)), ...packWidgets] : currentWidgets;
 
   const packShapes = pack.customShapes ?? [];
+  // Scenes go in with the pages and widgets, before the preferences that may use them.
+  const packScenes = pack.scenes ?? [];
+  const merged = mergeScenes(currentConfig.scenes ?? [], packScenes);
 
   const nextConfig = {
     ...currentConfig,
     customPages,
     ...(packWidgets.length > 0 ? { dashboard: { ...currentConfig.dashboard, customWidgets } } : {}),
     ...(packShapes.length > 0 ? { customShapes: mergeCustomShapes(currentConfig.customShapes, packShapes) } : {}),
+    ...(merged.written > 0 ? { scenes: merged.scenes } : {}),
     ...(pack.theme && mode === 'replace' ? { theme: pack.theme } : {}),
     ...(pack.theme && mode === 'merge' ? { theme: { ...currentConfig.theme, ...pack.theme } } : {}),
   };
@@ -259,6 +284,7 @@ export function applyPack(pack: StarterPack, mode: ApplyMode): ApplyPackSummary 
     customPages: customPages.length - existingPages.length,
     widgets: packWidgets.length,
     shapes: packShapes.length,
+    ...(packScenes.length > 0 ? { scenes: merged.written } : {}),
     views: viewsWritten,
     preferencesApplied,
   };

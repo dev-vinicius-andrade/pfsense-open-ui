@@ -56,7 +56,9 @@ export function LoginForm({ variant = 'plain', accent, text, onSubmit, preview =
       return <PubLoginForm {...skin} />;
     case 'image':
       return <ImageLoginForm {...skin} />;
-    default:
+    case 'plain':
       return <PlainLoginForm {...skin} />;
+    default:
+      return <ImageLoginForm {...skin} guarded />;
   }
 }

@@ -14,6 +14,10 @@ export interface ExportSelection {
   includeShapes?: boolean;
   /** Written as `[preferences]` when given and not empty. */
   preferences?: PackPreferences;
+  /** Ids of the user's scenes to include. Scenes that `preferences` use are included anyway. */
+  sceneIds?: string[];
+  /** Pack name; default "My Layout Pack". */
+  name?: string;
   /** pageId -> saved views; pages with no views are left out. */
   views?: Record<string, PackView[]>;
 }
@@ -60,7 +64,7 @@ export function exportPack(selection: ExportSelection): string {
   const pack: StarterPack = {
     pack: {
       formatVersion: PACK_FORMAT_VERSION,
-      name: 'My Layout Pack',
+      name: selection.name ?? 'My Layout Pack',
     },
     layouts,
   };
@@ -89,6 +93,12 @@ export function exportPack(selection: ExportSelection): string {
         layout: { panelShape: layout.panelShape, ...pack.preferences?.layout },
       };
     }
+  }
+
+  const used = [selection.preferences?.layout?.backdrop, selection.preferences?.login?.scene];
+  const scenes = (config.scenes ?? []).filter((s) => selection.sceneIds?.includes(s.id) || used.includes(`custom:${s.id}`));
+  if (scenes.length > 0) {
+    pack.scenes = scenes;
   }
 
   const views = Object.fromEntries(

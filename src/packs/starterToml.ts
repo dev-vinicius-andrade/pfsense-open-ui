@@ -8,11 +8,12 @@ import type { StarterDefinition, StarterPack } from './starters/types';
  * Only the pack is written; the gallery metadata (tagline, highlights, ...) stays in code.
  */
 export function starterToToml(def: StarterDefinition): string {
-  const { pack, customPages, widgets, customShapes, layouts, theme, preferences, views } = def.pack;
+  const { pack, customPages, widgets, customShapes, scenes, layouts, theme, preferences, views } = def.pack;
   const ordered: StarterPack = { pack, layouts };
   if (customPages && customPages.length > 0) ordered.customPages = customPages;
   if (widgets && widgets.length > 0) ordered.widgets = widgets;
   if (customShapes && customShapes.length > 0) ordered.customShapes = customShapes;
+  if (scenes && scenes.length > 0) ordered.scenes = scenes;
   if (theme) ordered.theme = theme;
   if (preferences && Object.keys(preferences).length > 0) ordered.preferences = preferences;
   if (views && Object.keys(views).length > 0) ordered.views = views;

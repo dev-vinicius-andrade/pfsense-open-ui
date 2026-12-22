@@ -10,16 +10,16 @@ beforeEach(() => {
   useConfigStore.setState({ config: defaultConfig, baseConfig: defaultConfig });
 });
 
-const pressed = (name: string) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+const tile = (name: string) => screen.getByRole('radio', { name }) as HTMLInputElement;
 
 describe('BackdropControl', () => {
   it('starts on None and writes the chosen scene to layout.backdrop', () => {
     render(<BackdropControl />);
-    expect(pressed('No background scene')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Deep space background' }));
+    expect(tile('None').checked).toBe(true);
+    fireEvent.click(tile('Deep space'));
     expect(useConfigStore.getState().config.layout.backdrop).toBe('starfield');
-    expect(pressed('Deep space background')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'Corner pub background' }));
+    expect(tile('Deep space').checked).toBe(true);
+    fireEvent.click(tile('Corner pub'));
     expect(useConfigStore.getState().config.layout.backdrop).toBe('pub');
   });
 
@@ -27,8 +27,8 @@ describe('BackdropControl', () => {
     const base = { ...defaultConfig, layout: { ...defaultConfig.layout, backdrop: 'purple-door' as const } };
     useConfigStore.setState({ baseConfig: base, config: base });
     render(<BackdropControl />);
-    expect(pressed('Purple door background')).toBe('true');
-    fireEvent.click(screen.getByRole('button', { name: 'No background scene' }));
+    expect(tile('Purple door').checked).toBe(true);
+    fireEvent.click(tile('None'));
     const { config } = useConfigStore.getState();
     expect(config.layout.backdrop).toBeUndefined();
     expect(diffConfig(base, config)).toEqual({ layout: { backdrop: null } });
