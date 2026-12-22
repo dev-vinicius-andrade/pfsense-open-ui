@@ -35,7 +35,7 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     title: 'Health',
     description: 'Overall verdict and what needs attention',
     component: HealthPanel,
-    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: 72 },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: 80 },
     category: 'system',
     minWidth: 300,
     minHeight: 56,

@@ -77,9 +77,10 @@ function snapToGrid(value: number, gridSize: number): number {
 
 function PanelSkeletonFallback() {
   return (
-    <Box sx={{ p: 2, height: '100%' }}>
+    // Kept to one line: content-fit only ever grows a panel, so a tall placeholder
+    // would lock small panels (e.g. Health) at the placeholder's height.
+    <Box sx={{ p: 1, height: '100%' }}>
       <Skeleton variant="text" width="60%" />
-      <Skeleton variant="rectangular" height={100} sx={{ mt: 1 }} />
     </Box>
   );
 }
