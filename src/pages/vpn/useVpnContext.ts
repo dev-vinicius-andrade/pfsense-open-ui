@@ -1,7 +1,14 @@
 import { createContext, useContext } from 'react';
+import type { VpnConfigState, VpnTabId } from './vpnTabs';
+
+export interface VpnTabSummary extends VpnConfigState {
+  /** Live status text for the tab label; undefined shows just the label. */
+  badge?: string;
+}
 
 export interface VpnContextValue {
-  // Reserved for future shared VPN state (e.g., global apply, cross-panel notifications)
+  /** Per-type configuration summary, from the same queries the tabs use (shared cache). */
+  tabs: Record<VpnTabId, VpnTabSummary>;
 }
 
 export const VpnContext = createContext<VpnContextValue | null>(null);

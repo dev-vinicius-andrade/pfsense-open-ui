@@ -89,8 +89,9 @@ export function AppShell() {
  : '0 4px 20px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.04)',
  }
  : {
- position: 'sticky',
+ position: 'fixed',
  top: 0,
+ left: 0,
  height: '100vh',
  borderRight: '1px solid',
  borderColor: 'divider',
@@ -133,7 +134,8 @@ export function AppShell() {
  minHeight: '100vh',
  bgcolor: 'background.default',
  // Enterprise/flush: margin-left pushes content right
- ml: isMobile || isFloating ? 0 : `${sidebarWidth}px`,
+ // The rail expanding on hover overlays the content instead of pushing it.
+ ml: isMobile || isFloating ? 0 : `${isEnterprise ? presetConfig.sidebarCollapsedWidth : sidebarWidth}px`,
  // Floating: uniform padding creates clearance around all edges
  pl: isFloating ? `${contentLeftOffset}px` : 0,
  pr: isFloating ? `${contentRightOffset}px` : 0,

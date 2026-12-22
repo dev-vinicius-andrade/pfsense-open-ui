@@ -20,6 +20,7 @@ import type { PanelLayout, PanelDefinition } from './types';
 import { ComponentConfigEditor } from './ComponentConfigEditor';
 import { resolveComponentConfig } from './resolveComponentConfig';
 import type { CopySource } from './copyComponentConfig';
+import { PANEL_INSPECTOR_WIDTH } from './editModeLayout';
 
 interface PanelStyleEditorProps {
   panelId: string;
@@ -157,7 +158,7 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
         top: 64,
         right: 0,
         bottom: 0,
-        width: 320,
+        width: PANEL_INSPECTOR_WIDTH,
         bgcolor: 'background.paper',
         borderLeft: '1px solid',
         borderColor: 'divider',

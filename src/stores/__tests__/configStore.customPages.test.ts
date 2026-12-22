@@ -34,6 +34,17 @@ describe('configStore custom pages', () => {
     expect(pages()).toEqual([{ id: 'ops', title: 'Operations', icon: 'Shield' }, lab]);
   });
 
+  it('updates slug and placement, and an explicit undefined parent moves back to top level', () => {
+    useConfigStore.getState().addCustomPage(ops);
+    useConfigStore.getState().updateCustomPage('ops', { slug: 'operations', parent: 'vpn' });
+    expect(pages()[0]).toEqual({ ...ops, slug: 'operations', parent: 'vpn' });
+    useConfigStore.getState().updateCustomPage('ops', { title: 'Ops 2' });
+    expect(pages()[0].parent).toBe('vpn');
+    useConfigStore.getState().updateCustomPage('ops', { parent: undefined });
+    expect(pages()[0]).toEqual({ ...ops, title: 'Ops 2', slug: 'operations' });
+    expect('parent' in pages()[0]).toBe(false);
+  });
+
   it('never changes the id on update', () => {
     useConfigStore.getState().addCustomPage(ops);
     useConfigStore.getState().updateCustomPage('ops', { id: 'hijack' } as never);

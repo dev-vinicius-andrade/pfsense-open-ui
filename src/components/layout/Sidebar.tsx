@@ -26,12 +26,23 @@ import { DEFAULT_NAV_ITEMS } from './navConfig';
 import { getIcon } from './iconRegistry';
 import { getPageById } from './pageRegistry';
 import { NewPageDialog } from '@/pages/custom/NewPageDialog';
+import { customPagePath } from '@/pages/custom/customPageRoutes';
 import type { CustomPage } from '@/config/schema';
 
 /** Stable module-level fallback so the store selector never allocates per render. */
 const EMPTY_CUSTOM_PAGES: CustomPage[] = [];
 
 export const DRAWER_WIDTH = 260;
+
+/**
+ * Collapsed icon rail: centre every item on the rail's axis, whatever the rail width
+ * (preset, density or custom sidebar width). Expanded mode keeps its own layout.
+ */
+function railListSx(collapsed: boolean) {
+  return collapsed
+    ? { display: 'flex', flexDirection: 'column', alignItems: 'center', px: 0 } as const
+    : {};
+}
 
 /**
  * Resolve nav items with config overrides applied.
@@ -181,6 +192,8 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
         justifyContent: collapsed ? 'center' : 'initial',
         borderLeft: isActive ? '4px solid' : '4px solid transparent',
         borderColor: isActive ? 'primary.main' : 'transparent',
+        // Rail: a matching transparent right border keeps the icon centred in the 40px button.
+        ...(collapsed ? { borderRight: '4px solid transparent', borderRightColor: 'transparent' } : {}),
         transition: 'background-color 150ms ease, transform 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease',
         '&:hover': {
           backgroundColor: 'action.hover',
@@ -316,20 +329,23 @@ function MyPagesSection({ showLabels, onNavigate, collapsed }: {
 
  return (
  <>
- <Box sx={{ px: 1, py: 0.5 }}>
+ <Box sx={{ px: collapsed ? 0 : 1, py: 0.5 }}>
  <SectionLabel visible={showLabels}>My Pages</SectionLabel>
  {customPages.length > 0 && (
- <List sx={{ py: 0.5 }}>
- {customPages.map((page) => (
+ <List sx={{ py: 0.5, ...railListSx(collapsed) }}>
+ {customPages.map((page) => {
+ const path = customPagePath(page);
+ return (
  <NavEntry
  key={`mypage-${page.id}`}
  label={page.title}
  iconKey={page.icon}
- isActive={location.pathname === `/p/${page.id}`}
- onClick={() => onNavigate(`/p/${page.id}`)}
+ isActive={location.pathname === path}
+ onClick={() => onNavigate(path)}
  collapsed={collapsed}
  />
- ))}
+ );
+ })}
  </List>
  )}
  {showLabels && (
@@ -351,7 +367,7 @@ function MyPagesSection({ showLabels, onNavigate, collapsed }: {
  )}
  </Box>
  <Divider sx={{ my: 1 }} />
- <NewPageDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onSaved={(page) => { useConfigStore.getState().addCustomPage(page); setDialogOpen(false); }} />
+ <NewPageDialog open={dialogOpen} onClose={() => setDialogOpen(false)} onSaved={() => setDialogOpen(false)} />
  </>
  );
 }
@@ -371,9 +387,11 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
     <>
       <Toolbar
         sx={{
-          justifyContent: 'space-between',
+          justifyContent: collapsed ? 'center' : 'space-between',
           minHeight: 56,
           pb: 1,
+          // Rail: centre the logo on the same axis as the nav icons
+          ...(collapsed ? { px: 0, '@media (min-width: 600px)': { px: 0 } } : {}),
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
@@ -391,7 +409,7 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
       {favoriteItems.length > 0 && (
         <>
           <SectionLabel visible={showLabels}>Favorites</SectionLabel>
-          <List sx={{ px: 1, py: 0.5 }}>
+          <List sx={{ px: 1, py: 0.5, ...railListSx(collapsed) }}>
             {favoriteItems.map((item) => (
               <NavEntry
                 key={`fav-${item.id}`}
@@ -411,7 +429,7 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
       {customItems.length > 0 && (
         <>
           <SectionLabel visible={showLabels}>Pinned Pages</SectionLabel>
-          <List sx={{ px: 1, py: 0.5 }}>
+          <List sx={{ px: 1, py: 0.5, ...railListSx(collapsed) }}>
             {customItems.map((item) => (
               <NavEntry
                 key={`custom-${item.id}`}
@@ -432,7 +450,7 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
 
       {/* Main navigation */}
       <SectionLabel visible={showLabels}>Navigation</SectionLabel>
-      <List sx={{ px: 1 }}>
+      <List sx={{ px: 1, ...railListSx(collapsed) }}>
         {resolvedNavItems.map((item) => (
           <NavEntry
             key={item.id}

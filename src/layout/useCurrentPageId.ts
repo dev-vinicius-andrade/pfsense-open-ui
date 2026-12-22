@@ -1,8 +1,12 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { customPageId } from './contracts';
+import { useConfigStore } from '@/stores/configStore';
+import { resolveCustomPagePath } from '@/pages/custom/customPageRoutes';
+import type { CustomPage } from '@/config/schema';
 
 const CUSTOM_PAGE_PATH = /^\/p\/([^/]+)\/?$/;
+const EMPTY_PAGES: CustomPage[] = [];
 
 /**
  * Maps URL path prefixes to page IDs used in the panel registry.
@@ -20,7 +24,10 @@ const PATH_TO_PAGE_ID: Record<string, string> = {
   '/interfaces/lagg': 'interfaces-lagg',
   '/interfaces/groups': 'interfaces-groups',
   '/interfaces/vips': 'interfaces-vips',
-  '/vpn': 'vpn',
+  '/vpn': 'vpn', // index only redirects to a tab; it has no panels of its own
+  '/vpn/wireguard': 'vpn-wireguard',
+  '/vpn/openvpn': 'vpn-openvpn',
+  '/vpn/ipsec': 'vpn-ipsec',
   '/services': 'services',
   '/services/dhcp-leases': 'dhcp-leases',
   '/services/dhcp-static-mappings': 'dhcp-static-mappings',
@@ -36,15 +43,16 @@ const PATH_TO_PAGE_ID: Record<string, string> = {
  */
 export function useCurrentPageId(): string | undefined {
   const location = useLocation();
+  const customPages = useConfigStore((state) => state.config.customPages ?? EMPTY_PAGES);
 
   return useMemo(() => {
     const pathname = location.pathname;
 
-    // User-created pages: /p/<id> → custom:<id>
-    const customMatch = CUSTOM_PAGE_PATH.exec(pathname);
-    if (customMatch) {
-      return customPageId(decodeURIComponent(customMatch[1]));
-    }
+    // User-created pages: /p/<slug>, /vpn/<slug>, /firewall/<slug> → custom:<id>
+    const customPage = resolveCustomPagePath(pathname, customPages);
+    if (customPage) return customPageId(customPage.id);
+    // An unknown /p/<slug> is a 404: no page to edit.
+    if (CUSTOM_PAGE_PATH.test(pathname)) return undefined;
 
     // Try exact match first
     if (PATH_TO_PAGE_ID[pathname]) {
@@ -64,5 +72,5 @@ export function useCurrentPageId(): string | undefined {
     }
 
     return undefined;
-  }, [location.pathname]);
+  }, [location.pathname, customPages]);
 }

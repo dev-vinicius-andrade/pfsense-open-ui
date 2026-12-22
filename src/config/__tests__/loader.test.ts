@@ -46,7 +46,8 @@ order = 1
     expect(config.theme.scheme).toBe('default-teal'); // schema default applied
     expect(config.layout.preset).toBe('enterprise');
     expect(config.layout.tabOrientation).toBe('top');
-    expect(config.dashboard.widgets).toEqual([{ id: 'system-stats', visible: true, order: 1 }]);
+    // The retired dashboard.widgets list is accepted and dropped, not rejected.
+    expect(config.dashboard).not.toHaveProperty('widgets');
     expect(config.defaults.landingPage).toBe('/dashboard');
   });
 

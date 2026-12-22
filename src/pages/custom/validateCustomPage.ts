@@ -1,34 +1,34 @@
-import { customPageSchema, type CustomPage } from '@/config/schema';
+import { customPageSchema, type CustomPageParent } from '@/config/schema';
 import { ICON_REGISTRY } from '@/components/layout/iconRegistry';
+import { validateSlug } from './customPageRoutes';
 
 export interface CustomPageDraft {
-  id: string;
   title: string;
+  slug: string;
   icon: string;
+  /** '' = top level. */
+  parent: CustomPageParent | '';
 }
 
 export type CustomPageErrors = Partial<Record<keyof CustomPageDraft, string>>;
 
+/** A validated draft: everything but the id, which the caller assigns (create) or keeps (edit). */
+export interface ValidCustomPage {
+  title: string;
+  slug: string;
+  icon: string;
+  parent?: CustomPageParent;
+}
+
 export type CustomPageValidation =
-  | { ok: true; page: CustomPage }
+  | { ok: true; page: ValidCustomPage }
   | { ok: false; errors: CustomPageErrors };
 
-export const ID_REQUIRED_MESSAGE = 'Id is required.';
-export const ID_FORMAT_MESSAGE =
-  'Use up to 48 lowercase letters, digits, "-" or "_", starting with a letter or digit.';
-export const DUPLICATE_ID_MESSAGE = 'A page with this id already exists.';
 export const TITLE_REQUIRED_MESSAGE = 'Title is required.';
 export const TITLE_LENGTH_MESSAGE = 'Title must be 64 characters or fewer.';
 export const ICON_MESSAGE = 'Pick an icon from the list.';
 
 const ICON_NAMES = Object.keys(ICON_REGISTRY);
-
-function idError(id: string, takenIds: readonly string[]): string | undefined {
-  if (id === '') return ID_REQUIRED_MESSAGE;
-  if (!customPageSchema.shape.id.safeParse(id).success) return ID_FORMAT_MESSAGE;
-  if (takenIds.includes(id)) return DUPLICATE_ID_MESSAGE;
-  return undefined;
-}
 
 function titleError(title: string): string | undefined {
   if (title === '') return TITLE_REQUIRED_MESSAGE;
@@ -41,17 +41,23 @@ function iconError(icon: string): string | undefined {
 }
 
 /**
- * Validates a page draft against customPageSchema and the ids already in use.
- * When renaming, `takenIds` must exclude the page being edited.
+ * Validates a page draft. `takenSlugs` are the effective slugs of the other pages (exclude the
+ * page being edited); `currentSlug` is the edited page's slug, which may always be kept.
  */
 export function validateCustomPage(
   draft: CustomPageDraft,
-  takenIds: readonly string[],
+  takenSlugs: readonly string[],
+  currentSlug?: string,
 ): CustomPageValidation {
-  const page: CustomPage = { id: draft.id.trim(), title: draft.title.trim(), icon: draft.icon };
+  const page: ValidCustomPage = {
+    title: draft.title.trim(),
+    slug: draft.slug.trim(),
+    icon: draft.icon,
+    ...(draft.parent ? { parent: draft.parent } : {}),
+  };
   const errors: CustomPageErrors = {
-    id: idError(page.id, takenIds),
     title: titleError(page.title),
+    slug: validateSlug(page.slug, takenSlugs, currentSlug),
     icon: iconError(page.icon),
   };
   const isValid = Object.values(errors).every((message) => message === undefined);

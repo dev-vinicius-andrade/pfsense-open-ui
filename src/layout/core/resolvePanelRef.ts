@@ -1,5 +1,6 @@
 import { TAB_CONTAINER_REF, type CatalogEntry, type GetPanelCatalog, type ResolveCatalogRef } from '../contracts';
 import { getAllRegisteredPageIds, getPanelsForPage } from '../panelRegistry';
+import { migrateLegacyPanelKey } from '../legacyPageIds';
 
 /** Split `<sourcePageId>:<panelId>` on the first ':' only. */
 export function splitPanelRef(ref: string): { sourcePageId: string; panelId: string } | undefined {
@@ -8,11 +9,18 @@ export function splitPanelRef(ref: string): { sourcePageId: string; panelId: str
   return { sourcePageId: ref.slice(0, separator), panelId: ref.slice(separator + 1) };
 }
 
-function localResolveCatalogRef(ref: string): CatalogEntry | undefined {
+function findInRegistry(ref: string): Omit<CatalogEntry, 'ref'> | undefined {
   const parts = splitPanelRef(ref);
   if (!parts) return undefined;
   const definition = getPanelsForPage(parts.sourcePageId).find((panel) => panel.id === parts.panelId);
-  return definition ? { ref, sourcePageId: parts.sourcePageId, definition } : undefined;
+  return definition ? { sourcePageId: parts.sourcePageId, definition } : undefined;
+}
+
+function localResolveCatalogRef(ref: string): CatalogEntry | undefined {
+  // A ref saved before its page was split (e.g. `vpn:wireguard`) resolves to the new page.
+  const legacy = migrateLegacyPanelKey(ref);
+  const found = findInRegistry(ref) ?? (legacy ? findInRegistry(legacy) : undefined);
+  return found ? { ref, ...found } : undefined;
 }
 
 function localGetPanelCatalog(): CatalogEntry[] {

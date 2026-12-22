@@ -49,6 +49,12 @@ import { GalleryTab } from './GalleryTab';
 import { ComponentDefaultsTab } from './ComponentDefaultsTab';
 import type { AppConfig, PanelDefaults } from '@/config/schema';
 import { defaultPanelDefaults } from '@/config/defaults';
+import { getPanelsForPage } from '@/layout/panelRegistry';
+import { loadPageLayout, savePageLayout, resetPageLayout } from '@/layout/layoutStorage';
+import { movePanel, orderPanels, setPanelVisible } from '@/layout/panelOrder';
+import type { PageLayout } from '@/layout/types';
+// Side-effect import: registers the dashboard panels listed in the Dashboard tab
+import '@/pages/dashboard/panels';
 
 const THEME_MODES = ['light', 'dark', 'auto'] as const;
 
@@ -238,37 +244,6 @@ export function SettingsPage() {
     [config.menu.customItems, updateMenu],
   );
 
-  const handleWidgetVisibility = useCallback(
-    (widgetId: string, visible: boolean) => {
-      const widgets = [...(config.dashboard.widgets ?? [])];
-      const existingIndex = widgets.findIndex((w) => w.id === widgetId);
-      if (existingIndex >= 0) {
-        widgets[existingIndex] = { ...widgets[existingIndex], visible };
-      } else {
-        widgets.push({ id: widgetId, visible, order: widgets.length });
-      }
-      updateMenu({}); // trigger re-render via store; actual update below
-      useConfigStore.setState((state) => ({
-        config: { ...state.config, dashboard: { ...state.config.dashboard, widgets } },
-      }));
-    },
-    [config.dashboard.widgets, updateMenu],
-  );
-
-  const handleMoveWidget = useCallback(
-    (index: number, direction: -1 | 1) => {
-      const widgets = [...(config.dashboard.widgets ?? [])];
-      const targetIndex = index + direction;
-      if (targetIndex < 0 || targetIndex >= widgets.length) return;
-      [widgets[index], widgets[targetIndex]] = [widgets[targetIndex], widgets[index]];
-      const reordered = widgets.map((w, i) => ({ ...w, order: i }));
-      useConfigStore.setState((state) => ({
-        config: { ...state.config, dashboard: { ...state.config.dashboard, widgets: reordered } },
-      }));
-    },
-    [config.dashboard.widgets],
-  );
-
   const navOrder = config.menu.order ?? DEFAULT_NAV_ITEMS.map((n) => n.id);
   const hiddenItems = config.menu.hidden ?? [];
   const favoriteItems = config.menu.favorites ?? [];
@@ -278,16 +253,6 @@ export function SettingsPage() {
   const customItemMap = new Map(customItems.map((item) => [item.id, item]));
 
   const pagesByCategory = getPagesByCategory();
-
-  const defaultWidgets = [
-    { id: 'system-status', label: 'System Status' },
-    { id: 'gateway-status', label: 'Gateway Status' },
-    { id: 'interface-traffic', label: 'Interface Traffic' },
-    { id: 'service-status', label: 'Service Status' },
-    { id: 'cpu-memory', label: 'CPU & Memory' },
-    { id: 'disk-usage', label: 'Disk Usage' },
-  ];
-  const dashboardWidgets = config.dashboard.widgets ?? defaultWidgets.map((w, i) => ({ ...w, visible: true, order: i }));
 
   // All page IDs available for favorites (top-level + sub-pages)
   const allFavoritablePages = PAGE_REGISTRY;
@@ -721,54 +686,7 @@ export function SettingsPage() {
     </Box>
   );
 
-  const renderDashboardTab = () => (
-    <Box sx={{ py: 3 }}>
-      <Typography variant="h6" gutterBottom>Widget Visibility & Order</Typography>
-      <List dense sx={{ maxWidth: 500 }}>
-        {dashboardWidgets
-          .sort((a, b) => a.order - b.order)
-          .map((widget, index) => {
-            const def = defaultWidgets.find((d) => d.id === widget.id);
-            return (
-              <ListItem
-                key={widget.id}
-                secondaryAction={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <IconButton
-                      size="small"
-                      onClick={() => handleMoveWidget(index, -1)}
-                      disabled={index === 0}
-                      aria-label={`Move ${def?.label ?? widget.id} up`}
-                    >
-                      <ArrowUpwardIcon fontSize="small" />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      onClick={() => handleMoveWidget(index, 1)}
-                      disabled={index === dashboardWidgets.length - 1}
-                      aria-label={`Move ${def?.label ?? widget.id} down`}
-                    >
-                      <ArrowDownwardIcon fontSize="small" />
-                    </IconButton>
-                    <Switch
-                      checked={widget.visible}
-                      onChange={(e) => handleWidgetVisibility(widget.id, e.target.checked)}
-                      size="small"
-                      aria-label={`Toggle ${def?.label ?? widget.id} visibility`}
-                    />
-                  </Box>
-                }
-              >
-                <ListItemIcon sx={{ minWidth: 32 }}>
-                  <DragIndicatorIcon fontSize="small" color="disabled" />
-                </ListItemIcon>
-                <ListItemText primary={def?.label ?? widget.id} />
-              </ListItem>
-            );
-          })}
-      </List>
-    </Box>
-  );
+  const renderDashboardTab = () => <DashboardPanelsTab />;
 
   const renderCustomWidgetsTab = () => (
     <Box sx={{ py: 3 }}>
@@ -841,6 +759,75 @@ export function SettingsPage() {
           </Button>
         </DialogActions>
       </Dialog>
+    </Box>
+  );
+}
+
+const DASHBOARD_PAGE_ID = 'dashboard';
+
+/** Visibility and order of the dashboard's real panels, written to its saved canvas layout. */
+function DashboardPanelsTab() {
+  const definitions = getPanelsForPage(DASHBOARD_PAGE_ID);
+  const [layout, setLayout] = useState(() => loadPageLayout(DASHBOARD_PAGE_ID, definitions));
+  const ordered = orderPanels(layout, definitions);
+
+  const apply = (next: PageLayout) => {
+    if (next === layout) return;
+    savePageLayout(next);
+    setLayout(next);
+  };
+
+  const handleReset = () => setLayout(resetPageLayout(DASHBOARD_PAGE_ID, definitions));
+
+  return (
+    <Box sx={{ py: 3 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1, maxWidth: 500 }}>
+        <Typography variant="h6">Panel Visibility & Order</Typography>
+        <Button size="small" onClick={handleReset}>Reset to default layout</Button>
+      </Box>
+      <List dense sx={{ maxWidth: 500 }}>
+        {ordered.map((panel, index) => {
+          const definition = definitions.find((d) => d.id === panel.id);
+          const label = definition?.title ?? panel.id;
+          return (
+            <ListItem
+              key={panel.id}
+              secondaryAction={
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <IconButton
+                    size="small"
+                    onClick={() => apply(movePanel(layout, definitions, panel.id, -1))}
+                    disabled={index === 0}
+                    aria-label={`Move ${label} up`}
+                  >
+                    <ArrowUpwardIcon fontSize="small" />
+                  </IconButton>
+                  <IconButton
+                    size="small"
+                    onClick={() => apply(movePanel(layout, definitions, panel.id, 1))}
+                    disabled={index === ordered.length - 1}
+                    aria-label={`Move ${label} down`}
+                  >
+                    <ArrowDownwardIcon fontSize="small" />
+                  </IconButton>
+                  <Switch
+                    checked={panel.visible}
+                    disabled={definition?.locked}
+                    onChange={(e) => apply(setPanelVisible(layout, definitions, panel.id, e.target.checked))}
+                    size="small"
+                    aria-label={`Toggle ${label} visibility`}
+                  />
+                </Box>
+              }
+            >
+              <ListItemIcon sx={{ minWidth: 32 }}>
+                <DragIndicatorIcon fontSize="small" color="disabled" />
+              </ListItemIcon>
+              <ListItemText primary={label} secondary={definition?.description} />
+            </ListItem>
+          );
+        })}
+      </List>
     </Box>
   );
 }

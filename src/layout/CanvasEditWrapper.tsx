@@ -6,6 +6,7 @@ import { GridOverlay } from './GridOverlay';
 import { PanelStyleEditor } from './PanelStyleEditor';
 import { globalDefaultsKey } from './globalComponentDefaults';
 import { listCopySources } from './copyComponentConfig';
+import { EDIT_CANVAS_MOBILE_BREAKPOINT } from './editModeLayout';
 import { useConfigStore } from '@/stores/configStore';
 import type { ResolvedPanel } from './usePagePanels';
 import type { PageLayout, PanelLayout } from './types';
@@ -15,9 +16,11 @@ interface CanvasEditWrapperProps {
   pageLayout: PageLayout;
   onLayoutChange: (updatedPanels: ResolvedPanel[]) => void;
   containerWidth: number;
+  /** Selected panel (its style editor is open); owned by LayoutBuilder so it can reserve room for the editor. */
+  selectedPanelId: string | null;
+  onSelectPanel: (panelId: string | null) => void;
 }
 
-const MOBILE_BREAKPOINT = 768;
 const CANVAS_PADDING_BOTTOM = 48;
 
 type DragMode = 'move' | 'resize-e' | 'resize-s' | 'resize-se';
@@ -72,13 +75,14 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
   pageLayout,
   onLayoutChange,
   containerWidth,
+  selectedPanelId,
+  onSelectPanel,
 }: CanvasEditWrapperProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const globalDefaults = useConfigStore((s) => s.config.layout.componentConfigs);
   const setComponentDefaults = useConfigStore((s) => s.setComponentDefaults);
 
-  const [selectedPanelId, setSelectedPanelId] = useState<string | null>(null);
   const [draggingPanelId, setDraggingPanelId] = useState<string | null>(null);
   const [localPositions, setLocalPositions] = useState<Record<string, { x: number; y: number; width: number; height: number }>>({});
 
@@ -127,9 +131,9 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
 
   const handlePanelSelect = useCallback(
     (panelId: string) => {
-      setSelectedPanelId(panelId);
+      onSelectPanel(panelId);
     },
-    [],
+    [onSelectPanel],
   );
 
   const handlePointerDown = useCallback(
@@ -157,14 +161,14 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
       };
 
       setDraggingPanelId(panelId);
-      setSelectedPanelId(panelId);
+      onSelectPanel(panelId);
       document.body.style.cursor = mode === 'move' ? 'grabbing' : mode === 'resize-e' ? 'ew-resize' : mode === 'resize-s' ? 'ns-resize' : 'se-resize';
       document.body.style.userSelect = 'none';
 
       // Capture pointer for smooth tracking outside element bounds
       (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     },
-    [resolvedPanels, getEffectivePosition],
+    [resolvedPanels, getEffectivePosition, onSelectPanel],
   );
 
   const handlePointerMove = useCallback(
@@ -321,7 +325,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
   // Compute max z-index for selected/dragged panel elevation
   const maxZIndex = Math.max(0, ...visiblePanels.map((p) => p.layout.zIndex ?? 0));
 
-  if (isMobile || containerWidth < MOBILE_BREAKPOINT) {
+  if (isMobile || containerWidth < EDIT_CANVAS_MOBILE_BREAKPOINT) {
     const sortedPanels = [...visiblePanels].sort((a, b) => a.layout.y - b.layout.y);
     return (
       <Box
@@ -335,7 +339,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
         }}
       >
         {sortedPanels.map(({ definition, layout }) => (
-          <Box key={definition.id} sx={{ width: '100%' }}>
+          <Box key={definition.id} data-layout-panel-id={definition.id} sx={{ width: '100%' }}>
             <PanelWrapper
               definition={definition}
               layout={layout}
@@ -378,6 +382,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
         return (
           <Box
             key={definition.id}
+            data-layout-panel-id={definition.id}
             sx={{
               position: 'absolute',
               left: 0,
@@ -410,6 +415,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
                 height: pos.height,
               }}
               isEditMode={true}
+              selected={isSelected}
               onPanelLayoutChange={handlePanelLayoutChange}
             />
 
@@ -478,7 +484,8 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
 
       {/* Viewport-fixed style editor — independent from any panel */}
       {selectedPanelId && (() => {
-        const selectedPanel = resolvedPanels.find((p) => p.definition.id === selectedPanelId);
+        // A hidden panel has no editor (LayoutBuilder reserves no room for it either).
+        const selectedPanel = visiblePanels.find((p) => p.definition.id === selectedPanelId);
         if (!selectedPanel) return null;
         const defaultsKey = globalDefaultsKey(selectedPanel.definition);
         const globalForPanel = globalDefaults?.[defaultsKey];
@@ -499,7 +506,7 @@ export const CanvasEditWrapper = React.memo(function CanvasEditWrapper({
             onComponentConfigChange={handleComponentConfigChange}
             copySources={copySources}
             onCopyFrom={(src) => handleComponentConfigChange(selectedPanel.definition.id, src.values)}
-            onClose={() => setSelectedPanelId(null)}
+            onClose={() => onSelectPanel(null)}
           />
         );
       })()}

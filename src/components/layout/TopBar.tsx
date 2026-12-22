@@ -1,4 +1,4 @@
-import { AppBar, Toolbar, IconButton, Typography, Box, Menu, MenuItem, useMediaQuery, useTheme } from '@mui/material';
+import { AppBar, Toolbar, IconButton, Button, Tooltip, Typography, Box, Menu, MenuItem, useMediaQuery, useTheme } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import Brightness4Icon from '@mui/icons-material/Brightness4';
@@ -101,15 +101,30 @@ export function TopBar({ onSearchClick }: TopBarProps) {
             )}
           </Box>
 
-          {canEditLayout && (
-            <IconButton
+          {canEditLayout && isMobile && (
+            <Tooltip title={layoutEditMode ? 'Done customizing' : 'Customize this page'}>
+              <IconButton
+                color={layoutEditMode ? 'primary' : 'inherit'}
+                aria-label={layoutEditMode ? 'done customizing page layout' : 'customize page layout'}
+                onClick={toggleLayoutEditMode}
+              >
+                {layoutEditMode ? <CheckIcon /> : <EditIcon />}
+              </IconButton>
+            </Tooltip>
+          )}
+
+          {canEditLayout && !isMobile && (
+            <Button
+              size="small"
               color={layoutEditMode ? 'primary' : 'inherit'}
-              aria-label={layoutEditMode ? 'exit layout edit mode' : 'enter layout edit mode'}
+              variant={layoutEditMode ? 'contained' : 'outlined'}
+              startIcon={layoutEditMode ? <CheckIcon /> : <EditIcon />}
+              aria-label={layoutEditMode ? 'done customizing page layout' : 'customize page layout'}
               onClick={toggleLayoutEditMode}
-              title={layoutEditMode ? 'Exit Edit Mode' : 'Edit Layout'}
+              sx={{ paddingInline: 1.5, whiteSpace: 'nowrap' }}
             >
-              {layoutEditMode ? <CheckIcon /> : <EditIcon />}
-            </IconButton>
+              {layoutEditMode ? 'Done' : 'Customize'}
+            </Button>
           )}
 
           {/* Terminal toggle: hidden on mobile */}

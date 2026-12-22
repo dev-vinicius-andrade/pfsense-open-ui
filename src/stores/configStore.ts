@@ -42,7 +42,10 @@ interface ConfigState {
   saveTemplateAsWidget: (template: CustomPanelTemplate) => void;
   /** Appends a page; ignored when a page with the same id already exists. */
   addCustomPage: (page: CustomPage) => void;
-  /** Updates title/icon of a page. The id is immutable. */
+  /**
+   * Updates title, icon, URL slug or placement of a page. The id (and so its stored layout key)
+   * is immutable; pass `parent: undefined` to move a page back to top level.
+   */
   updateCustomPage: (id: string, updates: Partial<Omit<CustomPage, 'id'>>) => void;
   /** Removes a page and its stored layout. */
   removeCustomPage: (id: string) => void;
@@ -186,9 +189,14 @@ export const useConfigStore = create<ConfigState>()(
         set((state) => ({
           config: {
             ...state.config,
-            customPages: (state.config.customPages ?? []).map((p) =>
-              p.id === id ? { ...p, ...updates, id: p.id } : p,
-            ),
+            customPages: (state.config.customPages ?? []).map((p) => {
+              if (p.id !== id) return p;
+              const next: CustomPage = { ...p, ...updates, id: p.id };
+              // An explicit `parent: undefined` moves the page back to top level.
+              if (next.parent === undefined) delete next.parent;
+              if (next.slug === undefined) delete next.slug;
+              return next;
+            }),
           },
         })),
       removeCustomPage: (id) => {

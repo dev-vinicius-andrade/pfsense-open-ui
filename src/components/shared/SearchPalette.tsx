@@ -16,6 +16,10 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import * as MuiIcons from '@mui/icons-material';
 import { PAGE_REGISTRY, type PageEntry } from '@/components/layout/pageRegistry';
+import { useConfigStore } from '@/stores/configStore';
+import { customPageId } from '@/layout/contracts';
+import { CUSTOM_PAGE_PARENT_LABELS, customPagePath } from '@/pages/custom/customPageRoutes';
+import type { CustomPage } from '@/config/schema';
 
 interface SearchItem {
   id: string;
@@ -54,14 +58,30 @@ function buildSearchIndex(): SearchItem[] {
 }
 
 const SEARCH_INDEX = buildSearchIndex();
+const EMPTY_PAGES: CustomPage[] = [];
 
-function getRecentSearches(): SearchItem[] {
+/** User-created pages, listed with their URL so a page can be found by its address too. */
+function customPageItems(pages: readonly CustomPage[]): SearchItem[] {
+  return pages.map((page) => {
+    const path = customPagePath(page);
+    return {
+      id: customPageId(page.id),
+      label: page.title,
+      path,
+      icon: page.icon,
+      category: 'My pages',
+      description: page.parent ? `${CUSTOM_PAGE_PARENT_LABELS[page.parent]} · ${path}` : path,
+    };
+  });
+}
+
+function getRecentSearches(index: readonly SearchItem[]): SearchItem[] {
   try {
     const raw = sessionStorage.getItem(RECENT_SEARCHES_KEY);
     if (!raw) return [];
     const ids: string[] = JSON.parse(raw);
     return ids
-      .map((id) => SEARCH_INDEX.find((item) => item.id === id))
+      .map((id) => index.find((item) => item.id === id))
       .filter((item): item is SearchItem => item !== undefined);
   } catch {
     return [];
@@ -80,10 +100,10 @@ function addRecentSearch(id: string): void {
   }
 }
 
-function filterItems(query: string): SearchItem[] {
+function filterItems(query: string, index: readonly SearchItem[]): SearchItem[] {
   if (!query.trim()) return [];
   const lower = query.toLowerCase().trim();
-  return SEARCH_INDEX.filter(
+  return index.filter(
     (item) =>
       item.label.toLowerCase().includes(lower) ||
       item.category.toLowerCase().includes(lower) ||
@@ -140,8 +160,10 @@ export function SearchPalette({ open, onClose }: SearchPaletteProps) {
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
-  const results = useMemo(() => filterItems(debouncedQuery), [debouncedQuery]);
-  const recentSearches = useMemo(() => getRecentSearches(), [open]) // oxlint-disable-line react-hooks/exhaustive-deps -- re-read on every open;
+  const customPages = useConfigStore((state) => state.config.customPages ?? EMPTY_PAGES);
+  const searchIndex = useMemo(() => [...customPageItems(customPages), ...SEARCH_INDEX], [customPages]);
+  const results = useMemo(() => filterItems(debouncedQuery, searchIndex), [debouncedQuery, searchIndex]);
+  const recentSearches = useMemo(() => getRecentSearches(searchIndex), [open, searchIndex]) // oxlint-disable-line react-hooks/exhaustive-deps -- re-read on every open;
 
   const displayItems = debouncedQuery.trim() ? results : recentSearches;
 

@@ -4,6 +4,7 @@ import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useConfigStore } from '@/stores/configStore';
+import { isLayoutViewsStorageKey } from '@/layout/layoutViews';
 
 const LAYOUT_PREFIX = 'pfsense-layout-';
 
@@ -12,7 +13,8 @@ function readStoredLayouts(): Record<string, unknown> {
   const layouts: Record<string, unknown> = {};
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (!key?.startsWith(LAYOUT_PREFIX)) continue;
+    // Saved views share the prefix but are not page layouts.
+    if (!key?.startsWith(LAYOUT_PREFIX) || isLayoutViewsStorageKey(key)) continue;
     try {
       layouts[key.slice(LAYOUT_PREFIX.length)] = JSON.parse(localStorage.getItem(key) ?? 'null');
     } catch {

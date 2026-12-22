@@ -40,7 +40,14 @@ webConfigurator. Consumes the pfSense REST API v2
 - **All page panels wired** to consume their resolved config (every file in
   `src/pages/*/panels/*.tsx` calls `resolveComponentConfig`).
 - Custom pages: user-created pages with sidebar integration
-  (`src/pages/custom/`, `configStore.customPages`).
+  (`src/pages/custom/`, `configStore.customPages`). Each page has a
+  user-chosen URL slug (`/p/<slug>`) and optional placement under VPN (extra
+  tab, `/vpn/<slug>`) or Firewall (sub-page, `/firewall/<slug>`); edit/delete
+  via "Edit page". No data migration: `id` stays the layout key
+  (`custom:<id>`), `slug`/`parent` are optional, and a page without a slug is
+  served at its id. Slug rules and path resolution:
+  `src/pages/custom/customPageRoutes.ts`. NAT, Services, Monitoring, System
+  and Interfaces use internal `/*` routing, so they cannot hold custom pages yet.
 - Layout packs: export/import + community gallery UI
   (`src/packs/`, `src/pages/settings/PacksTab.tsx`, `GalleryTab.tsx`).
 - Custom themes: guided palette overrides
@@ -295,3 +302,14 @@ npm run lint         # oxlint
 - `src/health/` evaluates gateways, services, memory and disk into one verdict (`evaluateHealth`). CPU is intentionally not a rule: the real API reports ~100% on an idle box. The header chip (`HealthChip`) and the dashboard `health` panel both read it through `useSystemHealth` (same query keys as the panels, no extra requests).
 - Saved layouts beat defaults, so new defaults never reached existing users. `src/layout/layoutDefaultsVersion.ts` holds a per-page defaults version; `LayoutBuilder` shows "Use new layout / Keep mine" when a saved layout is older. Bump the page's number when its default layout changes.
 - Next (release 2, from the 2026-12-21 critique): labelled Customize entry, add-widget gallery, docked inspector with draft/undo, saved dashboards. Widget list in Settings > Dashboard still does not match the real panels (F6).
+
+## Customisation release 2 (2026-12-21)
+
+- CPU on the real API is derived from the 1-minute load average / `cpu_count` (the API's own `cpu_usage` reads ~100% idle). Not a health rule (spiky).
+- Customize button (header), labelled edit toolbar (Arrange group, Add widget, Undo/Redo/Cancel/Done), docked inspector, edit sessions are drafts (`useEditHistory`, Ctrl+Z).
+- Add-widget gallery lists panels of the current page only. **Gap:** custom widgets from Settings > Custom Widgets render nowhere (their caller was deleted with the old dashboard) and panels have a single instance per id, so "add a second copy"/"place a custom widget" needs an instance system. Next big item.
+- Views: named layouts per page (`layoutViews.ts`, Views menu above the canvas).
+- Settings > Dashboard lists the real panels (`panelOrder.ts`); `dashboard.widgets` config key removed (old values still parse).
+- VPN is route-backed tabs (/vpn/wireguard|openvpn|ipsec, page ids `vpn-<tab>`). NAT is NOT route-backed (one canvas for nat/*).
+- Custom pages: user-chosen slug (/p/<slug>), optional placement under VPN or Firewall. Service tiles link to their page (`serviceRoutes.ts`).
+- Sidebar rail icons centred; enterprise preset no longer offsets content twice (rail is `fixed`, content margin = collapsed width, hover overlays).

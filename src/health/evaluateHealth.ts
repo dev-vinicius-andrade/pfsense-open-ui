@@ -33,8 +33,8 @@ export const DISK_CRIT = 95;
 
 /**
  * Decide the overall verdict from the raw status feeds. CPU is deliberately not
- * a rule: the pfSense REST API reports `cpu_usage` as 100% on an idle box, so a
- * CPU threshold would raise a false alarm on every real appliance.
+ * a rule: it is derived from a 1-minute load average, which spikes briefly and
+ * would flap the verdict. It is shown on the dashboard, not judged here.
  */
 export function evaluateHealth({ system, gateways, services }: HealthInput): HealthSummary {
   const issues: HealthIssue[] = [];

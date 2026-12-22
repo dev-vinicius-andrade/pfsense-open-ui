@@ -1,18 +1,17 @@
 import { Breadcrumbs as MuiBreadcrumbs, Link, Typography } from '@mui/material';
 import { Link as RouterLink, useMatches } from 'react-router-dom';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import { useConfigStore } from '@/stores/configStore';
+import type { CustomPage } from '@/config/schema';
+import { buildBreadcrumbs } from './breadcrumbTrail';
 
-interface RouteMatch {
-  handle?: {
-    breadcrumb?: string;
-  };
-  pathname: string;
-}
+const EMPTY_PAGES: CustomPage[] = [];
 
 export function Breadcrumbs() {
-  const matches = useMatches() as RouteMatch[];
+  const matches = useMatches();
+  const customPages = useConfigStore((state) => state.config.customPages ?? EMPTY_PAGES);
 
-  const crumbs = matches.filter((match) => match.handle?.breadcrumb);
+  const crumbs = buildBreadcrumbs(matches, customPages);
 
   if (crumbs.length <= 1) {
     return null;
@@ -24,32 +23,43 @@ export function Breadcrumbs() {
       aria-label="breadcrumb"
       sx={{ mb: 2 }}
     >
-      {crumbs.map((match, index) => {
-        const label = match.handle?.breadcrumb ?? '';
+      {crumbs.map((crumb, index) => {
         const isLast = index === crumbs.length - 1;
 
         if (isLast) {
           return (
             <Typography
-              key={match.pathname}
+              key={crumb.key}
               variant="body2"
               color="text.secondary"
             >
-              {label}
+              {crumb.label}
+            </Typography>
+          );
+        }
+
+        if (crumb.to === undefined) {
+          return (
+            <Typography
+              key={crumb.key}
+              color="text.secondary"
+              sx={{ opacity: 0.7, fontSize: '0.8rem' }}
+            >
+              {crumb.label}
             </Typography>
           );
         }
 
         return (
           <Link
-            key={match.pathname}
+            key={crumb.key}
             component={RouterLink}
-            to={match.pathname}
+            to={crumb.to}
             underline="hover"
             color="text.secondary"
             sx={{ opacity: 0.7, fontSize: '0.8rem' }}
           >
-            {label}
+            {crumb.label}
           </Link>
         );
       })}

@@ -227,6 +227,49 @@ describe('applyPack merge vs replace', () => {
     expect(pages.find((p) => p.id === 'my-page')).toBeDefined();
   });
 
+  it('keeps slug and placement through a pack, renaming a colliding URL on merge', () => {
+    useConfigStore.setState((state) => ({
+      config: {
+        ...state.config,
+        customPages: [{ id: 'mine', title: 'Mine', icon: 'Dashboard', slug: 'tunnels' }],
+      },
+    }));
+    const text = `
+[pack]
+formatVersion = ${PACK_FORMAT_VERSION}
+name = "Slugs"
+
+[layouts]
+
+[[customPages]]
+id = "vpn-page"
+title = "Tunnels"
+icon = "Shield"
+slug = "tunnels"
+parent = "vpn"
+
+[[customPages]]
+id = "legacy"
+title = "Legacy"
+icon = "Dashboard"
+`;
+    const parsed = parsePack(text);
+    expect(parsed.ok).toBe(true);
+    applyPack(parsed.pack!, 'merge');
+    const pages = useConfigStore.getState().config.customPages ?? [];
+    expect(pages).toEqual([
+      { id: 'mine', title: 'Mine', icon: 'Dashboard', slug: 'tunnels' },
+      { id: 'vpn-page', title: 'Tunnels', icon: 'Shield', slug: 'tunnels-2', parent: 'vpn' },
+      { id: 'legacy', title: 'Legacy', icon: 'Dashboard' },
+    ]);
+  });
+
+  it('rejects a pack page with an invalid slug or unsupported placement', () => {
+    const base = `[pack]\nformatVersion = ${PACK_FORMAT_VERSION}\nname = "Bad"\n\n[layouts]\n\n[[customPages]]\nid = "x"\ntitle = "X"\nicon = "Dashboard"\n`;
+    expect(parsePack(`${base}slug = "Not Valid"\n`).ok).toBe(false);
+    expect(parsePack(`${base}parent = "nat"\n`).ok).toBe(false);
+  });
+
   it('replace mode replaces custom pages entirely', () => {
     useConfigStore.setState((state) => ({
       config: {

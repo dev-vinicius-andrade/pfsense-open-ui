@@ -34,6 +34,8 @@ interface PanelWrapperProps {
   definition: PanelDefinition;
   layout: PanelLayout;
   isEditMode: boolean;
+  /** Panel is selected in edit mode (its style editor is open). A change closes the settings menu. */
+  selected?: boolean;
   /** Page-level canvas layout for snap grid size during resize */
   pageLayout?: PageLayout;
   /** Callback when per-panel layout changes (resize presets, lock, etc.) */
@@ -75,6 +77,11 @@ function snapToGrid(value: number, gridSize: number): number {
   return Math.round(value / gridSize) * gridSize;
 }
 
+/** Header buttons must not start a canvas drag or select the panel (which opens the style editor). */
+function stopPointer(e: React.PointerEvent) {
+  e.stopPropagation();
+}
+
 function PanelSkeletonFallback() {
   return (
     // Kept to one line: content-fit only ever grows a panel, so a tall placeholder
@@ -89,6 +96,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   definition,
   layout,
   isEditMode,
+  selected = false,
   pageLayout,
   onPanelLayoutChange,
 }: PanelWrapperProps) {
@@ -97,6 +105,14 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   const [activeResize, setActiveResize] = useState<ResizeDirection | null>(null);
   const resizeStateRef = useRef<ResizeState | null>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // Close the settings menu whenever the selection (and so the style editor) changes,
+  // so the menu never stays open on top of the editor.
+  const [prevSelected, setPrevSelected] = useState(selected);
+  if (prevSelected !== selected) {
+    setPrevSelected(selected);
+    setMenuAnchor(null);
+  }
 
   const handleMenuOpen = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
     e.stopPropagation();
@@ -329,6 +345,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
               <Tooltip title={isLocked ? 'Unlock panel' : 'Lock panel'}>
                 <IconButton
                   size="small"
+                  onPointerDown={stopPointer}
                   onClick={(e) => {
                     e.stopPropagation();
                     if (!isDefLocked) handleToggleLock();
@@ -347,6 +364,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
               <Tooltip title="Panel settings">
                 <IconButton
                   size="small"
+                  onPointerDown={stopPointer}
                   onClick={handleMenuOpen}
                   aria-label="panel settings"
                   aria-controls={menuAnchor ? 'panel-settings-menu' : undefined}
@@ -360,6 +378,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
                 <Tooltip title="Hide panel">
                   <IconButton
                     size="small"
+                    onPointerDown={stopPointer}
                     onClick={(e) => {
                       e.stopPropagation();
                       onPanelLayoutChange?.(definition.id, { visible: false });
@@ -377,6 +396,14 @@ export const PanelWrapper = React.memo(function PanelWrapper({
                 open={Boolean(menuAnchor)}
                 onClose={handleMenuClose}
                 onClick={(e) => e.stopPropagation()}
+                // React events bubble out of the portal: without this, pressing a menu item or the
+                // backdrop would select the panel and open the style editor under the menu.
+                onPointerDown={stopPointer}
+                // Open towards the left, away from the docked style editor on the right.
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                // Above the floating edit toolbar (tooltip + 1), which would otherwise cover the lower items.
+                sx={{ zIndex: (t) => t.zIndex.tooltip + 2 }}
                 slotProps={{ paper: { sx: { minWidth: 180 } } }}
               >
                 <MenuItem disabled>
