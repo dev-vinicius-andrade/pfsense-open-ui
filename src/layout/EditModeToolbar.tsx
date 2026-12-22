@@ -28,6 +28,7 @@ import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
 import { useUiStore } from '@/stores/uiStore';
 import { EDIT_HINT_TEXT, dismissEditHint, isEditHintDismissed } from './editHint';
+import { touchTargetsSx } from './touchTargets';
 
 interface EditModeToolbarProps {
   onUndo: () => void;
@@ -140,6 +141,7 @@ export function EditModeToolbar({
           border: '1px solid',
           borderColor: 'primary.main',
           boxShadow: '0 8px 32px rgba(0,0,0,0.3)',
+          ...touchTargetsSx(theme),
         }}
       >
         {showHint && (

@@ -8,7 +8,6 @@ import {
   Button,
   Chip,
   IconButton,
-  Paper,
   Skeleton,
   Switch,
   Table,
@@ -22,7 +21,11 @@ import {
   useMediaQuery,
   useTheme,
 } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import BlockIcon from '@mui/icons-material/Block';
+import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DeleteIcon from '@mui/icons-material/Delete';
+import RuleIcon from '@mui/icons-material/Rule';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import EditIcon from '@mui/icons-material/Edit';
 import {
@@ -42,7 +45,6 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { EmptyState } from '@/components/shared/EmptyState';
 import { getErrorMessage } from '@/utils/errorMessage';
 import {
   fetchFirewallRules,
@@ -66,6 +68,23 @@ const actionColorMap: Record<string, 'success' | 'error' | 'warning'> = {
   block: 'error',
   reject: 'warning',
 };
+
+// --- Column widths ---
+// Fixed table layout: these columns keep their width, the rest (source, destination,
+// description) share what is left, so the table never scrolls sideways at 1280px.
+const COL = {
+  handle: 40,
+  status: 136,
+  action: 84,
+  protocol: 84,
+  port: 96,
+  gateway: 120,
+  schedule: 120,
+  actions: 84,
+} as const;
+
+// Text in a fixed-width cell: one line, ellipsis, full value on hover.
+const cellText = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } as const;
 
 // --- Helper Functions ---
 
@@ -121,19 +140,30 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, con
     <TableRow ref={setNodeRef} style={style} {...attributes}>
       {/* Drag handle: hidden on mobile */}
       {!isMobile && (
-        <TableCell sx={{ width: 48 }}>
+        <TableCell sx={{ px: 0.5 }}>
           <IconButton size="small" {...listeners} aria-label="Drag to reorder">
             <DragIndicatorIcon fontSize="small" />
           </IconButton>
         </TableCell>
       )}
-      <TableCell sx={{ width: 64 }}>
-        <Switch
-          checked={rule.enabled}
-          onChange={() => onToggle(rule)}
-          size="small"
-          aria-label={`Toggle rule ${rule.id}`}
-        />
+      <TableCell>
+        {/* Status reads as icon + text, not colour alone; the switch toggles it. */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+          <Switch
+            checked={rule.enabled}
+            onChange={() => onToggle(rule)}
+            size="small"
+            aria-label={`Toggle rule ${rule.id}`}
+          />
+          {rule.enabled ? (
+            <CheckCircleIcon fontSize="inherit" color="success" aria-hidden />
+          ) : (
+            <BlockIcon fontSize="inherit" color="disabled" aria-hidden />
+          )}
+          <Typography variant="body2" component="span" color={rule.enabled ? 'text.primary' : 'text.secondary'}>
+            {rule.enabled ? 'Enabled' : 'Disabled'}
+          </Typography>
+        </Box>
       </TableCell>
       <TableCell>
         <Chip
@@ -146,14 +176,18 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, con
       {config.showProtocol && <TableCell>{rule.protocol.toUpperCase()}</TableCell>}
       {config.showSource && (
         <TableCell>
-          <Typography variant="body2" noWrap sx={{ maxWidth: isMobile ? 100 : 150 }}>
+          <Typography variant="body2" sx={cellText} title={formatAddress(rule.source_type, rule.source_address)}>
             {formatAddress(rule.source_type, rule.source_address)}
           </Typography>
         </TableCell>
       )}
       {config.showDestination && (
         <TableCell>
-          <Typography variant="body2" noWrap sx={{ maxWidth: isMobile ? 100 : 150 }}>
+          <Typography
+            variant="body2"
+            sx={cellText}
+            title={formatAddress(rule.destination_type, rule.destination_address)}
+          >
             {formatAddress(rule.destination_type, rule.destination_address)}
           </Typography>
         </TableCell>
@@ -167,7 +201,7 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, con
       {/* Description: hidden on mobile, also gated by config */}
       {!isMobile && config.showDescription && (
         <TableCell>
-          <Typography variant="body2" noWrap sx={{ maxWidth: 200 }} title={rule.description}>
+          <Typography variant="body2" sx={cellText} title={rule.description}>
             {rule.description || '-'}
           </Typography>
         </TableCell>
@@ -207,7 +241,7 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const [searchParams] = useSearchParams();
-  const { setHasPendingChanges, handleEdit, setDeleteTarget } = useFirewallRuleContext();
+  const { setHasPendingChanges, handleEdit, handleCreate, setDeleteTarget } = useFirewallRuleContext();
 
   const definition = FIREWALL_PANELS.find((p) => p.id === panelId);
   const resolved = definition && layout
@@ -348,66 +382,88 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
 
   if (isLoading) {
     return (
-      <Paper sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
-        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
-          {[...Array(5)].map((_, i) => (
-            <Skeleton key={i} height={48} sx={{ mb: 1, width: '100%' }} />
-          ))}
-        </Box>
-      </Paper>
+      <Box sx={{ p: 1.5 }} data-panel-id={panelId}>
+        {[...Array(5)].map((_, i) => (
+          <Skeleton key={i} height={32} sx={{ width: '100%' }} />
+        ))}
+      </Box>
     );
   }
 
   if (isError) {
     return (
-      <Paper sx={{ p: 4, textAlign: 'center', height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
-        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column' }}>
-          <Typography color="error" sx={{ mb: 2 }}>
-            Failed to load firewall rules:{' '}
-            {error instanceof Error ? error.message : 'Unknown error'}
-          </Typography>
-          <Button variant="outlined" onClick={() => refetch()}>
-            Retry
-          </Button>
-        </Box>
-      </Paper>
+      <Box sx={{ p: 3, textAlign: 'center' }} data-panel-id={panelId}>
+        <Typography color="error" sx={{ mb: 2 }}>
+          Failed to load firewall rules:{' '}
+          {error instanceof Error ? error.message : 'Unknown error'}
+        </Typography>
+        <Button variant="outlined" onClick={() => refetch()}>
+          Retry
+        </Button>
+      </Box>
     );
   }
 
   if (filteredRules.length === 0) {
+    const tabLabel =
+      activeTabKey === FLOATING_TAB_KEY
+        ? null
+        : (interfacesData?.find((i) => i.id === activeTabKey)?.descr || activeTabKey || null);
     return (
-      <Paper sx={{ height: '100%', display: 'flex', flexDirection: 'column' }} data-panel-id={panelId}>
-        <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <EmptyState message="No firewall rules configured for this interface. Add a rule to get started." />
-        </Box>
-      </Paper>
+      <Box
+        data-panel-id={panelId}
+        sx={{ py: 4, px: 2, display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 1 }}
+      >
+        <RuleIcon sx={{ fontSize: 40, color: 'text.secondary', opacity: 0.6 }} aria-hidden />
+        <Typography variant="subtitle1" component="p" sx={{ fontWeight: 600 }}>
+          {tabLabel ? `No rules on ${tabLabel}` : 'No floating rules'}
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>
+          {tabLabel
+            ? 'This interface has no firewall rules yet. Add a rule to pass or block traffic on it.'
+            : 'There are no floating rules yet. Add one to match traffic on several interfaces.'}
+        </Typography>
+        <Button variant="contained" size="small" startIcon={<AddIcon />} onClick={handleCreate} sx={{ mt: 1 }}>
+          Add Rule
+        </Button>
+      </Box>
     );
   }
 
   return (
-    <Box data-panel-id={panelId} sx={{ height: '100%' }}>
-      <TableContainer component={Paper} sx={{ height: '100%', overflow: 'auto' }}>
+    <Box data-panel-id={panelId}>
+      {/* No inner card or own scroller: the panel content scrolls, so the sticky header sticks to
+          the panel top and content-fit can grow the panel to its rules. */}
+      <TableContainer sx={{ overflow: 'visible' }}>
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={filteredRules.map((r) => r.id)} strategy={verticalListSortingStrategy}>
-            <Table size={config.compactMode ? 'small' : 'medium'} stickyHeader>
+            <Table
+              size={config.compactMode ? 'small' : 'medium'}
+              stickyHeader
+              sx={{ tableLayout: 'fixed', width: '100%' }}
+            >
               <TableHead>
                 <TableRow>
                   {/* Drag handle: hidden on mobile (no drag reorder on touch) */}
-                  {!isMobile && <TableCell sx={{ width: 48 }} />}
-                  <TableCell sx={{ width: 64 }}>On</TableCell>
-                  <TableCell>Action</TableCell>
-                  {config.showProtocol && <TableCell>Protocol</TableCell>}
+                  {!isMobile && <TableCell sx={{ width: COL.handle, px: 0.5 }} aria-label="Order" />}
+                  <TableCell sx={{ width: COL.status }}>Status</TableCell>
+                  <TableCell sx={{ width: COL.action }}>Action</TableCell>
+                  {config.showProtocol && <TableCell sx={{ width: COL.protocol }}>Protocol</TableCell>}
                   {config.showSource && <TableCell>Source</TableCell>}
                   {config.showDestination && <TableCell>Destination</TableCell>}
                   {/* Port: hidden on mobile, also gated by config */}
-                  {!isMobile && config.showPort && <TableCell>Port</TableCell>}
+                  {!isMobile && config.showPort && <TableCell sx={{ width: COL.port }}>Port</TableCell>}
                   {/* Gateway: gated by config only */}
-                  {config.showGateway && <TableCell>Gateway</TableCell>}
+                  {config.showGateway && <TableCell sx={{ width: COL.gateway }}>Gateway</TableCell>}
                   {/* Schedule: hidden on tablet and mobile, also gated by config */}
-                  {!isMobile && !isTablet && config.showSchedule && <TableCell>Schedule</TableCell>}
+                  {!isMobile && !isTablet && config.showSchedule && (
+                    <TableCell sx={{ width: COL.schedule }}>Schedule</TableCell>
+                  )}
                   {/* Description: hidden on mobile, also gated by config */}
                   {!isMobile && config.showDescription && <TableCell>Description</TableCell>}
-                  <TableCell align="right">Actions</TableCell>
+                  <TableCell align="right" sx={{ width: COL.actions }}>
+                    Actions
+                  </TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>

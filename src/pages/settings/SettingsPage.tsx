@@ -1,7 +1,6 @@
-import { useState, useCallback } from 'react';
+import { createElement, useState, useCallback } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  Alert,
   Box,
   Button,
   Checkbox,
@@ -35,12 +34,21 @@ import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
+import CircleOutlinedIcon from '@mui/icons-material/CircleOutlined';
 import { PageHeader } from '@/components/shared/PageHeader';
-import { ConfigurableTabs } from '@/components/shared/ConfigurableTabs';
 import { useConfigStore } from '@/stores/configStore';
 import { colorSchemes } from '@/theme/schemes';
-import { DEFAULT_NAV_ITEMS } from '@/components/layout/navConfig';
-import { PAGE_REGISTRY, getPagesByCategory, getPageById } from '@/components/layout/pageRegistry';
+import { DEFAULT_NAV_ITEMS, resolveNavLabel, resolveNavOrder, type NavItemConfig } from '@/components/layout/navConfig';
+import { getIcon } from '@/components/layout/iconRegistry';
+import { PAGE_REGISTRY, getPagesByCategory, getPageById, getCategoryLabel } from '@/components/layout/pageRegistry';
+import { SettingsSectionNav } from './SettingsSectionNav';
+import { SettingsHelp } from './SettingsHelp';
+import {
+  DEFAULT_SETTINGS_SECTION,
+  SETTINGS_SECTIONS,
+  isSettingsSectionId,
+  type SettingsSectionId,
+} from './settingsSections';
 import { ThemePreviewCard } from './ThemePreviewCard';
 import { WidgetBuilderTab } from './WidgetBuilderTab';
 import { TomlConfigTab } from './TomlConfigTab';
@@ -74,38 +82,41 @@ const TAB_ORIENTATIONS: { value: NonNullable<AppConfig['layout']['tabOrientation
   { value: 'right', label: 'Right', icon: ViewColumnIcon },
 ];
 
-const CATEGORY_LABELS: Record<string, string> = {
-  dashboard: 'Dashboard',
-  firewall: 'Firewall',
-  nat: 'NAT',
-  interfaces: 'Interfaces',
-  vpn: 'VPN',
-  services: 'Services',
-  system: 'System',
-  monitoring: 'Monitoring',
-  settings: 'Settings',
-};
-
-const SETTINGS_TABS = [
-  { id: 'appearance', label: 'Appearance' },
-  { id: 'layout', label: 'Layout' },
-  { id: 'navigation', label: 'Navigation' },
-  { id: 'dashboard', label: 'Dashboard' },
-  { id: 'component-defaults', label: 'Component Defaults' },
-  { id: 'custom-widgets', label: 'Custom Widgets' },
-  { id: 'packs', label: 'Layout Packs' },
-  { id: 'starters', label: 'Starters' },
-  { id: 'gallery', label: 'Gallery' },
-  { id: 'toml', label: 'Config (TOML)' },
-] as const;
-
-type SettingsTabId = (typeof SETTINGS_TABS)[number]['id'];
-
-const isSettingsTabId = (value: string | null): value is SettingsTabId =>
-  SETTINGS_TABS.some((tab) => tab.id === value);
+/** A menu item shown by its resolved name and icon; the stable id is only a small caption. */
+function NavItemName({
+  item,
+  customLabels,
+  customIcons,
+}: {
+  item: NavItemConfig;
+  customLabels: Record<string, string>;
+  customIcons: Record<string, string>;
+}) {
+  const label = resolveNavLabel(item.id, customLabels);
+  const icon = createElement(getIcon(customIcons[item.id] ?? item.icon, CircleOutlinedIcon), {
+    fontSize: 'small',
+    color: 'action',
+    'aria-hidden': true,
+  });
+  const renamed = label !== item.label;
+  return (
+    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
+      {icon}
+      <Box sx={{ minWidth: 0 }}>
+        <Typography variant="body2" component="span" sx={{ display: 'block' }}>
+          {label}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" component="span" sx={{ display: 'block' }}>
+          {renamed ? `Default: ${item.label} · ID: ${item.id}` : `ID: ${item.id}`}
+        </Typography>
+      </Box>
+    </Box>
+  );
+}
 
 export function SettingsPage() {
   const config = useConfigStore((s) => s.config);
+  const baseConfig = useConfigStore((s) => s.baseConfig);
   const updateTheme = useConfigStore((s) => s.updateTheme);
   const updateLayout = useConfigStore((s) => s.updateLayout);
   const updateMenu = useConfigStore((s) => s.updateMenu);
@@ -114,8 +125,8 @@ export function SettingsPage() {
   // The active tab lives in `?tab=` so other screens can link to a section (e.g. ?tab=starters).
   const [searchParams, setSearchParams] = useSearchParams();
   const tabParam = searchParams.get('tab');
-  const activeTab: SettingsTabId = isSettingsTabId(tabParam) ? tabParam : 'appearance';
-  const setActiveTab = (tabId: SettingsTabId) => setSearchParams({ tab: tabId }, { replace: true });
+  const activeTab: SettingsSectionId = isSettingsSectionId(tabParam) ? tabParam : DEFAULT_SETTINGS_SECTION;
+  const setActiveTab = (tabId: SettingsSectionId) => setSearchParams({ tab: tabId }, { replace: true });
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
 
   const handleSchemeSelect = useCallback(
@@ -149,9 +160,11 @@ export function SettingsPage() {
     [config.layout.panelDefaults, updateLayout],
   );
 
+  // Back to the administrator's value (config.toml), so the saved override goes away.
+  const adminPanelDefaults = baseConfig?.layout.panelDefaults;
   const handleResetPanelDefaults = useCallback(() => {
-    updateLayout({ panelDefaults: { ...defaultPanelDefaults } });
-  }, [updateLayout]);
+    updateLayout({ panelDefaults: adminPanelDefaults ? { ...adminPanelDefaults } : undefined });
+  }, [adminPanelDefaults, updateLayout]);
 
   const handlePresetChange = useCallback(
     (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -214,7 +227,8 @@ export function SettingsPage() {
 
   const handleMoveNavItem = useCallback(
     (index: number, direction: -1 | 1) => {
-      const currentOrder = config.menu.order ?? DEFAULT_NAV_ITEMS.map((n) => n.id);
+      // The list shown (saved order, then items it misses), so indexes always match the rows.
+      const currentOrder = resolveNavOrder(config.menu.order).map((n) => n.id);
       const targetIndex = index + direction;
       if (targetIndex < 0 || targetIndex >= currentOrder.length) return;
       const next = [...currentOrder];
@@ -255,10 +269,11 @@ export function SettingsPage() {
     [config.menu.customItems, updateMenu],
   );
 
-  const navOrder = config.menu.order ?? DEFAULT_NAV_ITEMS.map((n) => n.id);
+  const navOrder = resolveNavOrder(config.menu.order);
   const hiddenItems = config.menu.hidden ?? [];
   const favoriteItems = config.menu.favorites ?? [];
   const customLabels = config.menu.customLabels ?? {};
+  const customIcons = config.menu.customIcons ?? {};
   const customItems = config.menu.customItems ?? [];
   const customItemIdSet = new Set(customItems.map((item) => item.id));
   const customItemMap = new Map(customItems.map((item) => [item.id, item]));
@@ -326,7 +341,7 @@ export function SettingsPage() {
 
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
         <Typography variant="h6">Panel Defaults</Typography>
-        <Button size="small" onClick={handleResetPanelDefaults}>Reset Panel Defaults</Button>
+        <Button size="small" onClick={handleResetPanelDefaults}>Reset to admin default</Button>
       </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         These values apply to all panels that do not have a per-panel override.
@@ -477,19 +492,18 @@ export function SettingsPage() {
     <Box sx={{ py: 3 }}>
       <Typography variant="h6" gutterBottom>Menu Order</Typography>
       <List dense sx={{ mb: 4, maxWidth: 500 }}>
-        {navOrder.map((id, index) => {
-          const navItem = DEFAULT_NAV_ITEMS.find((n) => n.id === id);
-          if (!navItem) return null;
+        {navOrder.map((navItem, index) => {
+          const label = resolveNavLabel(navItem.id, customLabels);
           return (
             <ListItem
-              key={id}
+              key={navItem.id}
               secondaryAction={
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
                   <IconButton
                     size="small"
                     onClick={() => handleMoveNavItem(index, -1)}
                     disabled={index === 0}
-                    aria-label={`Move ${navItem.label} up`}
+                    aria-label={`Move ${label} up`}
                   >
                     <ArrowUpwardIcon fontSize="small" />
                   </IconButton>
@@ -497,7 +511,7 @@ export function SettingsPage() {
                     size="small"
                     onClick={() => handleMoveNavItem(index, 1)}
                     disabled={index === navOrder.length - 1}
-                    aria-label={`Move ${navItem.label} down`}
+                    aria-label={`Move ${label} down`}
                   >
                     <ArrowDownwardIcon fontSize="small" />
                   </IconButton>
@@ -507,7 +521,7 @@ export function SettingsPage() {
               <ListItemIcon sx={{ minWidth: 32 }}>
                 <DragIndicatorIcon fontSize="small" color="disabled" />
               </ListItemIcon>
-              <ListItemText primary={customLabels[id] || navItem.label} />
+              <NavItemName item={navItem} customLabels={customLabels} customIcons={customIcons} />
             </ListItem>
           );
         })}
@@ -547,7 +561,7 @@ export function SettingsPage() {
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <span>{item.label ?? pageEntry?.label ?? item.id}</span>
                         <Chip
-                          label={CATEGORY_LABELS[pageEntry?.category ?? ''] ?? pageEntry?.category ?? ''}
+                          label={pageEntry ? getCategoryLabel(pageEntry.category) : ''}
                           size="small"
                           variant="outlined"
                           sx={{ height: 20, fontSize: '0.7rem' }}
@@ -567,7 +581,7 @@ export function SettingsPage() {
         {Array.from(pagesByCategory.entries()).map(([category, pages]) => (
           <Box key={category} sx={{ mb: 2 }}>
             <Typography variant="subtitle2" sx={{ mb: 0.5, color: 'text.secondary' }}>
-              {CATEGORY_LABELS[category] ?? category}
+              {getCategoryLabel(category)}
             </Typography>
             <List dense disablePadding>
               {pages.map((page) => {
@@ -630,9 +644,11 @@ export function SettingsPage() {
                       checked={hiddenItems.includes(item.id)}
                       onChange={() => handleToggleHidden(item.id)}
                       size="small"
+                      slotProps={{ input: { 'aria-label': `Hide ${resolveNavLabel(item.id, customLabels)}` } }}
                     />
                   }
-                  label={item.label}
+                  label={<NavItemName item={item} customLabels={customLabels} customIcons={customIcons} />}
+                  sx={{ py: 0.25 }}
                 />
               </ListItem>
             ))}
@@ -661,7 +677,7 @@ export function SettingsPage() {
                         <span>{page.label}</span>
                         {!page.isTopLevel && (
                           <Chip
-                            label={CATEGORY_LABELS[page.category] ?? page.category}
+                            label={getCategoryLabel(page.category)}
                             size="small"
                             variant="outlined"
                             sx={{ height: 18, fontSize: '0.65rem' }}
@@ -690,6 +706,7 @@ export function SettingsPage() {
               value={customLabels[item.id] ?? ''}
               onChange={(e) => handleCustomLabelChange(item.id, e.target.value)}
               placeholder={item.label}
+              helperText={`ID: ${item.id}`}
             />
           </Grid>
         ))}
@@ -705,7 +722,7 @@ export function SettingsPage() {
     </Box>
   );
 
-  const tabContentMap: Record<SettingsTabId, React.ReactNode> = {
+  const tabContentMap: Record<SettingsSectionId, React.ReactNode> = {
     appearance: renderAppearanceTab(),
     layout: renderLayoutTab(),
     navigation: renderNavigationTab(),
@@ -719,42 +736,61 @@ export function SettingsPage() {
   };
 
   return (
-    <Box sx={{ maxWidth: 960, mx: 'auto' }}>
-      <PageHeader title="Settings" />
+    <Box>
+      <PageHeader
+        title="UI Preferences"
+        subtitle="How this interface looks and behaves for you. The firewall itself is configured under System."
+      />
 
-      <Paper sx={{ mt: 2, p: 3 }}>
-        <ConfigurableTabs
-          tabs={SETTINGS_TABS}
-          activeTab={activeTab}
-          onTabChange={(tabId) => setActiveTab(tabId as SettingsTabId)}
-          ariaLabel="Settings sections"
+      <SettingsHelp />
+
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: { xs: 'column', md: 'row' },
+          alignItems: { xs: 'stretch', md: 'flex-start' },
+          gap: { xs: 2, md: 3 },
+        }}
+      >
+        <Box
+          sx={{
+            width: { xs: '100%', md: 220 },
+            flexShrink: 0,
+            position: { md: 'sticky' },
+            top: { md: 80 },
+          }}
+        >
+          <SettingsSectionNav activeSection={activeTab} onSelect={setActiveTab} />
+        </Box>
+
+        <Paper
+          component="section"
+          aria-label={SETTINGS_SECTIONS.find((s) => s.id === activeTab)?.label}
+          sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 3 }, py: 0 }}
         >
           {tabContentMap[activeTab]}
-        </ConfigurableTabs>
-      </Paper>
+        </Paper>
+      </Box>
 
       {/* Bottom Actions Bar */}
-      <Box sx={{ mt: 3, display: 'flex', flexDirection: 'column', gap: 2 }}>
-        <Alert severity="info" variant="outlined">
-          Changes are saved automatically to your browser session. Edit config.toml on your pfSense appliance for permanent changes.
-        </Alert>
-        <Box>
-          <Button
-            variant="outlined"
-            color="warning"
-            onClick={() => setResetDialogOpen(true)}
-          >
-            Reset to Defaults
-          </Button>
-        </Box>
+      <Box sx={{ mt: 3 }}>
+        <Button
+          variant="outlined"
+          color="warning"
+          onClick={() => setResetDialogOpen(true)}
+        >
+          Reset all to admin defaults
+        </Button>
       </Box>
 
       {/* Reset Confirmation Dialog */}
       <Dialog open={resetDialogOpen} onClose={() => setResetDialogOpen(false)}>
-        <DialogTitle>Reset to Defaults?</DialogTitle>
+        <DialogTitle>Reset all preferences?</DialogTitle>
         <DialogContent>
           <DialogContentText>
-            This will restore all settings to their original values. Your current customizations will be lost.
+            Every preference here goes back to the administrator&apos;s value from config.toml (or the built-in
+            default). Custom widgets, custom pages and custom themes you created are removed too. Saved page layouts
+            are not changed.
           </DialogContentText>
         </DialogContent>
         <DialogActions>

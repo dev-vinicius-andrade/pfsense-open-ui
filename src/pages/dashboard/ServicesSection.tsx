@@ -19,6 +19,8 @@ import { StatusChip } from '@/components/shared/StatusChip';
 import { fetchServices } from '@/api/modules/status';
 import type { Service } from '@/api/modules/status';
 import { serviceTarget } from './serviceRoutes';
+import { sortServicesByAttention } from './serviceOrder';
+import { bodySx, captionSx, chipCaptionSx } from './typeScale';
 
 const REFRESH_INTERVAL_MS = 30_000;
 
@@ -111,6 +113,7 @@ export function ServicesSection({ config }: ServicesSectionProps) {
   const showStatusIcon = config?.showStatusIcon ?? true;
   const compactMode = config?.compactMode ?? false;
   const openService = (svc: Service) => void navigate(serviceTarget(svc.name).path);
+  const services = data ? sortServicesByAttention(data) : [];
 
   if (isError) {
     return (
@@ -124,11 +127,11 @@ export function ServicesSection({ config }: ServicesSectionProps) {
     <>
         {isLoading ? (
           <Skeleton variant="rectangular" height={80} />
-        ) : !data || data.length === 0 ? (
-          <Typography color="text.secondary">No services found.</Typography>
+        ) : services.length === 0 ? (
+          <Typography sx={{ ...bodySx, color: 'text.secondary' }}>No services found.</Typography>
         ) : layout === 'grid' ? (
-          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 1 }}>
-            {data.map((svc: Service) => (
+          <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 1, ...chipCaptionSx }}>
+            {services.map((svc: Service) => (
               <ButtonBase
                 key={svc.id ?? svc.name}
                 component="div"
@@ -145,13 +148,13 @@ export function ServicesSection({ config }: ServicesSectionProps) {
                       <ErrorIcon color={svc.status === 'stopped' ? 'error' : 'disabled'} fontSize="small" />
                     )
                   )}
-                  <Typography noWrap sx={{ fontWeight: 500, flex: 1, minWidth: 0 }}>
+                  <Typography noWrap sx={{ ...bodySx, fontWeight: 500, flex: 1, minWidth: 0 }}>
                     {svc.name}
                   </Typography>
                   <StatusChip status={mapServiceStatus(svc.status)} />
                 </Box>
                 {showDescription && svc.description && (
-                  <Typography variant="caption" color="text.secondary">
+                  <Typography sx={{ ...captionSx, color: 'text.secondary' }}>
                     {svc.description}
                   </Typography>
                 )}
@@ -159,14 +162,14 @@ export function ServicesSection({ config }: ServicesSectionProps) {
             ))}
           </Box>
         ) : (
-          <List dense disablePadding>
-            {data.map((svc: Service, index: number) => (
+          <List dense disablePadding sx={chipCaptionSx}>
+            {services.map((svc: Service, index: number) => (
               <ListItemButton
                 key={svc.id ?? svc.name}
                 role="link"
                 aria-label={serviceAriaLabel(svc)}
                 onClick={() => openService(svc)}
-                divider={index < data.length - 1}
+                divider={index < services.length - 1}
                 sx={[
                   {
                     transition: 'background-color 0.15s ease',
@@ -191,14 +194,12 @@ export function ServicesSection({ config }: ServicesSectionProps) {
                 )}
                 <ListItemText
                   primary={
-                    <Typography
-                      variant={compactMode ? 'body2' : 'body1'}
-                      sx={{ fontWeight: 500 }}
-                    >
+                    <Typography sx={{ ...bodySx, fontWeight: 500 }}>
                       {svc.name}
                     </Typography>
                   }
                   secondary={showDescription ? svc.description : undefined}
+                  slotProps={{ secondary: { sx: captionSx } }}
                 />
                 <StatusChip status={mapServiceStatus(svc.status)} />
               </ListItemButton>

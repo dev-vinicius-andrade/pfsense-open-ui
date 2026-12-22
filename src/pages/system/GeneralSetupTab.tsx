@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
@@ -19,7 +19,6 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
 import {
   fetchHostname,
   fetchTimezone,
@@ -30,6 +29,16 @@ import {
   systemQueryKeys,
 } from '@/api/modules/system';
 import { TIMEZONE_OPTIONS } from '@/utils/timezones';
+import {
+  diffGeneralSetup,
+  generalSetupSchema,
+  EMPTY_GENERAL_SETUP,
+  GROUP_FIELDS,
+  GROUP_LABELS,
+  type GeneralSetupChanges,
+  type GeneralSetupFormData,
+} from './generalSetupForm';
+import { UnsavedChangesGuard } from './UnsavedChangesGuard';
 
 const DNS_SUGGESTIONS = [
   { label: 'Cloudflare', servers: ['1.1.1.1', '1.0.0.1'] },
@@ -39,19 +48,7 @@ const DNS_SUGGESTIONS = [
   { label: 'AdGuard', servers: ['94.140.14.14', '94.140.15.15'] },
 ] as const;
 
-const hostnameSchema = z.object({
-  hostname: z.string().min(1, 'Hostname is required').max(63),
-  domain: z.string().max(253).optional(),
-});
-
-const dnsSchema = z.object({
-  dns_servers: z.array(z.string()).optional(),
-  dns_gateway_override: z.boolean(),
-  dns_allow_override: z.boolean(),
-});
-
-type HostnameFormData = z.infer<typeof hostnameSchema>;
-type DnsFormData = z.infer<typeof dnsSchema>;
+type SaveGroup = keyof GeneralSetupChanges;
 
 interface GeneralSetupTabProps {
   config?: Record<string, unknown>;
@@ -79,39 +76,36 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
     queryFn: fetchDns,
   });
 
-  const hostnameForm = useForm<HostnameFormData>({
-    resolver: zodResolver(hostnameSchema),
-    defaultValues: { hostname: '', domain: '' },
+  const form = useForm<GeneralSetupFormData>({
+    resolver: zodResolver(generalSetupSchema),
+    defaultValues: EMPTY_GENERAL_SETUP,
   });
+  const { isDirty } = form.formState;
+  const dnsServers = useWatch({ control: form.control, name: 'dns_servers' });
 
-  const dnsForm = useForm<DnsFormData>({
-    resolver: zodResolver(dnsSchema),
-    defaultValues: {
-      dns_servers: [],
-      dns_gateway_override: false,
-      dns_allow_override: true,
-    },
-  });
-  const dnsServers = useWatch({ control: dnsForm.control, name: 'dns_servers' });
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [failed, setFailed] = useState<SaveGroup[]>([]);
 
+  // Load the server values as the saved state. Fields the user is editing keep their edits,
+  // so a background refetch never wipes unsaved changes.
   useEffect(() => {
-    if (hostnameQuery.data?.data) {
-      hostnameForm.reset({
-        hostname: hostnameQuery.data.data.hostname,
-        domain: hostnameQuery.data.data.domain,
-      });
-    }
-  }, [hostnameQuery.data, hostnameForm]);
-
-  useEffect(() => {
-    if (dnsQuery.data?.data) {
-      dnsForm.reset({
-        dns_servers: dnsQuery.data.data.dns_servers ?? [],
-        dns_gateway_override: dnsQuery.data.data.dns_gateway_override ?? false,
-        dns_allow_override: dnsQuery.data.data.dns_allow_override ?? true,
-      });
-    }
-  }, [dnsQuery.data, dnsForm]);
+    const host = hostnameQuery.data?.data;
+    const tz = timezoneQuery.data?.data;
+    const dns = dnsQuery.data?.data;
+    if (!host || !tz || !dns) return;
+    form.reset(
+      {
+        hostname: host.hostname ?? '',
+        domain: host.domain ?? '',
+        timezone: tz.timezone ?? '',
+        dns_servers: dns.dns_servers ?? [],
+        dns_gateway_override: dns.dns_gateway_override ?? false,
+        dns_allow_override: dns.dns_allow_override ?? true,
+      },
+      { keepDirtyValues: true },
+    );
+  }, [hostnameQuery.data, timezoneQuery.data, dnsQuery.data, form]);
 
   const hostnameMutation = useMutation({
     mutationFn: updateHostname,
@@ -153,23 +147,66 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
     );
   }
 
+  const handleSave = async (values: GeneralSetupFormData) => {
+    const savedValues = { ...EMPTY_GENERAL_SETUP, ...form.formState.defaultValues } as GeneralSetupFormData;
+    const changes = diffGeneralSetup(savedValues, values);
+    const requests: [SaveGroup, Promise<unknown>][] = [];
+    if (changes.hostname) requests.push(['hostname', hostnameMutation.mutateAsync(changes.hostname)]);
+    if (changes.timezone) requests.push(['timezone', timezoneMutation.mutateAsync(changes.timezone)]);
+    if (changes.dns) requests.push(['dns', dnsMutation.mutateAsync(changes.dns)]);
+    if (requests.length === 0) return;
+
+    setSaving(true);
+    setSaved(false);
+    const results = await Promise.allSettled(requests.map(([, request]) => request));
+    const failedGroups: SaveGroup[] = [];
+    results.forEach((result, i) => {
+      const group = requests[i][0];
+      if (result.status === 'rejected') {
+        failedGroups.push(group);
+        return;
+      }
+      // This group is now the saved state; groups that failed stay dirty so they can be retried.
+      for (const field of GROUP_FIELDS[group]) {
+        form.resetField(field, { defaultValue: values[field] });
+      }
+    });
+    setSaving(false);
+    setFailed(failedGroups);
+    setSaved(failedGroups.length === 0);
+  };
+
+  const handleDiscard = () => {
+    form.reset();
+    setFailed([]);
+    setSaved(false);
+  };
+
   const handleApplySuggestion = (servers: readonly string[]) => {
-    dnsForm.setValue('dns_servers', [...servers], { shouldDirty: true });
+    form.setValue('dns_servers', [...servers], { shouldDirty: true });
   };
 
   return (
-    <Stack spacing={3}>
+    <Stack
+      spacing={3}
+      component="form"
+      noValidate
+      aria-label="General setup"
+      onSubmit={form.handleSubmit(handleSave)}
+    >
+      <UnsavedChangesGuard when={isDirty} />
+
       {/* Hostname Section */}
       {(showHostname || showDomain) && (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
           Hostname
         </Typography>
-        <Stack spacing={2} component="form" onSubmit={hostnameForm.handleSubmit((data) => hostnameMutation.mutate(data))}>
+        <Stack spacing={2}>
           {showHostname && (
           <Controller
             name="hostname"
-            control={hostnameForm.control}
+            control={form.control}
             render={({ field, fieldState }) => (
               <TextField
                 {...field}
@@ -185,7 +222,7 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
           {showDomain && (
           <Controller
             name="domain"
-            control={hostnameForm.control}
+            control={form.control}
             render={({ field, fieldState }) => (
               <TextField
                 {...field}
@@ -198,20 +235,6 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
             )}
           />
           )}
-          <Box>
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={hostnameMutation.isPending}
-            >
-              {hostnameMutation.isPending ? 'Saving...' : 'Save Hostname'}
-            </Button>
-            {hostnameMutation.isSuccess && (
-              <Typography color="success.main" variant="body2" sx={{ ml: 2, display: 'inline' }}>
-                Saved
-              </Typography>
-            )}
-          </Box>
         </Stack>
       </Paper>
       )}
@@ -222,58 +245,43 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
         <Typography variant="h6" sx={{ mb: 2 }}>
           Timezone
         </Typography>
-        <Stack spacing={2} component="form" onSubmit={(e) => {
-          e.preventDefault();
-          const formData = new FormData(e.currentTarget);
-          const tz = formData.get('timezone') as string;
-          if (tz) timezoneMutation.mutate({ timezone: tz });
-        }}>
-          <Autocomplete
-            options={TIMEZONE_OPTIONS}
-            groupBy={(option) => option.group}
-            getOptionLabel={(option) => `${option.group}/${option.label}`}
-            value={TIMEZONE_OPTIONS.find((tz) => tz.value === (timezoneQuery.data?.data?.timezone ?? '')) ?? null}
-            onChange={(_e, newValue) => {
-              if (newValue) {
-                timezoneMutation.mutate({ timezone: newValue.value });
-              }
-            }}
-            renderInput={(params) => (
-              <TextField
-                {...params}
-                label="Timezone"
-                placeholder="Search timezones..."
-                size="small"
-              />
-            )}
-            isOptionEqualToValue={(option, value) => option.value === value.value}
-            filterOptions={(options, state) => {
-              const input = state.inputValue.toLowerCase();
-              if (!input) return options;
-              return options.filter(
-                (opt) =>
-                  opt.label.toLowerCase().includes(input) ||
-                  opt.value.toLowerCase().includes(input) ||
-                  opt.group.toLowerCase().includes(input),
-              );
-            }}
-            fullWidth
-          />
-          <Box>
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={timezoneMutation.isPending}
-            >
-              {timezoneMutation.isPending ? 'Saving...' : 'Save Timezone'}
-            </Button>
-            {timezoneMutation.isSuccess && (
-              <Typography color="success.main" variant="body2" sx={{ ml: 2, display: 'inline' }}>
-                Saved
-              </Typography>
-            )}
-          </Box>
-        </Stack>
+        <Controller
+          name="timezone"
+          control={form.control}
+          render={({ field }) => (
+            <Autocomplete
+              options={TIMEZONE_OPTIONS}
+              groupBy={(option) => option.group}
+              getOptionLabel={(option) => `${option.group}/${option.label}`}
+              value={TIMEZONE_OPTIONS.find((tz) => tz.value === field.value) ?? null}
+              onChange={(_e, newValue) => {
+                if (newValue) field.onChange(newValue.value);
+              }}
+              onBlur={field.onBlur}
+              disableClearable={!!field.value}
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Timezone"
+                  placeholder="Search timezones..."
+                  size="small"
+                />
+              )}
+              isOptionEqualToValue={(option, value) => option.value === value.value}
+              filterOptions={(options, state) => {
+                const input = state.inputValue.toLowerCase();
+                if (!input) return options;
+                return options.filter(
+                  (opt) =>
+                    opt.label.toLowerCase().includes(input) ||
+                    opt.value.toLowerCase().includes(input) ||
+                    opt.group.toLowerCase().includes(input),
+                );
+              }}
+              fullWidth
+            />
+          )}
+        />
       </Paper>
       )}
 
@@ -283,7 +291,7 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
         <Typography variant="h6" sx={{ mb: 2 }}>
           DNS Settings
         </Typography>
-        <Stack spacing={2} component="form" onSubmit={dnsForm.handleSubmit((data) => dnsMutation.mutate(data))}>
+        <Stack spacing={2}>
           <Box>
             <Typography variant="subtitle2" sx={{ mb: 1 }}>
               Suggested DNS Providers
@@ -313,9 +321,9 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
                     label={`DNS Server ${index + 1}`}
                     value={server}
                     onChange={(e) => {
-                      const servers = [...(dnsForm.getValues('dns_servers') ?? [])];
+                      const servers = [...(form.getValues('dns_servers') ?? [])];
                       servers[index] = e.target.value;
-                      dnsForm.setValue('dns_servers', servers, { shouldDirty: true });
+                      form.setValue('dns_servers', servers, { shouldDirty: true });
                     }}
                     fullWidth
                     size="small"
@@ -326,8 +334,8 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
                     size="small"
                     color="error"
                     onClick={() => {
-                      const servers = (dnsForm.getValues('dns_servers') ?? []).filter((_: string, i: number) => i !== index);
-                      dnsForm.setValue('dns_servers', servers, { shouldDirty: true });
+                      const servers = (form.getValues('dns_servers') ?? []).filter((_: string, i: number) => i !== index);
+                      form.setValue('dns_servers', servers, { shouldDirty: true });
                     }}
                     aria-label={`Remove DNS server ${index + 1}`}
                   >
@@ -340,8 +348,8 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
                 variant="outlined"
                 size="small"
                 onClick={() => {
-                  const servers = [...(dnsForm.getValues('dns_servers') ?? []), ''];
-                  dnsForm.setValue('dns_servers', servers, { shouldDirty: true });
+                  const servers = [...(form.getValues('dns_servers') ?? []), ''];
+                  form.setValue('dns_servers', servers, { shouldDirty: true });
                 }}
                 sx={{ alignSelf: 'flex-start' }}
               >
@@ -351,17 +359,7 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
           </Box>
           <Controller
             name="dns_gateway_override"
-            control={dnsForm.control}
-            render={({ field }) => (
-              <FormControlLabel
-                control={<Switch checked={field.value} onChange={field.onChange} />}
-                label="Allow DNS server list to be overridden by DHCP/PPP on WAN"
-              />
-            )}
-          />
-          <Controller
-            name="dns_allow_override"
-            control={dnsForm.control}
+            control={form.control}
             render={({ field }) => (
               <FormControlLabel
                 control={<Switch checked={field.value} onChange={field.onChange} />}
@@ -369,23 +367,46 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
               />
             )}
           />
-          <Box>
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={dnsMutation.isPending}
-            >
-              {dnsMutation.isPending ? 'Saving...' : 'Save DNS'}
-            </Button>
-            {dnsMutation.isSuccess && (
-              <Typography color="success.main" variant="body2" sx={{ ml: 2, display: 'inline' }}>
-                Saved
-              </Typography>
+          <Controller
+            name="dns_allow_override"
+            control={form.control}
+            render={({ field }) => (
+              <FormControlLabel
+                control={<Switch checked={field.value} onChange={field.onChange} />}
+                label="Allow DNS server list to be overridden by DHCP/PPP on WAN"
+              />
             )}
-          </Box>
+          />
         </Stack>
       </Paper>
       )}
+
+      {/* One Save for the whole card: only the changed fields are sent. */}
+      <Stack spacing={1}>
+        {failed.length > 0 && (
+          <Alert severity="error">
+            Not saved: {failed.map((group) => GROUP_LABELS[group]).join(', ')}. Your changes are kept; try again.
+          </Alert>
+        )}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+          <Button type="submit" variant="contained" disabled={!isDirty || saving}>
+            {saving ? 'Saving...' : 'Save'}
+          </Button>
+          <Button type="button" variant="text" onClick={handleDiscard} disabled={!isDirty || saving}>
+            Discard changes
+          </Button>
+          {isDirty && !saving && (
+            <Typography variant="body2" role="status" sx={{ color: 'warning.main' }}>
+              Unsaved changes
+            </Typography>
+          )}
+          {!isDirty && saved && (
+            <Typography variant="body2" role="status" sx={{ color: 'success.main' }}>
+              Saved
+            </Typography>
+          )}
+        </Box>
+      </Stack>
     </Stack>
   );
 }

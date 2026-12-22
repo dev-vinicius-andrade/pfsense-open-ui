@@ -134,7 +134,7 @@ describe('AddPanelDrawer instance sections', () => {
   it('shows an empty state with a way to the widget builder when there are no custom widgets', () => {
     renderWithCommands(commandsStub());
     const widgets = section(/^Your widgets/);
-    expect(within(widgets).getByText('No custom widgets yet. Build one in Settings > Custom Widgets.')).toBeTruthy();
+    expect(within(widgets).getByText('No custom widgets yet. Build one in UI Preferences > Custom Widgets.')).toBeTruthy();
     const link = within(widgets).getByRole('link', { name: 'Open Custom Widgets' });
     expect(link.getAttribute('href')).toBe('/ui-preferences?tab=custom-widgets');
   });

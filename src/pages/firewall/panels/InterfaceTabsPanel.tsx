@@ -1,7 +1,7 @@
 import { useMemo, useCallback, useState, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Paper, Skeleton } from '@mui/material';
+import { Box, Skeleton } from '@mui/material';
 import { ConfigurableTabs } from '@/components/shared/ConfigurableTabs';
 import { fetchInterfaces } from '@/api/modules/interfaces';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
@@ -121,16 +121,17 @@ export function InterfaceTabsPanel({ panelId, layout }: InterfaceTabsPanelProps)
 
  if (isLoading) {
  return (
- <Paper sx={{ p: 1, display: 'flex', gap: 1, height: '100%', alignItems: 'center' }} data-panel-id={panelId}>
+ <Box sx={{ px: 1, display: 'flex', gap: 1, minHeight: 48, alignItems: 'center' }} data-panel-id={panelId}>
  {[...Array(4)].map((_, i) => (
  <Skeleton key={i} width={80} height={36} />
  ))}
- </Paper>
+ </Box>
  );
  }
 
  return (
- <Paper sx={{ overflow: 'hidden', height: '100%' }} data-panel-id={panelId}>
+ // No inner card: the panel frame is the only frame, so the tabs sit flush in a slim row.
+ <Box sx={{ overflow: 'hidden' }} data-panel-id={panelId}>
  <ConfigurableTabs
  tabs={tabs}
  activeTab={activeTabKey}
@@ -141,6 +142,6 @@ export function InterfaceTabsPanel({ panelId, layout }: InterfaceTabsPanelProps)
  {/* Content area intentionally empty — tabs are navigation only in this panel */}
  {null}
  </ConfigurableTabs>
- </Paper>
+ </Box>
  );
 }

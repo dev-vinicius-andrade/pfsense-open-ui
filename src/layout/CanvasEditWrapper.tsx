@@ -53,6 +53,12 @@ function clampDimension(value: number, min?: number, max?: number): number {
   return result;
 }
 
+/** A string width is a percentage of the canvas ('50%'); anything else counts as full width. */
+function resolveStringWidth(width: string, containerWidth: number): number {
+  const match = /^\s*(\d+(?:\.\d+)?)%\s*$/.exec(width);
+  return match ? (Number(match[1]) / 100) * containerWidth : containerWidth;
+}
+
 function computeCanvasDimensions(panels: ResolvedPanel[], containerWidth: number): { minHeight: number; minWidth: number } {
   let maxBottom = 0;
   let maxRight = 0;
@@ -60,13 +66,13 @@ function computeCanvasDimensions(panels: ResolvedPanel[], containerWidth: number
     if (!p.layout.visible) continue;
     const bottom = p.layout.y + p.layout.height;
     if (bottom > maxBottom) maxBottom = bottom;
-    const w = typeof p.layout.width === 'string' ? containerWidth : p.layout.width;
+    const w = typeof p.layout.width === 'string' ? resolveStringWidth(p.layout.width, containerWidth) : p.layout.width;
     const right = p.layout.x + w;
     if (right > maxRight) maxRight = right;
   }
   return {
     minHeight: maxBottom + CANVAS_PADDING_BOTTOM,
-    minWidth: Math.max(maxRight + CANVAS_PADDING_BOTTOM, containerWidth),
+    minWidth: maxRight > containerWidth + CANVAS_PADDING_BOTTOM ? maxRight + CANVAS_PADDING_BOTTOM : containerWidth,
   };
 }
 

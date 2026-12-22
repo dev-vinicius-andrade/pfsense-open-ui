@@ -1,5 +1,5 @@
-import { Fragment, useState } from 'react';
-import { Outlet, useNavigate } from 'react-router-dom';
+import { Fragment, useEffect, useState } from 'react';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Box, Container, useMediaQuery, useTheme } from '@mui/material';
 import { Sidebar, SidebarContent } from './Sidebar';
 import { TopBar } from './TopBar';
@@ -11,6 +11,9 @@ import { useCommandPalette } from '@/hooks/useCommandPalette';
 import { useUiStore } from '@/stores/uiStore';
 import { useConfigStore } from '@/stores/configStore';
 import { PRESETS, type LayoutPresetConfig } from '@/theme/presets';
+import { useGlobalShortcuts } from '@/shortcuts/useGlobalShortcuts';
+import { GoShortcutHint, KeyboardShortcutsDialog } from '@/shortcuts/KeyboardShortcutsDialog';
+import { enterpriseRail, useNavToggle } from './useNavToggle';
 
 function useLayoutPresetConfig(): LayoutPresetConfig {
  const layoutConfig = useConfigStore((state) => state.config.layout);
@@ -33,7 +36,8 @@ export function AppShell() {
  const theme = useTheme();
  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
  const sidebarOpen = useUiStore((state) => state.sidebarOpen);
- const toggleSidebar = useUiStore((state) => state.toggleSidebar);
+ const sidebarPinned = useUiStore((state) => state.sidebarPinned);
+ const setMobileNavOpen = useUiStore((state) => state.setMobileNavOpen);
  const layoutConfig = useConfigStore((state) => state.config.layout);
  const presetConfig = useLayoutPresetConfig();
  const [sidebarHovered, setSidebarHovered] = useState(false);
@@ -41,6 +45,16 @@ export function AppShell() {
  const [contentKey, setContentKey] = useState(0);
  const navigate = useNavigate();
  const { open: searchOpen, close: closeSearch, openPalette } = useCommandPalette();
+ const toggleNav = useNavToggle();
+ const { pathname } = useLocation();
+
+ useGlobalShortcuts({ openSearch: openPalette, toggleNav });
+
+ // The overlay drawer starts closed, closes after any navigation (sidebar, search,
+ // shortcuts) and when the window crosses the md breakpoint.
+ useEffect(() => {
+ setMobileNavOpen(false);
+ }, [pathname, isMobile, setMobileNavOpen]);
 
  const presetName = layoutConfig.preset ?? 'enterprise';
  const isEnterprise = presetName === 'enterprise';
@@ -50,21 +64,21 @@ export function AppShell() {
  const FLOAT_GAP = 16;
  const FLOAT_RADIUS = 12;
 
+ // Enterprise: the menu button / `[` pins the rail open; unpinned it expands on hover only.
+ const rail = enterpriseRail(sidebarPinned, sidebarHovered, presetConfig);
+
  const getSidebarWidth = () => {
  if (isMobile) return 0;
- if (isEnterprise) {
- return sidebarHovered ? presetConfig.sidebarWidth : presetConfig.sidebarCollapsedWidth;
- }
+ if (isEnterprise) return rail.railWidth;
  return sidebarOpen ? presetConfig.sidebarWidth : 0;
  };
 
  const sidebarWidth = getSidebarWidth();
- const showLabels = isMobile ? true : (isEnterprise ? sidebarHovered : sidebarOpen);
+ const showLabels = isMobile ? true : (isEnterprise ? rail.expanded : sidebarOpen);
  const collapsed = !showLabels;
 
  const handleNavigate = (path: string) => {
  navigate(path);
- if (isMobile) toggleSidebar();
  };
 
  // Content offset: sidebar width + gap on left, gap on right/top/bottom
@@ -137,8 +151,9 @@ export function AppShell() {
  minHeight: '100vh',
  bgcolor: 'background.default',
  // Enterprise/flush: margin-left pushes content right
- // The rail expanding on hover overlays the content instead of pushing it.
- ml: isMobile || isFloating ? 0 : `${isEnterprise ? presetConfig.sidebarCollapsedWidth : sidebarWidth}px`,
+ // The rail expanding on hover overlays the content instead of pushing it;
+ // a pinned rail pushes it by the expanded width so nothing is covered.
+ ml: isMobile || isFloating ? 0 : `${isEnterprise ? rail.contentMargin : sidebarWidth}px`,
  // Floating: uniform padding creates clearance around all edges
  pl: isFloating ? `${contentLeftOffset}px` : 0,
  pr: isFloating ? `${contentRightOffset}px` : 0,
@@ -169,6 +184,8 @@ export function AppShell() {
 
  <SearchPalette open={searchOpen} onClose={closeSearch} />
  <StarterPrompt onApplied={() => setContentKey((k) => k + 1)} />
+ <KeyboardShortcutsDialog />
+ <GoShortcutHint />
  </Box>
  );
 }

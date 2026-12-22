@@ -97,7 +97,7 @@ export function StarterPrompt({ onApplied }: StarterPromptProps) {
         </Grid>
       </DialogContent>
       <DialogActions>
-        <Button onClick={handleBrowse}>Browse in Settings</Button>
+        <Button onClick={handleBrowse}>Browse in UI Preferences</Button>
         <Button onClick={dismiss}>Not now</Button>
       </DialogActions>
     </Dialog>

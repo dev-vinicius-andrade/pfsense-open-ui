@@ -12,6 +12,7 @@ import {
   Accordion,
   AccordionSummary,
   AccordionDetails,
+  useTheme,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
@@ -24,6 +25,7 @@ import { ComponentConfigEditor } from './ComponentConfigEditor';
 import { resolveComponentConfig } from './resolveComponentConfig';
 import type { CopySource } from './copyComponentConfig';
 import { PANEL_INSPECTOR_WIDTH } from './editModeLayout';
+import { touchTargetsSx } from './touchTargets';
 
 interface PanelStyleEditorProps {
   panelId: string;
@@ -122,6 +124,7 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
   onCopyFrom,
   onClose,
 }: PanelStyleEditorProps) {
+  const theme = useTheme();
   const instanceCommands = usePanelInstanceCommands();
   const [copyKey, setCopyKey] = useState('');
   const copySource = copySources?.find((s) => s.key === copyKey);
@@ -171,6 +174,7 @@ export const PanelStyleEditor = React.memo(function PanelStyleEditor({
         display: 'flex',
         flexDirection: 'column',
         overflowY: 'auto',
+        ...touchTargetsSx(theme),
       }}
       onClick={(e) => e.stopPropagation()}
       onPointerDown={(e) => e.stopPropagation()}

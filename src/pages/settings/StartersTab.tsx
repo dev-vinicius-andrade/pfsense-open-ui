@@ -78,7 +78,7 @@ export function StartersTab() {
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         Pick the setup closest to how you work. Applying changes layouts, pages, navigation and density; you can still
-        customise everything afterwards, and Settings &gt; Layout Packs can export what you end up with.
+        customise everything afterwards, and the Layout Packs section can export what you end up with.
       </Typography>
 
       {outcome && (

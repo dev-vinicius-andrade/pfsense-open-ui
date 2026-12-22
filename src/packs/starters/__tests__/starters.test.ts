@@ -293,7 +293,7 @@ describe('persona content', () => {
     expect(s.pack.views?.dashboard[0].layout).toEqual(s.pack.layouts.dashboard);
   });
 
-  it('junior: light, larger text, NAT and Settings hidden, a caveat note', () => {
+  it('junior: light, larger text, NAT and System hidden, a caveat note', () => {
     const s = getStarter('junior')!;
     expect(s.pack.theme?.mode).toBe('light');
     expect(s.pack.preferences?.layout?.fontScale).toBe(1.1);

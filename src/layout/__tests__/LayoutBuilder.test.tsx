@@ -311,7 +311,7 @@ describe('LayoutBuilder panel instances', () => {
     );
     render(ui('lb-inst'));
     expect(await screen.findByText('body p1 inst-copy')).toBeTruthy();
-    expect(await screen.findByText('This custom widget no longer exists in Settings > Custom Widgets.')).toBeTruthy();
+    expect(await screen.findByText('This custom widget no longer exists in UI Preferences > Custom Widgets.')).toBeTruthy();
     // Header titles: the original and its copy, and the removed widget (header + placeholder text).
     expect(screen.getAllByText('Panel One')).toHaveLength(2);
     expect(screen.getAllByText('Widget removed')).toHaveLength(2);

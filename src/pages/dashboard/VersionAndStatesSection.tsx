@@ -5,7 +5,8 @@ import {
   Skeleton,
   Typography,
 } from '@mui/material';
-import { Tile, tileLabelSx } from './Tile';
+import { Tile } from './Tile';
+import { bodySx, captionSx, labelSx } from './typeScale';
 import { fetchSystemVersion, fetchStateTableSize } from '@/api/modules/status';
 
 const REFRESH_INTERVAL_MS = 30_000;
@@ -51,25 +52,25 @@ export function VersionAndStatesSection({ config: configProp }: VersionAndStates
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 1 }}>
       {config.showVersion && (
         <Tile>
-              <Typography sx={{ ...tileLabelSx, mb: 0.5 }}>
+              <Typography sx={{ ...labelSx, mb: 0.5 }}>
                 System Version
               </Typography>
               {versionQuery.isLoading ? (
                 <Skeleton variant="text" width="80%" />
               ) : versionQuery.isError ? (
-                <Typography color="error">Failed to load version info.</Typography>
+                <Typography sx={{ ...bodySx, color: 'error.main' }}>Failed to load version info.</Typography>
               ) : (
                 <>
-                  <Typography sx={{ fontSize: 16, fontWeight: 600, mb: 0.25 }}>
+                  <Typography sx={{ ...bodySx, fontWeight: 600, mb: 0.25 }}>
                     pfSense CE {versionQuery.data?.version}
                   </Typography>
                   {config.showPlatform && (
-                    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                    <Typography sx={{ ...captionSx, color: 'text.secondary', display: 'block' }}>
                       Platform: {versionQuery.data?.platform}
                     </Typography>
                   )}
                   {config.showBuildDate && (
-                    <Typography variant="caption" color="text.secondary" sx={{ display: "block" }}>
+                    <Typography sx={{ ...captionSx, color: 'text.secondary', display: 'block' }}>
                       Built: {versionQuery.data?.build_date}
                     </Typography>
                   )}
@@ -79,20 +80,20 @@ export function VersionAndStatesSection({ config: configProp }: VersionAndStates
       )}
       {config.showStateTable && (
         <Tile>
-              <Typography sx={{ ...tileLabelSx, mb: 0.5 }}>
+              <Typography sx={{ ...labelSx, mb: 0.5 }}>
                 State Table
               </Typography>
               {stateQuery.isLoading ? (
                 <Skeleton variant="rectangular" height={40} />
               ) : stateQuery.isError ? (
-                <Typography color="error">Failed to load state table info.</Typography>
+                <Typography sx={{ ...bodySx, color: 'error.main' }}>Failed to load state table info.</Typography>
               ) : (
                 <>
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                    <Typography variant="body2">
+                    <Typography sx={{ ...bodySx, fontVariantNumeric: 'tabular-nums' }}>
                       {(stateQuery.data?.count ?? 0).toLocaleString()} / {(stateQuery.data?.max ?? 0).toLocaleString()} entries
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Typography sx={{ ...bodySx, color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}>
                       {(stateQuery.data?.usage_percent ?? 0).toFixed(1)}%
                     </Typography>
                   </Box>

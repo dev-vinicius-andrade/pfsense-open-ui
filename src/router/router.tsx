@@ -168,7 +168,7 @@ const routes: RouteObject[] = [
             {
               path: 'system/*',
               element: <SystemPage />,
-              handle: { breadcrumb: 'Settings' },
+              handle: { breadcrumb: 'System' },
             },
             {
               path: 'monitoring/*',

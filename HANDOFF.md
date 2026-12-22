@@ -321,3 +321,14 @@ npm run lint         # oxlint
 - **Starters:** `src/packs/starters/` (`specialist`, `homelab`, `junior`, contract in `types.ts`), Settings > Starters tab and a one-time first-login prompt (`pfsense-starter-prompt-v1`). Packs now carry `preferences` and `views`; `applyPack` returns a summary; `starterToToml` exports a starter as TOML. Replace removes ALL saved layouts and custom pages (the confirm says so); Reset does not undo a starter.
 - Known: packs do not carry custom widgets (an imported `widget:` instance shows "Widget removed"); config.toml layouts drop `instances`; removing a panel leaves a gap (Auto arrange); `/system` maps to page id `settings` but registers `system`; tab-container instances cannot be edited.
 - Light themes: header text now follows the theme (was white on light).
+
+## Critique round 3 (2026-12-22)
+
+- **Naming:** sidebar item `settings` (path /system) is labelled "System"; "UI Preferences" is this app's own settings. UI Preferences is a full-width page with a grouped section list (`?tab=<id>` still works) and a "How your settings work" help block. Navigation settings show labels with the id as caption.
+- **System page:** General Setup is one form with one Save / Discard and an unsaved-changes guard (`UnsavedChangesGuard`). DNS switch labels were swapped against the API mapping: fixed.
+- **Interfaces:** WAN/LAN delete disabled; cards show link state, media, in/out totals and gateway (options `showLinkDetails`, `showTraffic`, `showGateway`). A default-gateway-only interface is not protected (no data links them without a new call).
+- **Dashboard:** bento default (health, `hero-stats` tiles with sparklines/thresholds, gateways + interfaces, services, details). Defaults version dashboard=3, firewall=2. Sparkline history is `src/lib/metricHistory.ts` (60 samples, ~30 min at the 30s poll). Stopped services sort first. No restart API exists.
+- **Firewall rules:** one toolbar row (tabs + actions), full-width table with status text, empty state with Add Rule.
+- **Shell:** keyboard shortcuts (`src/shortcuts/`: `?`, `/`, `e`, `Esc`, `g`+letter, `[`), gateways and interfaces stack on phones, drawer closed by default <900px, touch targets 40px below md, enterprise rail can be pinned open (`pfsense-sidebar-pinned`).
+- **Fixed:** edit mode was ~2300px wide (percent widths counted as full width in `computeCanvasDimensions`).
+- Known: panels still draw their own title bar (shared `PanelWrapper`); content-fit only grows (a table keeps its height until reload) and its rAF measuring needs a visible tab; `defaultLayout.visible:false` is ignored by `computeDefaultLayout`; per-section "reset to admin default" only exists for panel defaults.

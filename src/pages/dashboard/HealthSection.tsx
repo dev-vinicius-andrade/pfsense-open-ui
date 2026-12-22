@@ -8,13 +8,14 @@ import { useQuery } from '@tanstack/react-query';
 import { fetchSystemStatus } from '@/api/modules/status';
 import { useSystemHealth } from '@/health/useSystemHealth';
 import { healthColor } from '@/health/healthStyle';
+import { bodySx, captionSx } from './typeScale';
 
 export interface HealthSectionConfig {
   showCounts: boolean;
   showIssues: boolean;
 }
 
-const mono = { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', fontSize: 12, color: 'text.secondary' } as const;
+const mono = { ...captionSx, fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', color: 'text.secondary' } as const;
 
 function Count({ label, value }: { label: string; value: string }) {
   return (
@@ -39,7 +40,7 @@ export function HealthSection({ config }: { config: HealthSectionConfig }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap', minWidth: 0 }}>
       <Icon color={color === 'default' ? 'disabled' : color} fontSize="small" />
-      <Typography sx={{ fontWeight: 700, fontSize: 15 }}>{headline}</Typography>
+      <Typography sx={{ ...bodySx, fontWeight: 700 }}>{headline}</Typography>
       {config.showIssues &&
         health.issues.map((i) => (
           <Chip
@@ -49,6 +50,7 @@ export function HealthSection({ config }: { config: HealthSectionConfig }) {
             color={i.level === 'critical' ? 'error' : 'warning'}
             variant="outlined"
             label={i.title}
+            sx={{ '& .MuiChip-label': captionSx }}
             onClick={() => navigate(i.to)}
           />
         ))}

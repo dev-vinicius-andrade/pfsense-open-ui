@@ -23,8 +23,8 @@ preset = "enterprise"
 
 [menu]
 # Reorder sidebar items by listing their IDs in desired order
-# Available: dashboard, firewall, nat, interfaces, vpn, services, system, monitoring
-# order = ["dashboard", "firewall", "interfaces", "vpn", "services", "system", "monitoring"]
+# Available: dashboard, firewall, nat, interfaces, vpn, services, settings (shown as "System"), monitoring, ui-preferences
+# order = ["dashboard", "firewall", "interfaces", "vpn", "services", "settings", "monitoring"]
 
 # Hide sections you don't use
 # hidden = ["nat"]
@@ -53,7 +53,7 @@ preset = "enterprise"
 # dns-host-overrides, vpn-openvpn, vpn-wireguard, monitoring-logs, etc.
 
 [dashboard]
-# Panel visibility and order are edited per page: Customize on the dashboard, or Settings > Dashboard.
+# Panel visibility and order are edited per page: Customize on the dashboard, or UI Preferences > Dashboard.
 
 
 # Custom Widgets
