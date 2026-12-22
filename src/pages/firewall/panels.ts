@@ -13,8 +13,15 @@ const RuleActionsPanel = lazy(() =>
 );
 
 const FULL_WIDTH = '100%';
-const ROW_HEIGHT = 480;
-const GAP = 16;
+// One slim toolbar row: interface tabs on the left, rule actions on the right.
+const TABS_WIDTH = '70%';
+const ACTIONS_WIDTH = '30%';
+// Panel header (~38px) + one row of tabs / small buttons. Content-fit grows panels that need more.
+const TOOLBAR_HEIGHT = 88;
+// Starting height of the rule table; content-fit grows it to the rules it shows.
+const TABLE_HEIGHT = 160;
+// Flat, tight frames: these panels hold a toolbar and a table, not cards.
+const FLAT = { shadowDepth: 0 } as const;
 
 export const FIREWALL_PANELS: PanelDefinition[] = [
  {
@@ -22,7 +29,8 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
  title: 'Interface Tabs',
  description: 'Select interface to view rules',
  component: InterfaceTabsPanel,
- defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: 64 },
+ defaultLayout: { x: 0, y: 0, width: TABS_WIDTH, height: TOOLBAR_HEIGHT },
+ defaultStyle: { ...FLAT, padding: 0 },
  category: 'navigation',
  minWidth: 200,
  minHeight: 48,
@@ -37,7 +45,8 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
  title: 'Rule Actions',
  description: 'Add, refresh, and filter rules',
  component: RuleActionsPanel,
- defaultLayout: { x: 0, y: 64 + GAP, width: FULL_WIDTH, height: 64 },
+ defaultLayout: { x: 0, y: 0, width: ACTIONS_WIDTH, height: TOOLBAR_HEIGHT },
+ defaultStyle: { ...FLAT, padding: 8 },
  category: 'actions',
  minWidth: 200,
  minHeight: 48,
@@ -52,7 +61,8 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
  title: 'Firewall Rules',
  description: 'Rule table with drag-to-reorder',
  component: RuleTablePanel,
- defaultLayout: { x: 0, y: 64 + GAP + 64 + GAP, width: FULL_WIDTH, height: ROW_HEIGHT },
+ defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: TABLE_HEIGHT },
+ defaultStyle: { ...FLAT, padding: 0 },
  category: 'primary',
  minWidth: 300,
  minHeight: 200,
@@ -63,7 +73,7 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
  { key: 'showPort', label: 'Show Port Column', type: 'boolean', defaultValue: true, section: 'Columns' },
  { key: 'showGateway', label: 'Show Gateway Column', type: 'boolean', defaultValue: false, section: 'Columns' },
  { key: 'showSchedule', label: 'Show Schedule Column', type: 'boolean', defaultValue: false, section: 'Columns' },
- { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+ { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: true, section: 'Display' },
  { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Display' },
  ],
  },

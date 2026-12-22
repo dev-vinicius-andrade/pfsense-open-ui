@@ -32,6 +32,7 @@ import { useConfigStore } from '@/stores/configStore';
 import { withGlobalComponentDefaults } from './globalComponentDefaults';
 import { usePanelInstanceCommands } from './panelInstanceCommands';
 import { isInstanceId } from './panelInstances';
+import { touchTargetsSx } from './touchTargets';
 
 interface PanelWrapperProps {
   definition: PanelDefinition;
@@ -316,19 +317,23 @@ export const PanelWrapper = React.memo(function PanelWrapper({
       >
         {/* Panel Header */}
         <Box
-          sx={{
-            display: 'flex',
-            alignItems: 'center',
-            px: 1.5,
-            minHeight: 36,
-            flexShrink: 0,
-            borderBottom: '1px solid',
-            borderColor: 'divider',
-            bgcolor: effectiveHeaderBgColor ?? undefined,
-            gap: 1,
-            cursor: isEditMode ? 'grab' : 'default',
-            '&:active': isEditMode ? { cursor: 'grabbing' } : {},
-          }}
+          sx={[
+            {
+              display: 'flex',
+              alignItems: 'center',
+              px: 1.5,
+              minHeight: 36,
+              flexShrink: 0,
+              borderBottom: '1px solid',
+              borderColor: 'divider',
+              bgcolor: effectiveHeaderBgColor ?? undefined,
+              gap: 1,
+              cursor: isEditMode ? 'grab' : 'default',
+              '&:active': isEditMode ? { cursor: 'grabbing' } : {},
+            },
+            // Edit-mode chrome (lock / settings / remove / hide): 40px squares at touch widths.
+            touchTargetsSx,
+          ]}
           className={isEditMode ? 'panel-drag-handle' : ''}
         >
           {isEditMode && <DragIndicatorIcon fontSize="small" color="action" />}

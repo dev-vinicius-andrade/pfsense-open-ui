@@ -7,7 +7,8 @@ import type { PageLayout } from './types';
  * Pages not listed are at version 1 (layouts saved before versioning existed).
  */
 const DEFAULTS_VERSIONS: Record<string, number> = {
-  dashboard: 2, // v1.4: health banner on top, two-column flow
+  dashboard: 3, // bento: health banner, big-number hero tiles, gateways + interfaces, services
+  firewall: 2, // F12: tabs + actions in one slim toolbar row, content-sized rule table
 };
 
 export function currentDefaultsVersion(pageId: string): number {

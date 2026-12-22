@@ -33,7 +33,7 @@ function renderPrompt(onApplied = vi.fn()) {
     <MemoryRouter initialEntries={['/dashboard']}>
       <Routes>
         <Route path="/dashboard" element={<StarterPrompt onApplied={onApplied} />} />
-        <Route path="/ui-preferences" element={<div>Settings page</div>} />
+        <Route path="/ui-preferences" element={<div>UI Preferences page</div>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -107,10 +107,10 @@ describe('StarterPrompt decisions', () => {
     expect(applyPackMock).not.toHaveBeenCalled();
   });
 
-  it('Browse in Settings opens the Starters tab and remembers the choice', () => {
+  it('Browse in UI Preferences opens the Starters tab and remembers the choice', () => {
     renderPrompt();
-    fireEvent.click(screen.getByRole('button', { name: 'Browse in Settings' }));
-    expect(screen.getByText('Settings page')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse in UI Preferences' }));
+    expect(screen.getByText('UI Preferences page')).toBeTruthy();
     expect(localStorage.getItem(STARTER_PROMPT_KEY)).toBe('dismissed');
   });
 

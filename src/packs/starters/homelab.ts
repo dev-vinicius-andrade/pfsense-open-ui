@@ -22,7 +22,7 @@ const home = () =>
       { panelId: 'system-stats', widthPct: 50, height: 280, componentConfig: { chartType: 'gauge' } },
       { panelId: 'version-states', widthPct: 50, height: 280, componentConfig: { stateTableStyle: 'bar' } },
     ],
-  ]);
+  ], { hidden: [[{ panelId: 'hero-stats', widthPct: 100, height: 168 }]] });
 
 const lab = tabContainerPage({
   id: 'lab',

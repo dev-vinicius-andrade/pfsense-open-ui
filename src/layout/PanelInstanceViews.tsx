@@ -52,7 +52,7 @@ export function CustomWidgetInstanceView({ widgetId }: { widgetId: string }) {
           Widget removed
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          This custom widget no longer exists in Settings &gt; Custom Widgets.
+          This custom widget no longer exists in UI Preferences &gt; Custom Widgets.
         </Typography>
       </Box>
     );

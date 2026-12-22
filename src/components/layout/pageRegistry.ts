@@ -15,7 +15,7 @@ export const PAGE_REGISTRY: PageEntry[] = [
   { id: 'interfaces', label: 'Interfaces', path: '/interfaces', icon: 'SettingsEthernet', category: 'interfaces', isTopLevel: true },
   { id: 'vpn', label: 'VPN', path: '/vpn', icon: 'VpnKey', category: 'vpn', isTopLevel: true },
   { id: 'services', label: 'Services', path: '/services', icon: 'Dns', category: 'services', isTopLevel: true },
-  { id: 'settings', label: 'Settings', path: '/system', icon: 'Settings', category: 'settings', isTopLevel: true },
+  { id: 'settings', label: 'System', path: '/system', icon: 'Settings', category: 'settings', isTopLevel: true },
   { id: 'monitoring', label: 'Monitoring', path: '/monitoring', icon: 'MonitorHeart', category: 'monitoring', isTopLevel: true },
   { id: 'ui-preferences', label: 'UI Preferences', path: '/ui-preferences', icon: 'Palette', category: 'ui-preferences', isTopLevel: true },
 
@@ -52,7 +52,7 @@ export const PAGE_REGISTRY: PageEntry[] = [
   { id: 'ssh', label: 'SSH', path: '/services/ssh', icon: 'Terminal', category: 'services', isTopLevel: false },
   { id: 'cron-jobs', label: 'Cron Jobs', path: '/services/cron', icon: 'Timer', category: 'services', isTopLevel: false },
 
-  // Settings sub-pages (pfSense system configuration)
+  // System sub-pages (pfSense system administration; category id stays `settings`)
   { id: 'settings-users', label: 'Users', path: '/system/users', icon: 'People', category: 'settings', isTopLevel: false },
   { id: 'settings-certificates', label: 'Certificates', path: '/system/certificates', icon: 'VerifiedUser', category: 'settings', isTopLevel: false },
   { id: 'settings-firmware', label: 'Firmware', path: '/system/firmware', icon: 'SystemUpdate', category: 'settings', isTopLevel: false },
@@ -69,6 +69,24 @@ export const PAGE_REGISTRY: PageEntry[] = [
   { id: 'monitoring-states', label: 'State Table', path: '/monitoring/states', icon: 'TableChart', category: 'monitoring', isTopLevel: false },
   { id: 'monitoring-gateways', label: 'Gateways', path: '/monitoring/gateways', icon: 'CellTower', category: 'monitoring', isTopLevel: false },
 ];
+
+/** Display names of the page categories (the ids are stable keys, not labels). */
+export const CATEGORY_LABELS: Record<string, string> = {
+  dashboard: 'Dashboard',
+  firewall: 'Firewall',
+  nat: 'NAT',
+  interfaces: 'Interfaces',
+  vpn: 'VPN',
+  services: 'Services',
+  settings: 'System',
+  monitoring: 'Monitoring',
+  'ui-preferences': 'UI Preferences',
+};
+
+/** The display name of a page category; unknown categories fall back to their id. */
+export function getCategoryLabel(category: string): string {
+  return CATEGORY_LABELS[category] ?? category;
+}
 
 export function getPagesByCategory(): Map<string, PageEntry[]> {
   const map = new Map<string, PageEntry[]>();

@@ -16,6 +16,6 @@ export function starterToToml(def: StarterDefinition): string {
   if (views && Object.keys(views).length > 0) ordered.views = views;
 
   const name = def.name.replace(/[\r\n]+/g, ' ');
-  const header = `# ${name} starter for pfsense-open-ui — apply it in Settings > Starters, or import this file in Settings > Packs\n\n`;
+  const header = `# ${name} starter for pfsense-open-ui — apply it in UI Preferences > Starters, or import this file in UI Preferences > Layout Packs\n\n`;
   return header + stringify(toTomlSafe(ordered) as Record<string, unknown>);
 }

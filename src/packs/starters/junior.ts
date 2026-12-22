@@ -16,7 +16,12 @@ const dashboard = pageLayout(
       { panelId: 'system-stats', widthPct: 50, height: 320, componentConfig: { chartType: 'linear', showLoadAverage: false } },
     ],
   ],
-  { hidden: [[{ panelId: 'version-states', widthPct: 100, height: 200 }]] },
+  {
+    hidden: [
+      [{ panelId: 'version-states', widthPct: 100, height: 200 }],
+      [{ panelId: 'hero-stats', widthPct: 100, height: 168 }],
+    ],
+  },
 );
 
 const checks = tabContainerPage({
@@ -44,7 +49,7 @@ export const JUNIOR_STARTER: StarterDefinition = {
   highlights: [
     'Catppuccin Latte light theme, relaxed layout, comfortable density and 110% text size',
     'Dashboard: health banner, gateways, interfaces, services and a simple system stats panel, all large; version details hidden',
-    'Hides NAT and Settings from the menu; Dashboard, Firewall rules, Live status and Remote access (VPN) come first',
+    'Hides NAT and System (pfSense administration) from the menu; Dashboard, Firewall rules, Live status and Remote access (VPN) come first',
     'Plainer menu names: Firewall rules, Live status, Remote access (VPN)',
     'Adds a Daily checks page: gateways, interfaces and services as tabs, in the order to check them',
   ],
@@ -55,7 +60,7 @@ export const JUNIOR_STARTER: StarterDefinition = {
       name: 'Junior firewall manager',
       author: 'pfsense-open-ui',
       description:
-        'Calm, guided setup: light theme, larger text, a simple dashboard, NAT and Settings hidden from the menu, ' +
+        'Calm, guided setup: light theme, larger text, a simple dashboard, NAT and System hidden from the menu,' +
         'friendlier menu names and a Daily checks page.',
     },
     theme: { scheme: 'catppuccin-latte', mode: 'light' },

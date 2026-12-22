@@ -15,6 +15,7 @@ import {
   Button,
   useMediaQuery,
   useTheme,
+  alpha,
 } from '@mui/material';
 import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import SecurityIcon from '@mui/icons-material/Security';
@@ -176,11 +177,20 @@ interface NavEntryProps {
 
 function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProps) {
   const IconComponent = getIcon(iconKey, DashboardIcon);
+  // Expanded: long (custom) labels are cut with an ellipsis; show the full label on hover/focus.
+  const [labelCut, setLabelCut] = useState(false);
+  const measureLabel = (event: React.SyntheticEvent<HTMLElement>) => {
+    if (collapsed) return;
+    const text = event.currentTarget.querySelector<HTMLElement>('[data-nav-label]');
+    setLabelCut(!!text && text.scrollWidth > text.clientWidth);
+  };
 
   const button = (
     <ListItemButton
       selected={isActive}
       onClick={onClick}
+      onMouseEnter={measureLabel}
+      onFocus={measureLabel}
       sx={{
         borderRadius: 2,
         mb: 0.5,
@@ -196,8 +206,9 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
         ...(collapsed ? { borderRight: '4px solid transparent', borderRightColor: 'transparent' } : {}),
         transition: 'background-color 150ms ease, transform 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease',
         '&:hover': {
-          backgroundColor: 'action.hover',
-          opacity: 0.92,
+          // action.hover (4% on light themes) was nearly invisible against the paper.
+          backgroundColor: (theme) =>
+            alpha(theme.palette.text.primary, theme.palette.mode === 'dark' ? 0.12 : 0.08),
           transform: collapsed ? 'none' : 'scale(1.01)',
         },
         '&.Mui-selected': {
@@ -238,6 +249,7 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
           primary={
             <Typography
               component="span"
+              data-nav-label
               sx={{
                 fontSize: 14,
                 fontWeight: isActive ? 600 : 500,
@@ -256,15 +268,11 @@ function NavEntry({ label, iconKey, isActive, onClick, collapsed }: NavEntryProp
     </ListItemButton>
   );
 
-  if (collapsed) {
-    return (
-      <Tooltip title={label} placement="right" arrow>
-        {button}
-      </Tooltip>
-    );
-  }
-
-  return button;
+  return (
+    <Tooltip title={collapsed || labelCut ? label : ''} placement="right" arrow>
+      {button}
+    </Tooltip>
+  );
 }
 
 interface SectionLabelProps {
@@ -301,8 +309,8 @@ function SectionLabel({ children, visible }: SectionLabelProps) {
           fontWeight: 700,
           letterSpacing: '0.1em',
           textTransform: 'uppercase',
+          // Full text.secondary: the old 0.7 opacity fell below 4.5:1 on light themes.
           color: 'text.secondary',
-          opacity: 0.7,
           lineHeight: 1,
         }}
       >
@@ -353,7 +361,7 @@ function MyPagesSection({ showLabels, onNavigate, collapsed }: {
  size="small"
  startIcon={<AddIcon />}
  onClick={() => setDialogOpen(true)}
- sx={{ mt: 0.5, ml: 1 }}
+ sx={{ mt: 0.5, ml: 1, minHeight: { xs: 40, md: 'auto' } }}
  >
  New page
  </Button>
@@ -474,8 +482,8 @@ export function SidebarContent({ showLabels, onNavigate, collapsed }: {
 export function Sidebar() {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const sidebarOpen = useUiStore((state) => state.sidebarOpen);
-  const toggleSidebar = useUiStore((state) => state.toggleSidebar);
+  const open = useUiStore((state) => state.mobileNavOpen);
+  const setOpen = useUiStore((state) => state.setMobileNavOpen);
   const navigate = useNavigate();
 
   if (!isMobile) {
@@ -483,17 +491,18 @@ export function Sidebar() {
     return null;
   }
 
+  const close = () => setOpen(false);
   // Mobile: temporary overlay drawer
   const handleNavigate = (path: string) => {
     navigate(path);
-    toggleSidebar();
+    close();
   };
 
   return (
     <Drawer
       variant="temporary"
-      open={sidebarOpen}
-      onClose={toggleSidebar}
+      open={open}
+      onClose={close}
       ModalProps={{ keepMounted: true }}
       sx={{
         '& .MuiDrawer-paper': {
@@ -504,7 +513,7 @@ export function Sidebar() {
       }}
     >
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', p: 0.5 }}>
-        <IconButton size="small" onClick={toggleSidebar} aria-label="close sidebar">
+        <IconButton onClick={close} aria-label="close sidebar" sx={{ width: 44, height: 44 }}>
           <MenuOpenIcon />
         </IconButton>
       </Box>

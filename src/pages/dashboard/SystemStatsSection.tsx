@@ -9,7 +9,8 @@ import {
 } from '@mui/material';
 import { GaugeChart } from '@/components/charts/GaugeChart';
 import { fetchSystemStatus } from '@/api/modules/status';
-import { Tile, tileLabelSx } from './Tile';
+import { Tile } from './Tile';
+import { bodySx, labelSx } from './typeScale';
 
 const gridSx = {
   display: 'grid',
@@ -95,8 +96,8 @@ export function SystemStatsSection({ config = DEFAULT_CONFIG }: SystemStatsSecti
             {isLinear ? (
               <>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 0.75 }}>
-                  <Typography sx={tileLabelSx}>{metric.label}</Typography>
-                  <Typography sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                  <Typography sx={labelSx}>{metric.label}</Typography>
+                  <Typography sx={{ ...bodySx, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                     {metric.value.toFixed(1)}%
                   </Typography>
                 </Box>
@@ -116,16 +117,16 @@ export function SystemStatsSection({ config = DEFAULT_CONFIG }: SystemStatsSecti
       })}
       {config.showUptime && (
         <Tile>
-          <Typography sx={tileLabelSx}>Uptime</Typography>
-          <Typography sx={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <Typography sx={labelSx}>Uptime</Typography>
+          <Typography sx={{ ...bodySx, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
             {formatUptime(data.uptime)}
           </Typography>
         </Tile>
       )}
       {config.showLoadAverage && (
         <Tile>
-          <Typography sx={tileLabelSx}>Load average</Typography>
-          <Typography sx={{ fontSize: 18, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+          <Typography sx={labelSx}>Load average</Typography>
+          <Typography sx={{ ...bodySx, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
             {(data.load_average ?? []).map((v) => v.toFixed(2)).join(' / ') || '—'}
           </Typography>
         </Tile>

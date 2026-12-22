@@ -420,7 +420,7 @@ function NoCustomWidgets({ onNavigate }: { onNavigate: () => void }) {
   return (
     <Box component="li" sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
       <Typography variant="body2" color="text.secondary">
-        No custom widgets yet. Build one in Settings &gt; Custom Widgets.
+        No custom widgets yet. Build one in UI Preferences &gt; Custom Widgets.
       </Typography>
       {inRouter && <CustomWidgetsLink onNavigate={onNavigate} />}
     </Box>

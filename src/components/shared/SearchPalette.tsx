@@ -15,7 +15,7 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import * as MuiIcons from '@mui/icons-material';
-import { PAGE_REGISTRY, type PageEntry } from '@/components/layout/pageRegistry';
+import { PAGE_REGISTRY, getCategoryLabel, type PageEntry } from '@/components/layout/pageRegistry';
 import { useConfigStore } from '@/stores/configStore';
 import { customPageId } from '@/layout/contracts';
 import { CUSTOM_PAGE_PARENT_LABELS, customPagePath } from '@/pages/custom/customPageRoutes';
@@ -41,18 +41,21 @@ const SETTINGS_ITEMS: SearchItem[] = [
   { id: 'pref-font-scale', label: 'Font Scale', path: '/ui-preferences?tab=appearance', icon: 'TextFields', category: 'UI Preferences', description: 'Adjust font size scaling' },
   { id: 'pref-layout-preset', label: 'Layout Preset', path: '/ui-preferences?tab=layout', icon: 'ViewQuilt', category: 'UI Preferences', description: 'Choose a layout preset' },
   { id: 'pref-menu-order', label: 'Menu Order', path: '/ui-preferences?tab=navigation', icon: 'DragHandle', category: 'UI Preferences', description: 'Customize sidebar menu order' },
-  { id: 'pref-custom-widgets', label: 'Custom Widgets', path: '/ui-preferences?tab=widgets', icon: 'Widgets', category: 'UI Preferences', description: 'Configure dashboard widgets' },
+  { id: 'pref-custom-widgets', label: 'Custom Widgets', path: '/ui-preferences?tab=custom-widgets', icon: 'Widgets', category: 'UI Preferences', description: 'Configure dashboard widgets' },
 ];
 
 function buildSearchIndex(): SearchItem[] {
-  const pageItems: SearchItem[] = PAGE_REGISTRY.map((entry: PageEntry) => ({
-    id: entry.id,
-    label: entry.label,
-    path: entry.path,
-    icon: entry.icon,
-    category: entry.category,
-    description: entry.isTopLevel ? entry.category : `${entry.category} > ${entry.label}`,
-  }));
+  const pageItems: SearchItem[] = PAGE_REGISTRY.map((entry: PageEntry) => {
+    const category = getCategoryLabel(entry.category);
+    return {
+      id: entry.id,
+      label: entry.label,
+      path: entry.path,
+      icon: entry.icon,
+      category,
+      description: entry.isTopLevel ? category : `${category} > ${entry.label}`,
+    };
+  });
 
   return [...pageItems, ...SETTINGS_ITEMS];
 }

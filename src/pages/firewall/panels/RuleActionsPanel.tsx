@@ -1,8 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Box, Button } from '@mui/material';
+import { Alert, Box, Button } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import { firewallQueryKeys, fetchFirewallRules } from '@/api/modules/firewall';
 import { useFirewallRuleContext } from '../useFirewallRuleContext';
@@ -46,22 +45,35 @@ export function RuleActionsPanel({ panelId, layout }: RuleActionsPanelProps) {
  };
 
  return (
- <Box data-panel-id={panelId} sx={{ display: 'flex', flexDirection: 'column', gap: 2, height: '100%' }}>
- {config.showApplyButton && (
- <PendingChangesBanner
- hasChanges={hasPendingChanges}
- onApply={() => applyChanges.mutate()}
- isApplying={applyChanges.isPending}
- />
+ <Box data-panel-id={panelId} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+ {/* Compact, one-line notice: it grows this toolbar row only while changes are unapplied. */}
+ {config.showApplyButton && hasPendingChanges && (
+ <Alert
+ severity="warning"
+ sx={{ py: 0, alignItems: 'center', '& .MuiAlert-message': { py: 0.75 } }}
+ action={
+ <Button
+ color="inherit"
+ size="small"
+ variant="outlined"
+ onClick={() => applyChanges.mutate()}
+ disabled={applyChanges.isPending}
+ >
+ {applyChanges.isPending ? 'Applying...' : 'Apply changes'}
+ </Button>
+ }
+ >
+ Unapplied rule changes
+ </Alert>
  )}
 
- <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+ <Box sx={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
  {config.showRefresh && (
- <Button startIcon={<RefreshIcon />} onClick={handleRefresh} disabled={isLoading}>
+ <Button size="small" startIcon={<RefreshIcon />} onClick={handleRefresh} disabled={isLoading}>
  Refresh
  </Button>
  )}
- <Button variant="contained" startIcon={<AddIcon />} onClick={handleCreate} color="primary">
+ <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={handleCreate} color="primary">
  Add Rule
  </Button>
  </Box>

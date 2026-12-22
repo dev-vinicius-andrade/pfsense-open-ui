@@ -7,13 +7,14 @@ import CodeIcon from '@mui/icons-material/Code';
 import SearchIcon from '@mui/icons-material/Search';
 import EditIcon from '@mui/icons-material/Edit';
 import CheckIcon from '@mui/icons-material/Check';
+import KeyboardIcon from '@mui/icons-material/Keyboard';
 import { useState, lazy, Suspense } from 'react';
 import { useUiStore } from '@/stores/uiStore';
 import { useAuth } from '@/auth/useAuth';
-import { hasRegisteredPanels } from '@/layout/panelRegistry';
-import { useCurrentPageId } from '@/layout/useCurrentPageId';
-import { CUSTOM_PAGE_PREFIX } from '@/layout/contracts';
 import { HealthChip } from '@/health/HealthChip';
+import { useShortcutsStore } from '@/shortcuts/shortcutsStore';
+import { useCanEditLayout } from './useCanEditLayout';
+import { useNavToggle } from './useNavToggle';
 
 const TerminalFloatingPanel = lazy(() =>
  import('@/components/terminal/TerminalFloatingPanel').then((m) => ({ default: m.TerminalFloatingPanel })),
@@ -29,14 +30,13 @@ export function TopBar({ onSearchClick }: TopBarProps) {
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const isTablet = useMediaQuery(theme.breakpoints.between('sm', 'md'));
-  const { toggleSidebar, themeMode, setThemeMode, floatingTerminalOpen, toggleFloatingTerminal, layoutEditMode, toggleLayoutEditMode } = useUiStore();
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
+  const { themeMode, setThemeMode, floatingTerminalOpen, toggleFloatingTerminal, layoutEditMode, toggleLayoutEditMode } = useUiStore();
+  const toggleNav = useNavToggle();
+  const openShortcuts = useShortcutsStore((s) => s.setDialogOpen);
   const { user, logout } = useAuth();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
-  const currentPageId = useCurrentPageId();
-  // Custom pages start empty (no registered panels) and are built entirely in edit mode.
-  const canEditLayout =
-    currentPageId !== undefined &&
-    (hasRegisteredPanels(currentPageId) || currentPageId.startsWith(CUSTOM_PAGE_PREFIX));
+  const canEditLayout = useCanEditLayout();
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
   const shortcutHint = isMac ? '⌘K' : 'Ctrl+K';
@@ -67,12 +67,13 @@ export function TopBar({ onSearchClick }: TopBarProps) {
         borderColor: 'divider',
       }}
     >
-      <Toolbar>
+      {/* Touch widths: every header icon button is at least a 40px square (density can shrink them). */}
+      <Toolbar sx={{ [theme.breakpoints.down('md')]: { '& .MuiIconButton-root': { minWidth: 40, minHeight: 40 } } }}>
         <IconButton
           edge="start"
           color="inherit"
           aria-label="toggle sidebar"
-          onClick={toggleSidebar}
+          onClick={toggleNav}
           sx={{ mr: 2 }}
         >
           <MenuIcon />
@@ -142,6 +143,15 @@ export function TopBar({ onSearchClick }: TopBarProps) {
             >
               <CodeIcon />
             </IconButton>
+          )}
+
+          {/* Phones rarely have a keyboard and the header is already full there. */}
+          {!isPhone && (
+            <Tooltip title="Keyboard shortcuts (?)">
+              <IconButton color="inherit" aria-label="keyboard shortcuts" onClick={() => openShortcuts(true)}>
+                <KeyboardIcon />
+              </IconButton>
+            </Tooltip>
           )}
 
           <IconButton

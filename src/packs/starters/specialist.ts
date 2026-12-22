@@ -19,7 +19,7 @@ const daily = () =>
       { panelId: 'system-stats', widthPct: 50, height: 200, componentConfig: { chartType: 'linear' } },
     ],
     [{ panelId: 'services', widthPct: 100, height: 200, componentConfig: { ...SERVICES_STRIP } }],
-  ]);
+  ], { hidden: [[{ panelId: 'hero-stats', widthPct: 100, height: 168 }]] });
 
 /** During an outage: links and interfaces large, system details out of the way. */
 const incident = pageLayout(
@@ -36,6 +36,7 @@ const incident = pageLayout(
         { panelId: 'system-stats', widthPct: 50, height: 200 },
         { panelId: 'version-states', widthPct: 50, height: 200 },
       ],
+      [{ panelId: 'hero-stats', widthPct: 100, height: 168 }],
     ],
   },
 );

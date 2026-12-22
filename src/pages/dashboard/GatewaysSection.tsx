@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import {
   Alert,
+  Box,
   Button,
   Skeleton,
   Table,
@@ -10,6 +11,8 @@ import {
   TableHead,
   TableRow,
   Typography,
+  useMediaQuery,
+  useTheme,
 } from '@mui/material';
 import { StatusChip } from '@/components/shared/StatusChip';
 import { fetchGateways } from '@/api/modules/status';
@@ -35,8 +38,59 @@ const DEFAULT_CONFIG: GatewaysSectionConfig = {
   compactMode: false,
 };
 
+const formatMetric = (value: number | undefined) => value?.toFixed(1) ?? '—';
+
+/**
+ * Phones: one stacked row per gateway (name + status, address, latency/loss) instead of
+ * a table that scrolls sideways inside the panel.
+ */
+function GatewayList({ gateways, config }: { gateways: Gateway[]; config: GatewaysSectionConfig }) {
+  const metrics = (gw: Gateway) =>
+    [
+      config.showLatency ? `Latency ${formatMetric(gw.latency)} ms` : null,
+      config.showLoss ? `Loss ${formatMetric(gw.loss)} %` : null,
+    ].filter(Boolean).join(' · ');
+
+  return (
+    <Box component="ul" aria-label="Gateways" sx={{ listStyle: 'none', m: 0, p: 0 }}>
+      {gateways.map((gw) => (
+        <Box
+          component="li"
+          key={gw.name}
+          sx={{
+            py: config.compactMode ? 0.75 : 1.25,
+            borderBottom: '1px solid',
+            borderColor: 'divider',
+            '&:last-of-type': { borderBottom: 0 },
+            minWidth: 0,
+          }}
+        >
+          <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>
+              {gw.description || gw.name}
+            </Typography>
+            <StatusChip status={gw.status} />
+          </Box>
+          {config.showAddress && gw.address && (
+            <Typography variant="body2" color="text.secondary" sx={{ fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
+              {gw.address}
+            </Typography>
+          )}
+          {(config.showLatency || config.showLoss) && (
+            <Typography variant="caption" color="text.secondary" component="p" sx={{ m: 0 }}>
+              {metrics(gw)}
+            </Typography>
+          )}
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
 export function GatewaysSection({ config }: GatewaysSectionProps) {
   const resolved = { ...DEFAULT_CONFIG, ...config };
+  const theme = useTheme();
+  const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['gateways'],
     queryFn: fetchGateways,
@@ -61,6 +115,8 @@ export function GatewaysSection({ config }: GatewaysSectionProps) {
           <Skeleton variant="rectangular" height={80} />
         ) : !data || data.length === 0 ? (
           <Typography color="text.secondary">No gateways configured.</Typography>
+        ) : isPhone ? (
+          <GatewayList gateways={data} config={resolved} />
         ) : (
           <TableContainer>
             <Table size="small">

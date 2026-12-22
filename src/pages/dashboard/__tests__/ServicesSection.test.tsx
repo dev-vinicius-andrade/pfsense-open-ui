@@ -9,6 +9,7 @@ vi.mock('@/api/modules/status', () => ({
 
 import { fetchServices } from '@/api/modules/status';
 import { ServicesSection, type ServicesConfig } from '../ServicesSection';
+import { sortServicesByAttention } from '../serviceOrder';
 
 const services = [
   { id: '1', name: 'unbound', status: 'running', category: 'dns', description: 'DNS Resolver' },
@@ -63,6 +64,26 @@ describe('ServicesSection', () => {
     row.focus();
     fireEvent.keyDown(row, { key: 'Enter' });
     expect(screen.getByTestId('location').textContent).toBe('/services');
+  });
+
+  it('sorts problems first: stopped, then unknown, then running, keeping API order within a group', () => {
+    const list = [
+      { id: 'a', name: 'a', status: 'running', category: '', description: '' },
+      { id: 'b', name: 'b', status: 'unknown', category: '', description: '' },
+      { id: 'c', name: 'c', status: 'stopped', category: '', description: '' },
+      { id: 'd', name: 'd', status: 'running', category: '', description: '' },
+      { id: 'e', name: 'e', status: 'stopped', category: '', description: '' },
+    ] as const;
+    expect(sortServicesByAttention([...list]).map((s) => s.name)).toEqual(['c', 'e', 'b', 'a', 'd']);
+  });
+
+  it.each(['grid', 'list'] as const)('renders stopped services first in the %s layout', async (layout) => {
+    renderSection({ ...base, layout });
+    const links = await screen.findAllByRole('link');
+    expect(links.map((l) => l.getAttribute('aria-label'))).toEqual([
+      'wireguard, offline, open WireGuard',
+      'unbound, online, open services',
+    ]);
   });
 
   it('exposes every service as a focusable link', async () => {
