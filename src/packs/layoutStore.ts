@@ -1,4 +1,5 @@
 import type { PageLayout } from '@/layout/types';
+import { isLayoutViewsStorageKey } from '@/layout/layoutViews';
 
 export const LAYOUT_STORAGE_PREFIX = 'pfsense-layout-';
 
@@ -25,7 +26,10 @@ export function listStoredLayoutIds(): string[] {
   const ids: string[] = [];
   for (let i = 0; i < localStorage.length; i++) {
     const key = localStorage.key(i);
-    if (key?.startsWith(LAYOUT_STORAGE_PREFIX)) ids.push(key.slice(LAYOUT_STORAGE_PREFIX.length));
+    // Saved views (layoutViews.ts) share the prefix but are not page layouts.
+    if (key?.startsWith(LAYOUT_STORAGE_PREFIX) && !isLayoutViewsStorageKey(key)) {
+      ids.push(key.slice(LAYOUT_STORAGE_PREFIX.length));
+    }
   }
   return ids;
 }

@@ -77,12 +77,6 @@ const menuSchema = z.object({
   customItems: z.array(customMenuItemSchema).optional(),
 });
 
-const dashboardWidgetSchema = z.object({
-  id: z.string(),
-  visible: z.boolean().default(true),
-  order: z.number(),
-});
-
 // Base fields shared by all custom widgets
 const customWidgetBaseSchema = z.object({
   id: z.string().min(1),
@@ -145,8 +139,10 @@ export type CustomWidget = z.infer<typeof customWidgetSchema>;
 export type ConfigWidget = z.infer<typeof configWidgetSchema>;
 export type TemplateWidget = z.infer<typeof templateWidgetSchema>;
 
+// The old `dashboard.widgets` list (hardcoded ids that matched no panel) is gone: panel visibility
+// and order live in the dashboard's page layout. z.object strips unknown keys, so a config.toml or
+// saved override that still carries `widgets` parses fine and the key is dropped.
 const dashboardSchema = z.object({
-  widgets: z.array(dashboardWidgetSchema).optional(),
   customWidgets: z.array(customWidgetSchema).optional(),
 });
 
@@ -168,12 +164,25 @@ const pageLayoutSchema = z.object({
   panels: z.array(panelLayoutSchema),
 });
 
-/** User-created page rendered at /p/<id> by a generic LayoutBuilder route. */
+/** Built-in sections a custom page can be placed under (`/<parent>/<slug>`). */
+export const customPageParentSchema = z.enum(['vpn', 'firewall']);
+
+/**
+ * User-created page rendered by a generic LayoutBuilder route.
+ * `id` is the stable internal key (its layout is stored under `custom:<id>`); `slug` is the
+ * user-chosen URL segment. Pages saved before slugs existed have none and keep using their id
+ * as the URL segment, so `/p/<id>` keeps working without a migration.
+ * The URL is `/p/<slug>` at top level, or `/<parent>/<slug>` when placed under a section.
+ */
 export const customPageSchema = z.object({
   id: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,47}$/),
   title: z.string().min(1).max(64),
   icon: z.string().default('Dashboard'),
+  slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(48).optional(),
+  parent: customPageParentSchema.optional(),
 });
+
+export type CustomPageParent = z.infer<typeof customPageParentSchema>;
 
 const defaultsSchema = z.object({
   landingPage: z.string().default('/dashboard'),

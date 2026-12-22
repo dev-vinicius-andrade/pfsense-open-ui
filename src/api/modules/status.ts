@@ -10,6 +10,8 @@ export interface SystemStatus {
   uptime: number;
   load_average: [number, number, number];
   temp?: number;
+  /** CPU cores (real API `cpu_count`); absent on the demo/mock API. */
+  cpu_count?: number;
 }
 
 /** "01 Day 02 Hours 03 Minutes 04 Seconds" (pfSense REST API v2) -> seconds. */
@@ -28,13 +30,25 @@ export function parseUptime(value: unknown): number {
  * pfSense REST API v2 reports `mem_usage`, `cpu_load_avg`, `temp_c` and a
  * human-readable `uptime` string; the demo/mock API uses the UI's own names.
  * Accept both.
+ *
+ * The real API's `cpu_usage` reads ~100% on an idle box, so when the real
+ * shape is present (`cpu_load_avg`) CPU is derived from the 1-minute load
+ * average divided by `cpu_count` (1 core if missing), clamped to 0-100.
+ * The demo/mock shape (no `cpu_load_avg`) keeps its `cpu_usage` as-is.
  */
 export function normalizeSystemStatus(raw: Record<string, unknown>): SystemStatus {
   const num = (v: unknown, fallback = 0) => (typeof v === 'number' && Number.isFinite(v) ? v : fallback);
   const load = (raw.load_average ?? raw.cpu_load_avg) as number[] | undefined;
   const temp = raw.temp ?? raw.temp_c;
+  const cores = num(raw.cpu_count);
+  const realLoad = raw.cpu_load_avg;
+  const cpuUsage =
+    Array.isArray(realLoad) && typeof realLoad[0] === 'number' && Number.isFinite(realLoad[0])
+      ? Math.min(100, Math.max(0, (realLoad[0] / (cores > 0 ? cores : 1)) * 100))
+      : num(raw.cpu_usage);
   return {
-    cpu_usage: num(raw.cpu_usage),
+    cpu_usage: cpuUsage,
+    cpu_count: cores > 0 ? cores : undefined,
     memory_usage: num(raw.memory_usage ?? raw.mem_usage),
     disk_usage: num(raw.disk_usage),
     uptime: parseUptime(raw.uptime),

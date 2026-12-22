@@ -1,6 +1,7 @@
 import { parse } from 'smol-toml';
 import type { LayoutPack } from '@/layout/contracts';
 import { useConfigStore } from '@/stores/configStore';
+import { mergeCustomPages } from '@/pages/custom/customPageRoutes';
 import { validatePack, checkPackSizeLimit } from './packSchema';
 
 const LAYOUT_PREFIX = 'pfsense-layout-';
@@ -76,17 +77,10 @@ export function applyPack(pack: LayoutPack, mode: ApplyMode): void {
   const currentState = useConfigStore.getState();
   const currentConfig = currentState.config;
 
-  let customPages = currentConfig.customPages ?? [];
-  if (mode === 'replace') {
-    customPages = pack.customPages ?? [];
-  } else if (pack.customPages) {
-    const existingIds = new Set(customPages.map((p) => p.id));
-    for (const page of pack.customPages) {
-      if (!existingIds.has(page.id)) {
-        customPages = [...customPages, page];
-      }
-    }
-  }
+  // Pages keep their id (the layout key); a URL slug that would collide gets a fresh one.
+  const customPages = mode === 'replace'
+    ? mergeCustomPages([], pack.customPages ?? [])
+    : mergeCustomPages(currentConfig.customPages ?? [], pack.customPages ?? []);
 
   const nextConfig = {
     ...currentConfig,

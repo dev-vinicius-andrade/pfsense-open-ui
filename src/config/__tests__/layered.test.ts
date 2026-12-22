@@ -54,6 +54,18 @@ describe('layered config', () => {
     expect(applyOverrides(base, { layouts: { x: {} } })).toBe(base);
   });
 
+  it('accepts saved overrides that still carry the retired dashboard.widgets key', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { config, dropped } = applyOverridesDetailed(base, {
+      theme: { mode: 'light' },
+      dashboard: { widgets: [{ id: 'system-status', visible: false, order: 0 }] },
+    });
+    expect(dropped).toEqual([]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(config.theme.mode).toBe('light');
+    expect(config.dashboard).not.toHaveProperty('widgets');
+  });
+
   it('drops invalid overrides instead of breaking startup', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(applyOverrides(base, { theme: { mode: 'sepia' } })).toEqual(base);

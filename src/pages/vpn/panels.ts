@@ -1,6 +1,8 @@
 import { lazy } from 'react';
 import { registerPanels } from '@/layout/panelRegistry';
+import { registerLegacyPageSplit } from '@/layout/legacyPageIds';
 import type { PanelDefinition } from '@/layout/types';
+import { VPN_TABS, vpnTabPageId } from './vpnTabs';
 
 const OpenVpnPanel = lazy(() =>
   import('./panels/OpenVpnPanel').then((m) => ({ default: m.OpenVpnPanel })),
@@ -12,12 +14,9 @@ const IpsecPanel = lazy(() =>
   import('./panels/IpsecPanel').then((m) => ({ default: m.IpsecPanel })),
 );
 
-// Canvas-based default layout (pixels).
-// Panels arranged vertically: openvpn, wireguard, ipsec
+// Canvas-based default layout (pixels). One full-width panel per tab page.
 const FULL_WIDTH = '100%';
 const ROW_HEIGHT = 480;
-// Only the first panel is visible by default; others are hidden.
-// Users toggle visibility via edit mode for tab-like behavior.
 export const VPN_PANELS: PanelDefinition[] = [
   {
     id: 'openvpn',
@@ -73,5 +72,10 @@ export const VPN_PANELS: PanelDefinition[] = [
   },
 ];
 
-// Auto-register on module load
-registerPanels('vpn', VPN_PANELS);
+// Each VPN type is its own route-backed tab (/vpn/<tab>) and its own canvas page
+// (`vpn-<tab>`), so layouts are customised per tab. Panel ids and schemas are
+// unchanged; legacy `vpn:<panelId>` keys are aliased in src/layout/legacyPageIds.ts.
+for (const tab of VPN_TABS) {
+  registerPanels(vpnTabPageId(tab), VPN_PANELS.filter((p) => p.id === tab));
+}
+registerLegacyPageSplit('vpn', Object.fromEntries(VPN_TABS.map((tab) => [tab, vpnTabPageId(tab)])));

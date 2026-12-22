@@ -1,19 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
 import {
   Alert,
   Box,
   Button,
+  ButtonBase,
   List,
-  ListItem,
+  ListItemButton,
   ListItemIcon,
   ListItemText,
   Skeleton,
   Typography,
+  alpha,
+  type SxProps,
+  type Theme,
 } from '@mui/material';
-import { Tile } from './Tile';
 import { StatusChip } from '@/components/shared/StatusChip';
 import { fetchServices } from '@/api/modules/status';
 import type { Service } from '@/api/modules/status';
+import { serviceTarget } from './serviceRoutes';
 
 const REFRESH_INTERVAL_MS = 30_000;
 
@@ -50,11 +55,51 @@ function mapServiceStatus(status: Service['status']): 'online' | 'offline' | 'un
   return 'unknown';
 }
 
+function serviceAriaLabel(svc: Service): string {
+  return `${svc.name}, ${mapServiceStatus(svc.status)}, open ${serviceTarget(svc.name).label}`;
+}
+
+const focusRingSx: SxProps<Theme> = {
+  '&.Mui-focusVisible, &:focus-visible': {
+    outline: '2px solid',
+    outlineColor: 'primary.main',
+    outlineOffset: 2,
+  },
+};
+
+/** Tonal tile look (same as `Tile`), tinted with the error color when the service is stopped. */
+function tileSx(stopped: boolean): SxProps<Theme> {
+  return [
+    {
+      display: 'flex',
+      flexDirection: 'column',
+      alignItems: 'stretch',
+      gap: 0.5,
+      width: '100%',
+      minWidth: 0,
+      p: 1.25,
+      borderRadius: 1,
+      border: '1px solid transparent',
+      textAlign: 'left',
+      bgcolor: 'action.hover',
+      transition: 'background-color 0.15s ease, border-color 0.15s ease',
+      '&:hover': { bgcolor: 'action.selected' },
+    },
+    stopped && ((theme: Theme) => ({
+      bgcolor: alpha(theme.palette.error.main, 0.08),
+      borderColor: alpha(theme.palette.error.main, 0.3),
+      '&:hover': { bgcolor: alpha(theme.palette.error.main, 0.14) },
+    })),
+    focusRingSx,
+  ] as SxProps<Theme>;
+}
+
 interface ServicesSectionProps {
   config?: ServicesConfig;
 }
 
 export function ServicesSection({ config }: ServicesSectionProps) {
+  const navigate = useNavigate();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['services'],
     queryFn: fetchServices,
@@ -65,6 +110,7 @@ export function ServicesSection({ config }: ServicesSectionProps) {
   const showDescription = config?.showDescription ?? true;
   const showStatusIcon = config?.showStatusIcon ?? true;
   const compactMode = config?.compactMode ?? false;
+  const openService = (svc: Service) => void navigate(serviceTarget(svc.name).path);
 
   if (isError) {
     return (
@@ -83,7 +129,14 @@ export function ServicesSection({ config }: ServicesSectionProps) {
         ) : layout === 'grid' ? (
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 1 }}>
             {data.map((svc: Service) => (
-              <Tile key={svc.id ?? svc.name} sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+              <ButtonBase
+                key={svc.id ?? svc.name}
+                component="div"
+                role="link"
+                aria-label={serviceAriaLabel(svc)}
+                onClick={() => openService(svc)}
+                sx={tileSx(svc.status === 'stopped')}
+              >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                   {showStatusIcon && (
                     svc.status === 'running' ? (
@@ -102,21 +155,30 @@ export function ServicesSection({ config }: ServicesSectionProps) {
                     {svc.description}
                   </Typography>
                 )}
-              </Tile>
+              </ButtonBase>
             ))}
           </Box>
         ) : (
           <List dense disablePadding>
             {data.map((svc: Service, index: number) => (
-              <ListItem
+              <ListItemButton
                 key={svc.id ?? svc.name}
+                role="link"
+                aria-label={serviceAriaLabel(svc)}
+                onClick={() => openService(svc)}
                 divider={index < data.length - 1}
-                sx={{
-                  '&:hover': { bgcolor: 'action.hover' },
-                  transition: 'background-color 0.15s ease',
-                  borderRadius: 1,
-                  ...(compactMode ? { py: 0.25, px: 1 } : {}),
-                }}
+                sx={[
+                  {
+                    transition: 'background-color 0.15s ease',
+                    borderRadius: 1,
+                    ...(compactMode ? { py: 0.25, px: 1 } : {}),
+                  },
+                  svc.status === 'stopped' && ((theme: Theme) => ({
+                    bgcolor: alpha(theme.palette.error.main, 0.08),
+                    '&:hover': { bgcolor: alpha(theme.palette.error.main, 0.14) },
+                  })),
+                  focusRingSx,
+                ] as SxProps<Theme>}
               >
                 {showStatusIcon && (
                   <ListItemIcon sx={{ minWidth: compactMode ? 28 : 36 }}>
@@ -139,7 +201,7 @@ export function ServicesSection({ config }: ServicesSectionProps) {
                   secondary={showDescription ? svc.description : undefined}
                 />
                 <StatusChip status={mapServiceStatus(svc.status)} />
-              </ListItem>
+              </ListItemButton>
             ))}
           </List>
         )}

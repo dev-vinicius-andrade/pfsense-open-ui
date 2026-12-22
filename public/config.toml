@@ -53,16 +53,8 @@ preset = "enterprise"
 # dns-host-overrides, vpn-openvpn, vpn-wireguard, monitoring-logs, etc.
 
 [dashboard]
-# Configure dashboard widget visibility and order
-# [[dashboard.widgets]]
-# id = "system-stats"
-# visible = true
-# order = 1
+# Panel visibility and order are edited per page: Customize on the dashboard, or Settings > Dashboard.
 
-# [[dashboard.widgets]]
-# id = "gateways"
-# visible = true
-# order = 2
 
 # Custom Widgets
 # Define custom dashboard widgets using config-driven or template-based approach.

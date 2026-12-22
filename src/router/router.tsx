@@ -6,7 +6,7 @@ import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
 import { SystemPage } from '@/pages/system/SystemPage';
-import { VpnDashboardPage } from '@/pages/vpn/VpnDashboardPage';
+import { vpnRoute } from '@/pages/vpn/vpnRoutes';
 import { ServicesPage } from '@/pages/services/ServicesPage';
 import { InterfacesPage } from '@/pages/interfaces/InterfacesPage';
 import { InterfaceConfigPage } from '@/pages/interfaces/InterfaceConfigPage';
@@ -26,7 +26,7 @@ import { DhcpLeasesPage } from '@/pages/services/DhcpLeasesPage';
 import { DhcpStaticMappingsPage } from '@/pages/services/DhcpStaticMappingsPage';
 import { ArpTablePage } from '@/pages/system/ArpTablePage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
-import { CustomPage } from '@/pages/custom/CustomPage';
+import { CustomPage, NestedCustomPage } from '@/pages/custom/CustomPage';
 
 const isDemo = import.meta.env.VITE_DEMO_MODE === 'true';
 const basename = isDemo ? '/pfsense-open-ui' : '/';
@@ -86,6 +86,12 @@ const routes: RouteObject[] = [
                   element: <FirewallAdvancedSettingsPage />,
                   handle: { breadcrumb: 'Advanced Settings' },
                 },
+                // User-created pages placed under Firewall; static sub-pages above win over :slug.
+                {
+                  path: ':slug',
+                  element: <NestedCustomPage parent="firewall" fallback={<NotFoundPage />} />,
+                  handle: { customPage: true },
+                },
               ],
             },
             {
@@ -138,11 +144,7 @@ const routes: RouteObject[] = [
               element: <VirtualIpsPage />,
               handle: { breadcrumb: 'Virtual IPs' },
             },
-            {
-              path: 'vpn/*',
-              element: <VpnDashboardPage />,
-              handle: { breadcrumb: 'VPN' },
-            },
+            vpnRoute,
             {
               path: 'services/dhcp-leases',
               element: <DhcpLeasesPage />,
@@ -179,9 +181,9 @@ const routes: RouteObject[] = [
               handle: { breadcrumb: 'UI Preferences' },
             },
             {
-              path: 'p/:pageId',
+              path: 'p/:slug',
               element: <CustomPage />,
-              handle: { breadcrumb: 'My pages' },
+              handle: { breadcrumb: 'My pages', customPage: true },
             },
             {
               path: '*',

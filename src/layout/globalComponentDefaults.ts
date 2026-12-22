@@ -1,4 +1,5 @@
 import { getAllRegisteredPageIds, getPanelsForPage } from './panelRegistry';
+import { legacyPanelKeys } from './legacyPageIds';
 import type { PanelDefinition, PanelLayout } from './types';
 
 export type ComponentConfigDefaults = Record<string, Record<string, unknown>>;
@@ -26,7 +27,10 @@ export function withGlobalComponentDefaults(
   definition: PanelDefinition,
   globals: ComponentConfigDefaults | undefined,
 ): PanelLayout {
-  const forPanel = globals?.[globalDefaultsKey(definition)];
+  const key = globalDefaultsKey(definition);
+  // Defaults saved before a page was split (e.g. `vpn:wireguard`) apply until the
+  // new key (`vpn-wireguard:wireguard`) is saved.
+  const forPanel = globals?.[key] ?? legacyPanelKeys(key).map((k) => globals?.[k]).find(Boolean);
   if (!forPanel || Object.keys(forPanel).length === 0) return layout;
   return { ...layout, componentConfig: { ...forPanel, ...(layout.componentConfig ?? {}) } };
 }
