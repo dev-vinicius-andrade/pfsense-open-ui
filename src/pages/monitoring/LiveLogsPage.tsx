@@ -137,6 +137,19 @@ function applyClientFilters(logs: LogEntry[], filters: LogFilterState, debounced
   });
 }
 
+const rowIds = new WeakMap<LogEntry, string>();
+let nextRowId = 0;
+
+/** Stable per entry object, so identical syslog lines still get distinct rows. */
+function getRowId(log: LogEntry): string {
+  let id = rowIds.get(log);
+  if (!id) {
+    id = `log-${nextRowId++}`;
+    rowIds.set(log, id);
+  }
+  return id;
+}
+
 interface LiveLogsPageProps {
   config?: Record<string, unknown>;
 }
@@ -222,7 +235,8 @@ export function LiveLogsPage({ config }: LiveLogsPageProps = {}) {
   };
 
   const filteredLogs = useMemo(
-    () => applyClientFilters(logs, filters, debouncedSearchText).slice(0, cfg.maxEntries),
+    // `logs` is oldest first, so the newest entries are at the end.
+    () => applyClientFilters(logs, filters, debouncedSearchText).slice(-cfg.maxEntries),
     [logs, filters, debouncedSearchText, cfg.maxEntries],
   );
 
@@ -545,8 +559,9 @@ export function LiveLogsPage({ config }: LiveLogsPageProps = {}) {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredLogs.map((log, index) => {
-                const rowId = `${log.timestamp}-${index}`;
+              filteredLogs.map((log) => {
+                // Not the position: it shifts as old entries leave the window.
+                const rowId = getRowId(log);
                 const isExpanded = expandedRowId === rowId;
                 return (
                   <LogRow
