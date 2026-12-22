@@ -1,5 +1,6 @@
 import { parse } from 'smol-toml';
 import { loginSchema, type AppConfig } from '@/config/schema';
+import { mergeCustomShapes } from '@/layout/customShapes';
 import { useConfigStore } from '@/stores/configStore';
 import { mergeCustomPages } from '@/pages/custom/customPageRoutes';
 import {
@@ -59,6 +60,8 @@ export interface ApplyPackSummary {
   customPages: number;
   /** Custom widgets added or updated from the pack. */
   widgets: number;
+  /** Panel shapes added or updated from the pack. */
+  shapes: number;
   /** Saved views written. */
   views: number;
   /** Dot paths of the preferences that were set, e.g. `layout.fontScale`, `menu.hidden`. */
@@ -148,6 +151,7 @@ function applyPreferences(prefs: PackPreferences | undefined, mode: ApplyMode): 
  * merge:
  *  - layouts: written only for pages that have no stored layout yet.
  *  - widgets: added by id (a widget with the same id is updated; your other widgets are kept).
+ *  - customShapes: added by id, like widgets (in replace mode too, so your own shapes are never lost).
  *  - customPages: added after the existing ones (same id skipped, colliding URL slug renamed).
  *  - theme: shallow-merged over the current theme.
  *  - preferences: key by key; a key the pack leaves out is untouched. Scalars (preset, density,
@@ -218,10 +222,13 @@ export function applyPack(pack: StarterPack, mode: ApplyMode): ApplyPackSummary 
   const customWidgets =
     packWidgets.length > 0 ? [...currentWidgets.filter((w) => !widgetIds.has(w.id)), ...packWidgets] : currentWidgets;
 
+  const packShapes = pack.customShapes ?? [];
+
   const nextConfig = {
     ...currentConfig,
     customPages,
     ...(packWidgets.length > 0 ? { dashboard: { ...currentConfig.dashboard, customWidgets } } : {}),
+    ...(packShapes.length > 0 ? { customShapes: mergeCustomShapes(currentConfig.customShapes, packShapes) } : {}),
     ...(pack.theme && mode === 'replace' ? { theme: pack.theme } : {}),
     ...(pack.theme && mode === 'merge' ? { theme: { ...currentConfig.theme, ...pack.theme } } : {}),
   };
@@ -251,6 +258,7 @@ export function applyPack(pack: StarterPack, mode: ApplyMode): ApplyPackSummary 
     layouts: layoutsWritten,
     customPages: customPages.length - existingPages.length,
     widgets: packWidgets.length,
+    shapes: packShapes.length,
     views: viewsWritten,
     preferencesApplied,
   };

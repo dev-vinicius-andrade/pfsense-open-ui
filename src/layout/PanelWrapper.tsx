@@ -30,7 +30,8 @@ import type { PanelDefinition, PanelLayout, PageLayout } from './types';
 import { resolvePanelStyle } from './resolvePanelStyles';
 import { useConfigStore } from '@/stores/configStore';
 import { withGlobalComponentDefaults } from './globalComponentDefaults';
-import { panelShapeStyle } from './panelShape';
+import { SHAPE_GLOW, panelShapeStyle, shapeBodySx, shapeCardSx } from './panelShape';
+import { HEADER_HEIGHT_PX, HEADER_PADDING_PX } from './shapeGeometry';
 import { usePanelInstanceCommands } from './panelInstanceCommands';
 import { isInstanceId } from './panelInstances';
 import { touchTargetsSx } from './touchTargets';
@@ -107,6 +108,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
 }: PanelWrapperProps) {
   const globalDefaults = useConfigStore((s) => s.config.layout.componentConfigs);
   const panelShape = useConfigStore((s) => s.config.layout.panelShape);
+  const customShapes = useConfigStore((s) => s.config.customShapes);
   const instanceCommands = usePanelInstanceCommands();
   const isInstance = isInstanceId(definition.id);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
@@ -296,7 +298,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   // Resolve new WP-1 style fields with full fallback chain
   const resolvedStyle = resolvePanelStyle(layout, definition);
 
-  const shape = panelShapeStyle(panelShape);
+  const shape = panelShapeStyle(panelShape, 1, customShapes);
 
   return (
     <Box
@@ -306,7 +308,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
         height: '100%',
         width: '100%',
         // A clipped card has no outline on its cut edges: a thin glow follows the clipped shape instead.
-        ...(shape.clipped ? { filter: (t) => `drop-shadow(0 0 1px ${t.palette.primary.main})` } : {}),
+        ...(shape.clipped ? { filter: (t) => SHAPE_GLOW(t.palette.primary.main) } : {}),
       }}
     >
       <Paper
@@ -323,17 +325,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
               : effectiveBorderColor ?? (isEditMode ? 'primary.main' : 'divider'),
           borderRadius:
             shape.borderRadius ?? (effectiveBorderRadius != null ? `${effectiveBorderRadius}px` : 1),
-          ...(shape.clipPath ? { clipPath: shape.clipPath } : {}),
-          ...(shape.maskImage
-            ? {
-                maskImage: shape.maskImage,
-                WebkitMaskImage: shape.maskImage,
-                maskComposite: 'intersect',
-                WebkitMaskComposite: 'source-in',
-              }
-            : {}),
-          ...(shape.topInset ? { paddingTop: `${shape.topInset}px` } : {}),
-          ...(shape.rightInset ? { paddingRight: `${shape.rightInset}px` } : {}),
+          ...shapeCardSx(shape),
           bgcolor: effectiveBgColor ?? undefined,
           opacity: resolvedStyle.opacity,
           transition: 'border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease',
@@ -346,9 +338,9 @@ export const PanelWrapper = React.memo(function PanelWrapper({
             {
               display: 'flex',
               alignItems: 'center',
-              pl: `${12 + shape.headerInset}px`,
-              pr: 1.5,
-              minHeight: 36,
+              pl: `${HEADER_PADDING_PX + shape.headerInset}px`,
+              pr: `${HEADER_PADDING_PX + shape.headerInsetRight}px`,
+              minHeight: HEADER_HEIGHT_PX,
               flexShrink: 0,
               borderBottom: '1px solid',
               borderColor: 'divider',
@@ -565,7 +557,7 @@ export const PanelWrapper = React.memo(function PanelWrapper({
             position: 'relative',
             display: 'flex',
             flexDirection: 'column',
-            p: `${resolvedStyle.padding}px`,
+            ...shapeBodySx(shape, resolvedStyle.padding),
             fontSize: `${resolvedStyle.fontSize}px`,
             letterSpacing: `${resolvedStyle.letterSpacing}em`,
           }}

@@ -6,7 +6,7 @@
  * optional preferences and saved views, and display metadata for the gallery.
  */
 import type { LayoutPack } from '@/layout/contracts';
-import type { BrandConfig, CustomWidget, LoginConfig, PanelDefaults, SceneId, SharedFont } from '@/config/schema';
+import type { BrandConfig, CustomPanelShape, CustomWidget, LoginConfig, PanelDefaults, PanelShape, SceneId, SharedFont } from '@/config/schema';
 import type { PageLayout } from '@/layout/types';
 
 /** Subset of AppConfig a starter may set. Mirrors src/config/schema.ts layoutSchema / menuSchema. */
@@ -23,7 +23,7 @@ export interface PackPreferences {
     /** Outline of every panel card. */
     /** A scene drawn behind the whole app. */
     backdrop?: SceneId;
-    panelShape?: 'rounded' | 'chamfer' | 'hex' | 'tab' | 'slant' | 'elbow' | 'leaf' | 'arrow' | 'ticket' | 'scoop' | 'canopy' | 'steps';
+    panelShape?: PanelShape;
     /** Global panel look; `borderRadius` also sets the corner radius of the whole theme. */
     panelDefaults?: PanelDefaults;
     /** Global component defaults, keyed `<pageId>:<panelId>` (see src/layout/globalComponentDefaults.ts). */
@@ -51,6 +51,8 @@ export type StarterPersona = 'specialist' | 'homelab' | 'junior' | 'wall' | 'coc
 export interface StarterPack extends LayoutPack {
   /** Custom widgets that `layouts` place as `widget:<id>` panel instances. Added by id on apply. */
   widgets?: CustomWidget[];
+  /** Panel shapes `preferences.layout.panelShape` can use as `custom:<id>`. Added by id on apply. */
+  customShapes?: CustomPanelShape[];
   preferences?: PackPreferences;
   /** pageId -> views. The first view is NOT auto-activated; `layouts[pageId]` is the active layout. */
   views?: Record<string, PackView[]>;

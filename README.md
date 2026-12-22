@@ -102,7 +102,7 @@ landingPage = "/dashboard"
   `..`, no URLs, no absolute paths, no backslashes. Included files can include others (3 levels deep,
   16 files in all; a cycle is skipped).
 - Files apply in the listed order, then the including file on top, so `config.toml` always wins.
-  Tables merge key by key. Lists of entries with an `id` (`customPages`, `customThemes`,
+  Tables merge key by key. Lists of entries with an `id` (`customPages`, `customThemes`, `customShapes`,
   `dashboard.customWidgets`, `menu.customItems`, ...) merge by id: the same id is replaced, new ids are
   added. Any other list or value is replaced.
 - A missing, unreadable, non-TOML or oversize (over 256 KiB) file is skipped and the rest still loads.
@@ -182,6 +182,35 @@ only and cannot travel in a pack.
 Sources, versions and licences are in [`public/fonts/SOURCES.md`](public/fonts/SOURCES.md); each font folder holds
 its licence text. To add or update one, edit and run `scripts/fonts/build-fonts.py`, then list it in
 `bundledFontSchema` (`src/config/schema.ts`) and `src/theme/fonts/catalog.ts`.
+
+### Panel shapes
+
+`layout.panelShape` sets the outline of every panel. Built in: `rounded`, `pill`, `elbow`, `leaf`, `tab`,
+`chamfer`, `bevel`, `hex`, `octagon`, `steps`, `scoop`, `ticket`, `stamp`, `notch`, `bracket`, `canopy`,
+`castle`, `wave`, `shield`, `arrow`, `slant`. Make your own in UI Preferences > Theme > Panel shape, or in
+`config.toml` (or an include) and use it as `custom:<id>`:
+
+```toml
+[layout]
+panelShape = "custom:airlock"
+
+[[customShapes]]
+id = "airlock"                                   # lowercase letters, digits, - and _
+name = "Airlock"                                 # up to 40 characters
+corners.topLeft = { style = "cut", size = 24 }   # also topRight, bottomRight, bottomLeft
+corners.bottomRight = { style = "scoop", size = 18 }
+edges.top = { style = "bump", depth = 10, width = 120, count = 1 }   # also right, bottom, left
+```
+
+- Corner styles: `square`, `round`, `cut`, `scoop`, `step`; `size` 0-30 px.
+- Edge styles: `straight`, `notch`, `bite` (round), `bump`, `wave`, `point`, `lean`; `depth` 2-24 px, `width`
+  8-400 px (notch, bite, bump) and `count` 1-12 (those and wave). A number outside its range is moved to the
+  nearest limit. Parts you leave out are square and straight.
+- A shape is only data: the app writes the CSS and adds the space that keeps the title and content clear of
+  the cuts, at any panel size. If the id does not exist, panels are drawn as `rounded`.
+- A config holds up to 50 shapes. To share yours, turn on "Include panel shape and your own shapes" in UI
+  Preferences > Layout Packs. A pack carries up to 10 `[[customShapes]]` and picks one with
+  `[preferences.layout] panelShape`. Importing adds shapes by `id` (the same id is updated, others are kept).
 
 ### Build the bundle yourself
 

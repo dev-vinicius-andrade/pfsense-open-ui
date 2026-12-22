@@ -14,6 +14,7 @@ import {
   panelDefaultsSchema,
   tabOrientationSchema,
 } from '@/config/schema';
+import { MAX_SHAPES_PER_PACK, customPanelShapeSchema } from '@/config/panelShapeSchema';
 import { CUSTOM_PAGE_PREFIX, PACK_FORMAT_VERSION } from '@/layout/contracts';
 import { MAX_VIEW_NAME_LENGTH } from '@/layout/layoutViews';
 
@@ -132,6 +133,8 @@ export const packSchema = z.object({
   customPages: z.array(customPageSchema).max(MAX_PAGES_PER_PACK).optional(),
   /** Custom widgets the layouts place as `widget:<id>` instances. */
   widgets: z.array(customWidgetSchema).max(MAX_WIDGETS_PER_PACK).optional(),
+  /** Panel shapes, for `preferences.layout.panelShape = "custom:<id>"`. */
+  customShapes: z.array(customPanelShapeSchema).max(MAX_SHAPES_PER_PACK).optional(),
   layouts: z
     .record(z.string().regex(PAGE_ID_PATTERN, 'invalid page id'), pageLayoutSchema)
     .refine((layouts) => Object.keys(layouts).length <= MAX_PAGES_PER_PACK, {
