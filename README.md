@@ -130,6 +130,30 @@ displayType = "gauge"
 
 Users can still change their own shortcuts in UI Preferences; their choices win over the file.
 
+### Customising the sign-in screen
+
+The app name and the sign-in screen come from `config.toml` (or an include). Each user can change them
+in UI Preferences > Branding & login, which also has a full-screen preview; layout packs and starters
+can set them too (`[preferences.login]`, `[preferences.brand]`).
+
+```toml
+[brand]
+name = "Home Lab"     # header, menu, sign-in title and browser tab; default "pfSense UI"
+
+[login]
+scene = "starfield"   # "starfield" (Deep space), "purple-door" (Purple door) or "pub" (Corner pub); leave out for the plain card
+title = "Home Lab"    # default: the brand name
+subtitle = "Sign in to manage your firewall"
+usernameLabel = "Username"
+passwordLabel = "Password"
+buttonLabel = "Sign In"
+crawl = "Long ago, in a data centre far, far away, ..."   # text rolling up the starfield scene
+```
+
+Every key is optional, and a missing or empty one keeps its default. Limits: name 40 characters, title
+60, subtitle 120, labels 30, crawl 500. The scenes are drawn with CSS and SVG (no images, fonts or
+network requests) and stop moving when the system asks for reduced motion.
+
 ### Build the bundle yourself
 
 ```sh

@@ -16,6 +16,9 @@ import { amber } from './amber';
 import { bridge } from './bridge';
 import { reactor } from './reactor';
 import { hangar } from './hangar';
+import { saga } from './saga';
+import { door } from './door';
+import { booth } from './booth';
 
 export const colorSchemes: Record<string, ColorSchemeDefinition> = {
   'default-teal': defaultTeal,
@@ -35,6 +38,9 @@ export const colorSchemes: Record<string, ColorSchemeDefinition> = {
   'bridge': bridge,
   'reactor': reactor,
   'hangar': hangar,
+  'saga': saga,
+  'door': door,
+  'booth': booth,
 };
 
 export type { ColorSchemeDefinition };

@@ -65,6 +65,32 @@ export const fontFamilySchema = z.enum(['sans', 'mono', 'serif', 'rounded']);
 export const panelShapeSchema = z.enum(['rounded', 'chamfer', 'hex', 'tab', 'slant', 'elbow', 'leaf', 'arrow', 'ticket', 'scoop', 'canopy', 'steps']);
 export type PanelShape = z.infer<typeof panelShapeSchema>;
 
+/**
+ * Built-in scenes: original artwork drawn with CSS and SVG (no image files, nothing fetched). A scene can
+ * dress the sign-in screen (`login.scene`) and sit behind the whole app (`layout.backdrop`).
+ */
+export const sceneSchema = z.enum(['starfield', 'purple-door', 'pub']);
+export type SceneId = z.infer<typeof sceneSchema>;
+
+/** Text and scene of the sign-in screen. Every field is optional; a missing one keeps the plain default. */
+export const loginSchema = z.object({
+  scene: sceneSchema.optional(),
+  title: z.string().max(60).optional(),
+  subtitle: z.string().max(120).optional(),
+  usernameLabel: z.string().max(30).optional(),
+  passwordLabel: z.string().max(30).optional(),
+  buttonLabel: z.string().max(30).optional(),
+  /** Text that rolls up the screen on the starfield scene. */
+  crawl: z.string().max(500).optional(),
+});
+export type LoginConfig = z.infer<typeof loginSchema>;
+
+/** The name the app calls itself in the header, the menu, the sign-in screen and the browser tab. */
+export const brandSchema = z.object({
+  name: z.string().trim().min(1).max(40).optional(),
+});
+export type BrandConfig = z.infer<typeof brandSchema>;
+
 const layoutSchema = z.object({
   preset: layoutPresetSchema.default('enterprise'),
   sidebarWidth: z.number().min(200).max(400).optional(),
@@ -74,6 +100,8 @@ const layoutSchema = z.object({
   navPosition: navPositionSchema.optional(),
   fontFamily: fontFamilySchema.optional(),
   panelShape: panelShapeSchema.optional(),
+  /** A scene drawn behind the whole app, visible in the gaps between panels. */
+  backdrop: sceneSchema.optional(),
   panelDefaults: panelDefaultsSchema.optional(),
   componentConfigs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });
@@ -223,6 +251,8 @@ export const configSchema = z.object({
   customPages: z.array(customPageSchema).optional(),
   customThemes: z.array(customThemeSchema).optional(),
   shortcuts: shortcutsSchema.optional(),
+  login: loginSchema.optional(),
+  brand: brandSchema.optional(),
 });
 
 export type CustomPage = z.infer<typeof customPageSchema>;

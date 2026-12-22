@@ -97,6 +97,9 @@ describe('STARTERS', () => {
       'bridge',
       'reactor',
       'hangar',
+      'saga',
+      'door',
+      'booth',
     ]);
     for (const starter of STARTERS) expect(getStarter(starter.id)).toBe(starter);
     expect(getStarter('nope')).toBeUndefined();
@@ -311,6 +314,35 @@ describe('persona content', () => {
     expect(s.pack.preferences?.menu?.order?.indexOf('vpn')).toBe(2);
     expect(s.pack.views?.dashboard.map((v) => v.name)).toEqual(['Home']);
     expect(s.pack.views?.dashboard[0].layout).toEqual(s.pack.layouts.dashboard);
+  });
+
+  it.each([
+    ['saga', 'starfield', 'Far Reach Station'],
+    ['door', 'purple-door', 'The Apartment'],
+    ['booth', 'pub', 'The Corner Booth'],
+  ] as const)('%s: dresses the sign-in screen and the backdrop with its scene, names the app and lets the backdrop show through', (id, scene, brand) => {
+    const prefs = getStarter(id)!.pack.preferences!;
+    expect(prefs.login?.scene).toBe(scene);
+    expect(prefs.layout?.backdrop).toBe(scene);
+    expect(prefs.brand?.name).toBe(brand);
+    expect(prefs.login?.title?.trim()).toBeTruthy();
+    expect(prefs.login?.buttonLabel?.trim()).toBeTruthy();
+    expect(prefs.layout?.panelDefaults?.opacity).toBeGreaterThanOrEqual(0.85);
+    expect(prefs.layout?.panelDefaults?.opacity).toBeLessThan(1);
+  });
+
+  it('only the starfield starter carries an intro crawl', () => {
+    expect(getStarter('saga')!.pack.preferences?.login?.crawl?.trim()).toBeTruthy();
+    expect(getStarter('door')!.pack.preferences?.login?.crawl).toBeUndefined();
+    expect(getStarter('booth')!.pack.preferences?.login?.crawl).toBeUndefined();
+  });
+
+  it('experience widgets are prefixed exp- and placed by the experience starters', () => {
+    for (const id of ['saga', 'door', 'booth']) {
+      const widgets = getStarter(id)!.pack.widgets ?? [];
+      expect(widgets.length, id).toBeGreaterThan(0);
+      for (const widget of widgets) expect(widget.id, id).toMatch(/^exp-/);
+    }
   });
 
   it('junior: light, larger text, NAT and System hidden, a caveat note', () => {

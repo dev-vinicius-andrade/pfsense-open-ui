@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Box, Container, useMediaQuery, useTheme } from '@mui/material';
+import { Box, Container, GlobalStyles, alpha, useMediaQuery, useTheme } from '@mui/material';
+import { AppBackdrop } from '@/scenes/backdrop/AppBackdrop';
 import { Sidebar, SidebarContent, type SidebarSide } from './Sidebar';
 import { TopBar } from './TopBar';
 import { TopNavBar } from './TopNavBar';
@@ -59,6 +60,17 @@ export function AppShell() {
 
   useGlobalShortcuts({ openSearch: openPalette, toggleNav });
 
+  // A backdrop scene paints behind the app: the page body and the shell's own fills turn see-through.
+  const backdrop = layoutConfig.backdrop;
+  const shellBg = backdrop ? 'transparent' : 'background.default';
+  useLayoutEffect(() => {
+    if (!backdrop) return;
+    document.body.dataset.backdrop = backdrop;
+    return () => {
+      delete document.body.dataset.backdrop;
+    };
+  }, [backdrop]);
+
   // The overlay drawer starts closed, closes after any navigation (sidebar, search,
   // shortcuts) and when the window crosses the md breakpoint.
   useEffect(() => {
@@ -105,7 +117,18 @@ export function AppShell() {
   const edgeOffset = (gap: number) => (onLeft ? { left: gap } : { right: gap });
 
   return (
-    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
+    <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: shellBg }}>
+      {backdrop && (
+        <GlobalStyles
+          styles={{
+            // The scene's fixed layer sits under the body: the body must not paint over it. The page canvas
+            // keeps the theme background, so overscroll never shows white.
+            html: { backgroundColor: theme.palette.background.default },
+            'body[data-backdrop]': { backgroundColor: 'transparent' },
+          }}
+        />
+      )}
+      <AppBackdrop scene={backdrop} />
       {/* Desktop sidebar (navPosition left or right) */}
       {hasSidebar && (
         <Box
@@ -140,7 +163,8 @@ export function AppShell() {
             overflowY: 'auto',
             overflowX: 'hidden',
             transition: `width ${WIDTH_TRANSITION}`,
-            bgcolor: 'background.paper',
+            // Floating over a backdrop, the scene shows faintly through it.
+            bgcolor: backdrop && isFloating ? alpha(theme.palette.background.paper, 0.9) : 'background.paper',
             '&::-webkit-scrollbar': { width: 0 },
             scrollbarWidth: 'none',
           }}
@@ -172,7 +196,7 @@ export function AppShell() {
           flexDirection: 'column',
           minWidth: 0,
           minHeight: '100vh',
-          bgcolor: 'background.default',
+          bgcolor: shellBg,
           ml: `${onLeft ? sidebarMargin : 0}px`,
           mr: `${onLeft ? 0 : sidebarMargin}px`,
           pl: `${onLeft && isFloating ? sidebarPadding : edgePadding}px`,
