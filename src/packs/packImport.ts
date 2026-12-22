@@ -1,14 +1,24 @@
 import { parse } from 'smol-toml';
-import type { LayoutPack } from '@/layout/contracts';
+import type { AppConfig } from '@/config/schema';
 import { useConfigStore } from '@/stores/configStore';
 import { mergeCustomPages } from '@/pages/custom/customPageRoutes';
+import {
+  DEFAULT_VIEW_ID,
+  isLayoutViewsStorageKey,
+  listViewPageIds,
+  loadViewsState,
+  switchView,
+  writeViews,
+} from '@/layout/layoutViews';
 import { validatePack, checkPackSizeLimit } from './packSchema';
+import type { PackPreferences, StarterPack } from './starters/types';
 
 const LAYOUT_PREFIX = 'pfsense-layout-';
 
 export interface ParseResult {
   ok: boolean;
-  pack?: LayoutPack;
+  /** A LayoutPack, plus the starter extras (`preferences`, `views`) when the file has them. */
+  pack?: StarterPack;
   error?: string;
 }
 
@@ -36,25 +46,125 @@ export function parsePack(text: string): ParseResult {
     return { ok: false, error: validation.error };
   }
 
-  return { ok: true, pack: validation.pack as LayoutPack };
+  return { ok: true, pack: validation.pack as StarterPack };
 }
 
 export type ApplyMode = 'merge' | 'replace';
 
+/** What `applyPack` changed, for the UI to report. */
+export interface ApplyPackSummary {
+  /** Page layouts written (merge skips pages that already have one). */
+  layouts: number;
+  /** Custom pages added. */
+  customPages: number;
+  /** Saved views written. */
+  views: number;
+  /** Dot paths of the preferences that were set, e.g. `layout.fontScale`, `menu.hidden`. */
+  preferencesApplied: string[];
+}
+
+const LAYOUT_PREF_KEYS = ['preset', 'density', 'fontScale', 'tabOrientation'] as const;
+const MENU_LIST_KEYS = ['order', 'hidden', 'favorites'] as const;
+
+/** Drops entries whose value is an empty object, as `setComponentDefaults` does. */
+function withoutEmpty(configs: Record<string, Record<string, unknown>>): Record<string, Record<string, unknown>> {
+  return Object.fromEntries(Object.entries(configs).filter(([, v]) => Object.keys(v).length > 0));
+}
+
 /**
- * Applies a validated LayoutPack to the current configuration.
- *
- * - merge: adds new pages/layouts without overwriting existing ones.
- * - replace: clears all matching keys and replaces with pack contents.
+ * Applies `preferences` through the config store's own actions (the ones Settings > UI Preferences
+ * uses), so they end up as sparse user overrides over config.toml and Settings reset undoes them.
  */
-export function applyPack(pack: LayoutPack, mode: ApplyMode): void {
+function applyPreferences(prefs: PackPreferences | undefined, mode: ApplyMode): string[] {
+  if (!prefs) return [];
+  const applied: string[] = [];
+  const store = useConfigStore.getState();
+  const config = store.config;
+
+  if (prefs.layout) {
+    const patch: Partial<AppConfig['layout']> = {};
+    for (const key of LAYOUT_PREF_KEYS) {
+      const value = prefs.layout[key];
+      if (value === undefined) continue;
+      (patch as Record<string, unknown>)[key] = value;
+      applied.push(`layout.${key}`);
+    }
+    const incoming = prefs.layout.componentConfigs;
+    if (incoming) {
+      let next: Record<string, Record<string, unknown>>;
+      if (mode === 'replace') {
+        next = { ...incoming };
+      } else {
+        next = { ...(config.layout.componentConfigs ?? {}) };
+        for (const [key, values] of Object.entries(incoming)) next[key] = { ...(next[key] ?? {}), ...values };
+      }
+      patch.componentConfigs = withoutEmpty(next);
+      applied.push('layout.componentConfigs');
+    }
+    if (Object.keys(patch).length > 0) store.updateLayout(patch);
+  }
+
+  if (prefs.menu) {
+    const patch: Partial<AppConfig['menu']> = {};
+    for (const key of MENU_LIST_KEYS) {
+      const value = prefs.menu[key];
+      if (value === undefined) continue;
+      patch[key] = [...value];
+      applied.push(`menu.${key}`);
+    }
+    if (prefs.menu.customLabels) {
+      patch.customLabels =
+        mode === 'replace'
+          ? { ...prefs.menu.customLabels }
+          : { ...(config.menu.customLabels ?? {}), ...prefs.menu.customLabels };
+      applied.push('menu.customLabels');
+    }
+    if (Object.keys(patch).length > 0) store.updateMenu(patch);
+  }
+
+  return applied;
+}
+
+/**
+ * Applies a validated pack (a LayoutPack, optionally with starter `preferences` and `views`).
+ *
+ * merge:
+ *  - layouts: written only for pages that have no stored layout yet.
+ *  - customPages: added after the existing ones (same id skipped, colliding URL slug renamed).
+ *  - theme: shallow-merged over the current theme.
+ *  - preferences: key by key; a key the pack leaves out is untouched. Scalars (preset, density,
+ *    fontScale, tabOrientation) are set; menu.order / hidden / favorites are replaced as a whole;
+ *    menu.customLabels are merged per menu id; layout.componentConfigs are merged per
+ *    `pageId:panelId` key (the pack's values win field by field, other keys are kept).
+ *  - views: appended to each page's saved views (fresh ids, taken names become "<name> (2)"); the
+ *    active view does not change.
+ *
+ * replace:
+ *  - layouts: every stored page layout is removed, then the pack's are written. Before that, a page
+ *    whose active view is a saved one switches to Default (its on-screen layout is first saved back
+ *    into that view), so saved views of other pages stay intact and consistent.
+ *  - customPages: replaced by the pack's list.  theme: replaced when the pack has one.
+ *  - preferences: replaced for the keys the pack provides (componentConfigs and customLabels as a
+ *    whole); keys it leaves out are untouched.
+ *  - views: for every page the pack has a layout or views for, the saved views are replaced by the
+ *    pack's (none if it has none) and Default is active, i.e. the pack's layout. Other pages' views
+ *    are untouched.
+ *
+ * Preferences go through the config store actions, so they are sparse user overrides over
+ * config.toml and Settings reset undoes them.
+ */
+export function applyPack(pack: StarterPack, mode: ApplyMode): ApplyPackSummary {
   // Write layouts to localStorage
   if (mode === 'replace') {
-    // Clear existing layout keys first
+    // Leave every saved view consistent before its page's layout key goes away.
+    for (const pageId of listViewPageIds()) {
+      if (loadViewsState(pageId).activeId !== DEFAULT_VIEW_ID) switchView(pageId, DEFAULT_VIEW_ID);
+    }
+    // Clear existing layout keys first (saved views share the prefix but are not layouts).
     const keysToRemove: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key?.startsWith(LAYOUT_PREFIX)) {
+      if (key?.startsWith(LAYOUT_PREFIX) && !isLayoutViewsStorageKey(key)) {
         keysToRemove.push(key);
       }
     }
@@ -63,6 +173,7 @@ export function applyPack(pack: LayoutPack, mode: ApplyMode): void {
     }
   }
 
+  let layoutsWritten = 0;
   for (const [pageId, layout] of Object.entries(pack.layouts)) {
     if (mode === 'merge') {
       const existingKey = `${LAYOUT_PREFIX}${pageId}`;
@@ -71,6 +182,7 @@ export function applyPack(pack: LayoutPack, mode: ApplyMode): void {
       }
     }
     localStorage.setItem(`${LAYOUT_PREFIX}${pageId}`, JSON.stringify(layout));
+    layoutsWritten++;
   }
 
   // Update config store
@@ -78,9 +190,8 @@ export function applyPack(pack: LayoutPack, mode: ApplyMode): void {
   const currentConfig = currentState.config;
 
   // Pages keep their id (the layout key); a URL slug that would collide gets a fresh one.
-  const customPages = mode === 'replace'
-    ? mergeCustomPages([], pack.customPages ?? [])
-    : mergeCustomPages(currentConfig.customPages ?? [], pack.customPages ?? []);
+  const existingPages = mode === 'replace' ? [] : (currentConfig.customPages ?? []);
+  const customPages = mergeCustomPages(existingPages, pack.customPages ?? []);
 
   const nextConfig = {
     ...currentConfig,
@@ -90,4 +201,30 @@ export function applyPack(pack: LayoutPack, mode: ApplyMode): void {
   };
 
   useConfigStore.setState({ config: nextConfig });
+
+  const preferencesApplied = applyPreferences(pack.preferences, mode);
+
+  let viewsWritten = 0;
+  const packViews = pack.views ?? {};
+  if (mode === 'replace') {
+    const pages = new Set([...Object.keys(pack.layouts), ...Object.keys(packViews)]);
+    for (const pageId of pages) {
+      const list = packViews[pageId] ?? [];
+      const result = writeViews(pageId, list, DEFAULT_VIEW_ID, { replace: true });
+      if (result.ok) viewsWritten += list.length;
+    }
+  } else {
+    for (const [pageId, list] of Object.entries(packViews)) {
+      if (list.length === 0) continue;
+      const result = writeViews(pageId, list);
+      if (result.ok) viewsWritten += list.length;
+    }
+  }
+
+  return {
+    layouts: layoutsWritten,
+    customPages: customPages.length - existingPages.length,
+    views: viewsWritten,
+    preferencesApplied,
+  };
 }

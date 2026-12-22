@@ -1,5 +1,5 @@
 import { lazy } from 'react';
-import { registerPanels } from '@/layout/panelRegistry';
+import { registerPanelContext, registerPanels } from '@/layout/panelRegistry';
 import type { PanelDefinition } from '@/layout/types';
 
 const PortForwardsPanel = lazy(() =>
@@ -90,3 +90,9 @@ export const NAT_PANELS: PanelDefinition[] = [
 
 // Auto-register on module load
 registerPanels('nat', NAT_PANELS);
+
+// NAT panels read NatContext (their dialogs are inside the panels); outside this page each gets its own.
+registerPanelContext(
+  'nat',
+  lazy(() => import('./NatContext').then((m) => ({ default: m.NatContextProvider }))),
+);

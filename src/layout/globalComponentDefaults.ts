@@ -7,9 +7,11 @@ export type ComponentConfigDefaults = Record<string, Record<string, unknown>>;
 /**
  * Key under which global component defaults are stored. Panel ids are only
  * unique per page (e.g. `gateways` exists on Dashboard and Monitoring with
- * different schemas), so the key is `pageId:panelId`.
+ * different schemas), so the key is `pageId:panelId`. A panel instance uses the key of the
+ * built-in panel it copies, so global defaults apply to every copy.
  */
 export function globalDefaultsKey(definition: PanelDefinition): string {
+  if (definition.source) return `${definition.source.pageId}:${definition.source.panelId}`;
   for (const pageId of getAllRegisteredPageIds()) {
     if (getPanelsForPage(pageId).some((p) => p === definition)) {
       return `${pageId}:${definition.id}`;

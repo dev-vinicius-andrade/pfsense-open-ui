@@ -15,6 +15,7 @@ import {
 } from '@mui/material';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import SettingsIcon from '@mui/icons-material/Settings';
 import LockIcon from '@mui/icons-material/Lock';
 import LockOpenIcon from '@mui/icons-material/LockOpen';
@@ -29,6 +30,8 @@ import type { PanelDefinition, PanelLayout, PageLayout } from './types';
 import { resolvePanelStyle } from './resolvePanelStyles';
 import { useConfigStore } from '@/stores/configStore';
 import { withGlobalComponentDefaults } from './globalComponentDefaults';
+import { usePanelInstanceCommands } from './panelInstanceCommands';
+import { isInstanceId } from './panelInstances';
 
 interface PanelWrapperProps {
   definition: PanelDefinition;
@@ -101,6 +104,8 @@ export const PanelWrapper = React.memo(function PanelWrapper({
   onPanelLayoutChange,
 }: PanelWrapperProps) {
   const globalDefaults = useConfigStore((s) => s.config.layout.componentConfigs);
+  const instanceCommands = usePanelInstanceCommands();
+  const isInstance = isInstanceId(definition.id);
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
   const [activeResize, setActiveResize] = useState<ResizeDirection | null>(null);
   const resizeStateRef = useRef<ResizeState | null>(null);
@@ -373,6 +378,23 @@ export const PanelWrapper = React.memo(function PanelWrapper({
                   <SettingsIcon fontSize="small" color="action" />
                 </IconButton>
               </Tooltip>
+
+              {isInstance && instanceCommands && (
+                // Instances can be removed outright; no confirm, since it is one undo step.
+                <Tooltip title="Remove this copy">
+                  <IconButton
+                    size="small"
+                    onPointerDown={stopPointer}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      instanceCommands.removeInstance(definition.id);
+                    }}
+                    aria-label="remove panel"
+                  >
+                    <DeleteOutlineIcon fontSize="small" color="action" />
+                  </IconButton>
+                </Tooltip>
+              )}
 
               {!isLocked && (
                 <Tooltip title="Hide panel">

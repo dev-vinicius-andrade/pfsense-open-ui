@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useId, useMemo } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,6 +23,7 @@ import {
   Grid,
   IconButton,
   InputLabel,
+  ListSubheader,
   MenuItem,
   Paper,
   Select,
@@ -417,6 +418,8 @@ function ConfigWidgetForm({ initialValues, existingTitles, onSave, onCancel }: C
     mode: 'onChange',
   });
 
+  const dataSourceLabelId = useId();
+  const displayTypeLabelId = useId();
   const watchedDisplayType = useWatch({ control, name: 'displayType' });
   const watchedDataSource = useWatch({ control, name: 'dataSource' });
   const watchedFieldMappings = useWatch({ control, name: 'fieldMappings' });
@@ -493,17 +496,19 @@ function ConfigWidgetForm({ initialValues, existingTitles, onSave, onCancel }: C
               control={control}
               render={({ field }) => (
                 <FormControl fullWidth error={!!errors.dataSource}>
-                  <InputLabel>Data Source</InputLabel>
-                  <Select {...field} label="Data Source">
-                    {Array.from(dataSourcesByCategory.entries()).map(([category, sources]) => (
-                      <optgroup key={category} label={category.charAt(0).toUpperCase() + category.slice(1)}>
-                        {sources.map((ds) => (
-                          <MenuItem key={ds.id} value={ds.id}>
-                            {ds.label}
-                          </MenuItem>
-                        ))}
-                      </optgroup>
-                    ))}
+                  <InputLabel id={dataSourceLabelId}>Data Source</InputLabel>
+                  <Select {...field} labelId={dataSourceLabelId} label="Data Source">
+                    {/* MUI Select needs its options as direct children: no <optgroup> or fragments. */}
+                    {Array.from(dataSourcesByCategory.entries()).flatMap(([category, sources]) => [
+                      <ListSubheader key={`group-${category}`}>
+                        {category.charAt(0).toUpperCase() + category.slice(1)}
+                      </ListSubheader>,
+                      ...sources.map((ds) => (
+                        <MenuItem key={ds.id} value={ds.id}>
+                          {ds.label}
+                        </MenuItem>
+                      )),
+                    ])}
                   </Select>
                   {errors.dataSource && (
                     <FormHelperText>{errors.dataSource.message}</FormHelperText>
@@ -523,8 +528,8 @@ function ConfigWidgetForm({ initialValues, existingTitles, onSave, onCancel }: C
               control={control}
               render={({ field }) => (
                 <FormControl fullWidth>
-                  <InputLabel>Display Type</InputLabel>
-                  <Select {...field} label="Display Type">
+                  <InputLabel id={displayTypeLabelId}>Display Type</InputLabel>
+                  <Select {...field} labelId={displayTypeLabelId} label="Display Type">
                     {DISPLAY_TYPES.map((dt) => (
                       <MenuItem key={dt.value} value={dt.value}>
                         {dt.label}

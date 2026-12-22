@@ -51,6 +51,24 @@ export interface PageLayout {
   updatedAt: number; // epoch ms for debugging
   /** Version of the built-in default layout this was derived from (see layoutDefaultsVersion.ts). */
   defaultsVersion?: number;
+  /**
+   * Extra panels placed on this page by the user (see panelInstances.ts). Each one has its own
+   * entry in `panels`, keyed by the instance id. Absent means none.
+   */
+  instances?: PanelInstance[];
+}
+
+/**
+ * A panel the user placed on a page in addition to the page's registered panels: a second copy of
+ * a built-in panel, or a custom widget from Settings > Custom Widgets.
+ */
+export interface PanelInstance {
+  /** Unique id, `inst-<random>`; never the id of a registered panel. Keys the layout entry. */
+  id: string;
+  /** What it renders: `<sourcePageId>:<panelId>` for a built-in panel, `widget:<customWidgetId>` for a custom widget. */
+  ref: string;
+  /** Header title; defaults to the source panel's title or the widget's title. */
+  title?: string;
 }
 
 /**
@@ -108,4 +126,9 @@ export interface PanelDefinition {
     opacity?: number;
   };
   componentConfigSchema?: ComponentConfigField[]; // dynamic per-component config fields
+  /**
+   * Set on the definition of a panel instance that renders a built-in panel: the panel it copies.
+   * Global component defaults are looked up under this panel's `pageId:panelId` key.
+   */
+  source?: { pageId: string; panelId: string };
 }

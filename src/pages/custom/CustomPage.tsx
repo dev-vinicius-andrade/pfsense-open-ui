@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Box, Button, Paper, Typography } from '@mui/material';
-import EditIcon from '@mui/icons-material/Edit';
+import AddIcon from '@mui/icons-material/Add';
 import SettingsIcon from '@mui/icons-material/Settings';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { LayoutBuilder } from '@/layout/LayoutBuilder';
+import { usePanelInstanceCommands } from '@/layout/panelInstanceCommands';
 import { customPageId } from '@/layout/contracts';
 import { useConfigStore } from '@/stores/configStore';
 import { useUiStore } from '@/stores/uiStore';
@@ -98,21 +99,25 @@ function CustomPageView({ page, variant }: { page: CustomPageEntry; variant: 'st
 function CustomPageEmptyState() {
   const layoutEditMode = useUiStore((state) => state.layoutEditMode);
   const setLayoutEditMode = useUiStore((state) => state.setLayoutEditMode);
+  const commands = usePanelInstanceCommands();
+  // Inside a LayoutBuilder this enters edit mode and opens the Add widget gallery in one step.
+  const openGallery = commands?.openGallery ?? (() => setLayoutEditMode(true));
 
   return (
     <Paper variant="outlined" sx={{ p: 4, textAlign: 'center', borderStyle: 'dashed' }}>
       <Typography variant="h6" component="h2">
-        This page has no panels yet
+        This page has no widgets yet
       </Typography>
-      <Typography color="text.secondary" sx={{ mt: 1, mb: layoutEditMode ? 0 : 2 }}>
-        {layoutEditMode
-          ? 'Edit mode is on. Add panels to place them on this page.'
-          : 'Turn on edit mode, then add panels to build this page.'}
+      <Typography color="text.secondary" sx={{ mt: 1, mb: 2 }}>
+        Add your own widgets or a copy of any panel, such as Gateways or Interfaces.
       </Typography>
-      {!layoutEditMode && (
-        <Button variant="contained" startIcon={<EditIcon />} onClick={() => setLayoutEditMode(true)}>
-          Enter edit mode
-        </Button>
+      <Button variant="contained" startIcon={<AddIcon />} onClick={openGallery}>
+        Add your first widget
+      </Button>
+      {layoutEditMode && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1.5 }}>
+          Edit mode is on. Press Done in the toolbar when you are finished.
+        </Typography>
       )}
     </Paper>
   );

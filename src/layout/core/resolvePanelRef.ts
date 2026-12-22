@@ -1,6 +1,9 @@
 import { TAB_CONTAINER_REF, type CatalogEntry, type GetPanelCatalog, type ResolveCatalogRef } from '../contracts';
 import { getAllRegisteredPageIds, getPanelsForPage } from '../panelRegistry';
 import { migrateLegacyPanelKey } from '../legacyPageIds';
+// Side-effect import: registers `core:tab-container`. Nothing else imports corePanels eagerly, so
+// without this a stored `core:tab-container` instance (e.g. a starter page) resolves to nothing.
+import './corePanels';
 
 /** Split `<sourcePageId>:<panelId>` on the first ':' only. */
 export function splitPanelRef(ref: string): { sourcePageId: string; panelId: string } | undefined {

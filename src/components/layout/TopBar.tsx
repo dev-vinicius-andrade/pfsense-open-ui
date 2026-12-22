@@ -12,6 +12,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { useAuth } from '@/auth/useAuth';
 import { hasRegisteredPanels } from '@/layout/panelRegistry';
 import { useCurrentPageId } from '@/layout/useCurrentPageId';
+import { CUSTOM_PAGE_PREFIX } from '@/layout/contracts';
 import { HealthChip } from '@/health/HealthChip';
 
 const TerminalFloatingPanel = lazy(() =>
@@ -32,7 +33,10 @@ export function TopBar({ onSearchClick }: TopBarProps) {
   const { user, logout } = useAuth();
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
   const currentPageId = useCurrentPageId();
-  const canEditLayout = currentPageId !== undefined && hasRegisteredPanels(currentPageId);
+  // Custom pages start empty (no registered panels) and are built entirely in edit mode.
+  const canEditLayout =
+    currentPageId !== undefined &&
+    (hasRegisteredPanels(currentPageId) || currentPageId.startsWith(CUSTOM_PAGE_PREFIX));
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
   const shortcutHint = isMac ? '⌘K' : 'Ctrl+K';
@@ -58,6 +62,7 @@ export function TopBar({ onSearchClick }: TopBarProps) {
       elevation={0}
       sx={{
         bgcolor: 'background.default',
+        color: 'text.primary',
         borderBottom: '1px solid',
         borderColor: 'divider',
       }}

@@ -1,14 +1,18 @@
 import { stringify } from 'smol-toml';
-import type { LayoutPack } from '@/layout/contracts';
 import { PACK_FORMAT_VERSION } from '@/layout/contracts';
 import type { PageLayout } from '@/layout/types';
 import { useConfigStore } from '@/stores/configStore';
+import type { PackPreferences, PackView, StarterPack } from './starters/types';
 
 const LAYOUT_PREFIX = 'pfsense-layout-';
 
 export interface ExportSelection {
   pageIds: string[];
   includeTheme: boolean;
+  /** Written as `[preferences]` when given and not empty. */
+  preferences?: PackPreferences;
+  /** pageId -> saved views; pages with no views are left out. */
+  views?: Record<string, PackView[]>;
 }
 
 /** Reads page layouts from localStorage keys matching pfsense-layout-*. */
@@ -29,7 +33,7 @@ function readStoredLayouts(pageIds: string[]): Record<string, PageLayout> {
 }
 
 /** Strips null/undefined values that TOML cannot represent. */
-function toTomlSafe(value: unknown): unknown {
+export function toTomlSafe(value: unknown): unknown {
   if (Array.isArray(value)) {
     return value.filter((v) => v !== null && v !== undefined).map(toTomlSafe);
   }
@@ -50,7 +54,7 @@ export function exportPack(selection: ExportSelection): string {
   const config = useConfigStore.getState().config;
   const layouts = readStoredLayouts(selection.pageIds);
 
-  const pack: LayoutPack = {
+  const pack: StarterPack = {
     pack: {
       formatVersion: PACK_FORMAT_VERSION,
       name: 'My Layout Pack',
@@ -67,6 +71,17 @@ export function exportPack(selection: ExportSelection): string {
 
   if (selection.includeTheme) {
     pack.theme = config.theme;
+  }
+
+  if (selection.preferences && Object.keys(selection.preferences).length > 0) {
+    pack.preferences = selection.preferences;
+  }
+
+  const views = Object.fromEntries(
+    Object.entries(selection.views ?? {}).filter(([, list]) => list.length > 0),
+  );
+  if (Object.keys(views).length > 0) {
+    pack.views = views;
   }
 
   const safe = toTomlSafe(pack) as Record<string, unknown>;

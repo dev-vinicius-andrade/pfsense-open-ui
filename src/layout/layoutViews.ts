@@ -270,3 +270,63 @@ export function duplicateView(
   const result = persist(pageId, { ...state, views: [...state.views, view] });
   return result.ok ? { ...result, view } : result;
 }
+
+/** "<base>", then "<base> (2)", "<base> (3)", ... kept within the name limit and free in `views`. */
+export function uniqueViewName(views: LayoutView[], base: string): string {
+  const normalized = normalizeViewName(base).slice(0, MAX_VIEW_NAME_LENGTH) || 'View';
+  if (validateViewName(views, normalized) === null) return normalized;
+  for (let n = 2; ; n++) {
+    const suffix = ` (${n})`;
+    const candidate = `${normalized.slice(0, MAX_VIEW_NAME_LENGTH - suffix.length).trimEnd()}${suffix}`;
+    if (validateViewName(views, candidate) === null) return candidate;
+  }
+}
+
+/** Page ids that have saved views or an active-view marker in storage. */
+export function listViewPageIds(): string[] {
+  const ids = new Set<string>();
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith(VIEWS_PREFIX)) ids.add(key.slice(VIEWS_PREFIX.length));
+      else if (key?.startsWith(ACTIVE_PREFIX)) ids.add(key.slice(ACTIVE_PREFIX.length));
+    }
+  } catch {
+    // Storage unavailable: nothing to list.
+  }
+  return [...ids];
+}
+
+export interface WriteViewsOptions {
+  /** Drop the page's existing saved views instead of appending to them. */
+  replace?: boolean;
+  now?: number;
+}
+
+/**
+ * Adds views to a page (used by layout packs). Every added view gets a fresh id; a name that is
+ * taken (or the built-in "Default") becomes "<name> (2)", "<name> (3)", ...
+ *
+ * `activeId` (an existing view id or `DEFAULT_VIEW_ID`) makes that view active when it is in the
+ * resulting list; otherwise the current active view stays, or Default when `replace` removed it.
+ * The page's main layout key is never touched: switch with `switchView` to load a view's layout.
+ */
+export function writeViews(
+  pageId: string,
+  views: ReadonlyArray<{ name: string; layout: PageLayout }>,
+  activeId?: string,
+  { replace = false, now = Date.now() }: WriteViewsOptions = {},
+): ViewResult {
+  const state = loadViewsState(pageId);
+  const result: LayoutView[] = replace ? [] : [...state.views];
+  for (const incoming of views) {
+    result.push({
+      id: newViewId(),
+      name: uniqueViewName(result, incoming.name),
+      layout: { ...incoming.layout, pageId },
+      createdAt: now,
+    });
+  }
+  const wanted = activeId ?? state.activeId;
+  return persist(pageId, { views: result, activeId: resolveActiveId(result, wanted) });
+}
