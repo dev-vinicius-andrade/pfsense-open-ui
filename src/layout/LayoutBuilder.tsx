@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useRef, useMemo } from 'react';
 import { resolvePanelX } from './resolveWidth';
-import { Box, Fab, Tooltip } from '@mui/material';
+import { Alert, Box, Button, Fab, Tooltip } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { useUiStore } from '@/stores/uiStore';
 import { usePagePanels } from './usePagePanels';
@@ -9,6 +9,8 @@ import { CanvasLayoutRenderer } from './CanvasLayoutRenderer';
 import { CanvasEditWrapper } from './CanvasEditWrapper';
 import { EditModeToolbar } from './EditModeToolbar';
 import { AddPanelDrawer } from './AddPanelDrawer';
+import { isLayoutOutdated } from './layoutDefaultsVersion';
+import { currentDefaultsVersion } from './layoutDefaultsVersion';
 import type { PageLayout } from './types';
 import type { ResolvedPanel } from './usePagePanels';
 
@@ -157,6 +159,15 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
 
   // If no panels registered for this page, render children normally.
   // Must stay below every hook: an earlier return changes the hook count between renders.
+  // A saved layout wins over defaults, so offer the newer default instead of silently ignoring it.
+  const hasSavedLayout = typeof localStorage !== 'undefined' && localStorage.getItem(`pfsense-layout-${pageId}`) !== null;
+  const showNewDefault = hasSavedLayout && !layoutEditMode && isLayoutOutdated(pageId, pageLayout);
+
+  const handleKeepMine = useCallback(() => {
+    savePageLayout({ ...pageLayout, defaultsVersion: currentDefaultsVersion(pageId) });
+    setLayoutVersion((v) => v + 1);
+  }, [pageLayout, pageId]);
+
   if (panels.length === 0) {
     return <>{children}</>;
   }
@@ -165,6 +176,20 @@ export function LayoutBuilder({ pageId, children }: LayoutBuilderProps) {
 
   return (
     <Box ref={measuredRef} sx={{ position: 'relative', minHeight: '100%', width: '100%' }}>
+      {showNewDefault && (
+        <Alert
+          severity="info"
+          sx={{ mb: 1 }}
+          action={
+            <>
+              <Button size="small" color="inherit" onClick={handleReset}>Use new layout</Button>
+              <Button size="small" color="inherit" onClick={handleKeepMine}>Keep mine</Button>
+            </>
+          }
+        >
+          A new default layout is available for this page. Your saved layout is unchanged until you choose.
+        </Alert>
+      )}
       {/* Main content area */}
       <Box sx={{ position: 'relative', zIndex: 1, width: '100%' }}>
         {layoutEditMode ? (

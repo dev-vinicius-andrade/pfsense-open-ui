@@ -2,6 +2,9 @@ import { lazy } from 'react';
 import { registerPanels } from '@/layout/panelRegistry';
 import type { PanelDefinition } from '@/layout/types';
 
+const HealthPanel = lazy(() =>
+  import('./panels/HealthPanel').then((m) => ({ default: m.HealthPanel })),
+);
 const SystemStatsPanel = lazy(() =>
   import('./panels/SystemStatsPanel').then((m) => ({ default: m.SystemStatsPanel })),
 );
@@ -25,9 +28,22 @@ const ServicesPanel = lazy(() =>
 const HALF_WIDTH = '50%';
 const FULL_WIDTH = '100%';
 const ROW_HEIGHT = 200;
-const ROW_GAP = 16;
 
 export const DASHBOARD_PANELS: PanelDefinition[] = [
+  {
+    id: 'health',
+    title: 'Health',
+    description: 'Overall verdict and what needs attention',
+    component: HealthPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: 72 },
+    category: 'system',
+    minWidth: 300,
+    minHeight: 56,
+    componentConfigSchema: [
+      { key: 'showIssues', label: 'List what needs attention', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showCounts', label: 'Show gateway/service/resource counts', type: 'boolean', defaultValue: true, section: 'Display' },
+    ],
+  },
   {
     id: 'system-stats',
     title: 'System Stats',
@@ -68,7 +84,7 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     title: 'Gateways',
     description: 'Gateway monitoring status',
     component: GatewaysPanel,
-    defaultLayout: { x: 0, y: ROW_HEIGHT + ROW_GAP, width: HALF_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: HALF_WIDTH, height: ROW_HEIGHT },
     category: 'network',
     minWidth: 300,
     minHeight: 200,
@@ -84,7 +100,7 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     title: 'Interfaces',
     description: 'Interface status and traffic',
     component: InterfacesPanel,
-    defaultLayout: { x: 0, y: ROW_HEIGHT + ROW_GAP, width: HALF_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: HALF_WIDTH, height: ROW_HEIGHT },
     category: 'network',
     minWidth: 300,
     minHeight: 200,
@@ -100,7 +116,7 @@ export const DASHBOARD_PANELS: PanelDefinition[] = [
     title: 'Services',
     description: 'Running services status',
     component: ServicesPanel,
-    defaultLayout: { x: 0, y: (ROW_HEIGHT + ROW_GAP) * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'services',
     minWidth: 300,
     minHeight: 200,

@@ -1,4 +1,4 @@
-import { AppBar, Toolbar, IconButton, Typography, Box, Menu, MenuItem, Chip, useMediaQuery, useTheme } from '@mui/material';
+import { AppBar, Toolbar, IconButton, Typography, Box, Menu, MenuItem, useMediaQuery, useTheme } from '@mui/material';
 import MenuIcon from '@mui/icons-material/Menu';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import Brightness4Icon from '@mui/icons-material/Brightness4';
@@ -12,6 +12,7 @@ import { useUiStore } from '@/stores/uiStore';
 import { useAuth } from '@/auth/useAuth';
 import { hasRegisteredPanels } from '@/layout/panelRegistry';
 import { useCurrentPageId } from '@/layout/useCurrentPageId';
+import { HealthChip } from '@/health/HealthChip';
 
 const TerminalFloatingPanel = lazy(() =>
  import('@/components/terminal/TerminalFloatingPanel').then((m) => ({ default: m.TerminalFloatingPanel })),
@@ -77,10 +78,7 @@ export function TopBar({ onSearchClick }: TopBarProps) {
         </Typography>
 
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-          {/* Status chip: hidden on mobile to save space */}
-          {!isMobile && (
-            <Chip label="System OK" size="small" color="success" variant="outlined" />
-          )}
+          <HealthChip />
 
           <Box sx={{ display: 'flex', alignItems: 'center', mr: 0.5 }}>
             <IconButton
