@@ -289,3 +289,9 @@ npm run lint         # oxlint
   `panels.ts` (`registerPanels(pageId, panels)`).
 - Never commit `.env*` files or sandbox placeholder files; `.gitignore`
   already guards the common ones.
+
+## Health + layout defaults (v1.4 work)
+
+- `src/health/` evaluates gateways, services, memory and disk into one verdict (`evaluateHealth`). CPU is intentionally not a rule: the real API reports ~100% on an idle box. The header chip (`HealthChip`) and the dashboard `health` panel both read it through `useSystemHealth` (same query keys as the panels, no extra requests).
+- Saved layouts beat defaults, so new defaults never reached existing users. `src/layout/layoutDefaultsVersion.ts` holds a per-page defaults version; `LayoutBuilder` shows "Use new layout / Keep mine" when a saved layout is older. Bump the page's number when its default layout changes.
+- Next (release 2, from the 2026-12-21 critique): labelled Customize entry, add-widget gallery, docked inspector with draft/undo, saved dashboards. Widget list in Settings > Dashboard still does not match the real panels (F6).

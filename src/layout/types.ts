@@ -49,6 +49,8 @@ export interface PageLayout {
   snapGridSize: number; // global snap grid size in px (default 16)
   panels: PanelLayout[];
   updatedAt: number; // epoch ms for debugging
+  /** Version of the built-in default layout this was derived from (see layoutDefaultsVersion.ts). */
+  defaultsVersion?: number;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { currentDefaultsVersion } from './layoutDefaultsVersion';
 import type { PanelDefinition, PanelLayout, PageLayout } from './types';
 import {
   DEFAULT_PANEL_GAP,
@@ -63,5 +64,6 @@ export function computeDefaultLayout(pageId: string, panels: PanelDefinition[]):
     snapGridSize: DEFAULT_SNAP_GRID_SIZE,
     panels: panelLayouts,
     updatedAt: Date.now(),
+    defaultsVersion: currentDefaultsVersion(pageId),
   };
 }
