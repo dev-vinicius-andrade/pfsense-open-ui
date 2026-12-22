@@ -13,7 +13,9 @@ import {
 } from '@mui/material';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { useConfigStore } from '@/stores/configStore';
-import { sceneSchema, type LoginConfig, type SceneId } from '@/config/schema';
+import { loginSceneSchema, type LoginConfig, type LoginSceneId } from '@/config/schema';
+import { AccentControl } from './AccentControl';
+import { ImageControl } from './ImageControl';
 import { SCENE_OPTIONS } from '@/scenes/scenes';
 import { DEFAULT_BRAND_NAME, LOGIN_TEXT_DEFAULTS, resolveBrandName, resolveLoginText } from '@/scenes/loginText';
 import { LoginScene } from '@/scenes/login/LoginScene';
@@ -92,8 +94,8 @@ function LoginPreviewDialog({ open, onClose }: { open: boolean; onClose: () => v
       >
         Close
       </Button>
-      <LoginScene scene={scene} crawl={text.crawl}>
-        <LoginForm variant={scene ?? 'plain'} text={text} onSubmit={noSignIn} preview />
+      <LoginScene scene={scene} accent={login?.accent} image={login?.image} crawl={text.crawl}>
+        <LoginForm variant={scene ?? 'plain'} accent={login?.accent} text={text} onSubmit={noSignIn} preview />
       </LoginScene>
     </Dialog>
   );
@@ -117,7 +119,7 @@ export function BrandingLoginTab() {
   const handleSceneChange = (_: React.ChangeEvent<HTMLInputElement>, value: string) => {
     if (value === NO_SCENE) updateLogin({ scene: undefined });
     else {
-      const parsed = sceneSchema.safeParse(value);
+      const parsed = loginSceneSchema.safeParse(value);
       if (parsed.success) updateLogin({ scene: parsed.data });
     }
   };
@@ -180,7 +182,22 @@ export function BrandingLoginTab() {
         {SCENE_OPTIONS.map((option) => (
           <SceneOption key={option.id} value={option.id} label={option.label} hint={option.hint} />
         ))}
+        <SceneOption value="image" label="Your picture" hint="Upload a photo or point to an image address; the form floats on a frosted card above it" />
       </RadioGroup>
+
+      {scene === 'image' ? (
+        <>
+          <Divider sx={{ my: 3 }} />
+          <ImageControl />
+        </>
+      ) : (
+        scene && (
+          <>
+            <Divider sx={{ my: 3 }} />
+            <AccentControl />
+          </>
+        )
+      )}
 
       <Divider sx={{ my: 3 }} />
 
@@ -231,7 +248,7 @@ export function BrandingLoginTab() {
   );
 }
 
-function SceneOption({ value, label, hint }: { value: SceneId | typeof NO_SCENE; label: string; hint: string }) {
+function SceneOption({ value, label, hint }: { value: LoginSceneId | typeof NO_SCENE; label: string; hint: string }) {
   return (
     <FormControlLabel
       value={value}

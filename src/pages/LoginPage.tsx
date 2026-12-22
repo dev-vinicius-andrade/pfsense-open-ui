@@ -23,8 +23,8 @@ export function LoginPage() {
   };
 
   return (
-    <LoginScene scene={scene} crawl={text.crawl}>
-      <LoginForm variant={scene ?? 'plain'} text={text} onSubmit={handleLogin} />
+    <LoginScene scene={scene} accent={loginConfig?.accent} image={loginConfig?.image} crawl={text.crawl}>
+      <LoginForm variant={scene ?? 'plain'} accent={loginConfig?.accent} text={text} onSubmit={handleLogin} />
     </LoginScene>
   );
 }

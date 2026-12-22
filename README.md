@@ -141,7 +141,9 @@ can set them too (`[preferences.login]`, `[preferences.brand]`).
 name = "Home Lab"     # header, menu, sign-in title and browser tab; default "pfSense UI"
 
 [login]
-scene = "starfield"   # "starfield" (Deep space), "purple-door" (Purple door) or "pub" (Corner pub); leave out for the plain card
+scene = "starfield"   # "starfield" (Deep space), "purple-door" (Purple door), "pub" (Corner pub) or "image" (your picture); leave out for the plain card
+accent = "#4dd8ff"    # main colour of the scene: crawl and button, door, or neon; kept readable automatically
+image = "https://example.com/wall.jpg"   # picture for scene = "image": an http(s) address or a /path on this server
 title = "Home Lab"    # default: the brand name
 subtitle = "Sign in to manage your firewall"
 usernameLabel = "Username"
@@ -153,6 +155,12 @@ crawl = "Long ago, in a data centre far, far away, ..."   # text rolling up the 
 Every key is optional, and a missing or empty one keeps its default. Limits: name 40 characters, title
 60, subtitle 120, labels 30, crawl 500. The scenes are drawn with CSS and SVG (no images, fonts or
 network requests) and stop moving when the system asks for reduced motion.
+
+`accent` recolours a built-in scene; it is nudged where needed so text keeps AA contrast. With `scene = "image"`
+your picture fills the screen under a dark veil and the form sits on a frosted card. In UI Preferences you
+can upload a picture (it is shrunk and saved in that browser only) or give an address; an admin who wants
+it on every browser puts the address in `config.toml`. SVG is refused, so a picture can never carry script.
+Users reach the screen from the user menu (top right) > Customise sign-in screen.
 
 ### Build the bundle yourself
 

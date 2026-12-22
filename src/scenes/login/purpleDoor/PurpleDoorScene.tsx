@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Box } from '@mui/material';
-import { DOOR_FRAME, DOOR_PANEL, DOOR_PURPLE, GOLD_DARK, GOLD_LIGHT } from './palette';
+import { GOLD_DARK, GOLD_LIGHT, doorColours } from './palette';
 
 const FRAME_WIDTH = 'clamp(16px, 2.4vw, 34px)';
 
@@ -84,15 +84,19 @@ function Peephole() {
   );
 }
 
-/** A flat purple apartment door: raised panel, wood grain, frame strip with hinges, brass deadbolt and peephole. */
-export function PurpleDoorScene({ children }: { children: ReactNode }) {
+/**
+ * A flat apartment door, purple unless `accent` repaints it: raised panel, wood grain, frame strip
+ * with hinges, brass deadbolt and peephole.
+ */
+export function PurpleDoorScene({ accent, children }: { accent?: string; children: ReactNode }) {
+  const colours = useMemo(() => doorColours(accent), [accent]);
   return (
     <Box
       sx={{
         position: 'relative',
         minHeight: '100vh',
         overflow: 'hidden',
-        bgcolor: DOOR_PURPLE,
+        bgcolor: colours.door,
         backgroundImage: WOOD_GRAIN,
         colorScheme: 'dark',
         display: 'flex',
@@ -112,7 +116,7 @@ export function PurpleDoorScene({ children }: { children: ReactNode }) {
           bottom: { xs: '3%', sm: '6%' },
           left: { xs: `calc(${FRAME_WIDTH} + 4%)`, sm: `calc(${FRAME_WIDTH} + 9%)` },
           right: { xs: '4%', sm: '9%' },
-          bgcolor: DOOR_PANEL,
+          bgcolor: colours.panel,
           backgroundImage: WOOD_GRAIN,
           borderRadius: '4px',
           // A raised panel: light on the top and left bevel, shade on the bottom and right.
@@ -132,7 +136,7 @@ export function PurpleDoorScene({ children }: { children: ReactNode }) {
           bottom: 0,
           left: 0,
           width: FRAME_WIDTH,
-          background: `linear-gradient(90deg, #36264f 0%, ${DOOR_FRAME} 55%, #3b2a56 100%)`,
+          background: `linear-gradient(90deg, ${colours.frameEdgeLeft} 0%, ${colours.frame} 55%, ${colours.frameEdgeRight} 100%)`,
           boxShadow: '3px 0 8px rgba(20, 5, 35, 0.4)',
         }}
       />

@@ -1,3 +1,4 @@
+import { darkEnoughForWhiteText, darkenHex, lightenHex, normaliseHex } from '../sceneAccent';
 import type { ScenePalette } from '../sceneTheme';
 
 export const DOOR_PURPLE = '#7a5aa6';
@@ -16,3 +17,41 @@ export const PURPLE_DOOR_PALETTE: ScenePalette = {
   surface: '#1c1229',
   radius: 10,
 };
+
+/** The door's paint: the gold frame, brass and glass stay as they are. */
+export interface DoorColours {
+  door: string;
+  /** The raised panel, a touch lighter than the door. */
+  panel: string;
+  /** The frame strip on the hinge side, much darker. */
+  frame: string;
+  /** The frame strip's shaded left and right edges. */
+  frameEdgeLeft: string;
+  frameEdgeRight: string;
+}
+
+const DEFAULT_COLOURS: DoorColours = {
+  door: DOOR_PURPLE,
+  panel: DOOR_PANEL,
+  frame: DOOR_FRAME,
+  frameEdgeLeft: '#36264f',
+  frameEdgeRight: '#3b2a56',
+};
+
+/**
+ * The door colours for `accent` (`login.accent`); undefined or invalid keeps the purple. The door
+ * and the panel are darkened as far as needed for the white doorbell label (and its white focus
+ * ring) to keep 4.5:1 on them; the frame is darker still.
+ */
+export function doorColours(accent: string | undefined): DoorColours {
+  const hex = normaliseHex(accent);
+  if (!hex) return DEFAULT_COLOURS;
+  const door = darkEnoughForWhiteText(hex, 4.5);
+  return {
+    door,
+    panel: darkEnoughForWhiteText(lightenHex(door, 0.06), 4.5),
+    frame: darkenHex(door, 0.39),
+    frameEdgeLeft: darkenHex(door, 0.56),
+    frameEdgeRight: darkenHex(door, 0.52),
+  };
+}

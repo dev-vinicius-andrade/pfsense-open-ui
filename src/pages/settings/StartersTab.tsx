@@ -1,5 +1,5 @@
 import { useCallback, useId, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
   Alert,
   Box,
@@ -8,6 +8,7 @@ import {
   CardActions,
   CardContent,
   Chip,
+  Link,
   Dialog,
   DialogActions,
   DialogContent,
@@ -78,7 +79,9 @@ export function StartersTab() {
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
         Pick the setup closest to how you work. Applying changes layouts, pages, navigation and density; you can still
-        customise everything afterwards, and the Layout Packs section can export what you end up with.
+        customise everything afterwards, and the Layout Packs section can export what you end up with. The sign-in
+        screen is yours too: see{' '}
+        <Link component={RouterLink} to="/ui-preferences?tab=branding">Branding &amp; login</Link>.
       </Typography>
 
       {outcome && (

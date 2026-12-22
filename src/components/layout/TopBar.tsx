@@ -10,6 +10,7 @@ import CheckIcon from '@mui/icons-material/Check';
 import KeyboardIcon from '@mui/icons-material/Keyboard';
 import SecurityIcon from '@mui/icons-material/Security';
 import { useState, lazy, Suspense } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useUiStore } from '@/stores/uiStore';
 import { useConfigStore } from '@/stores/configStore';
 import { resolveHeaderTitle } from '@/scenes/loginText';
@@ -61,6 +62,12 @@ export function TopBar({ onSearchClick }: TopBarProps) {
 
   const handleUserMenuClose = () => {
     setAnchorEl(null);
+  };
+
+  const navigate = useNavigate();
+  const goTo = (path: string) => {
+    handleUserMenuClose();
+    void navigate(path);
   };
 
   const handleLogout = async () => {
@@ -196,6 +203,8 @@ export function TopBar({ onSearchClick }: TopBarProps) {
             <MenuItem disabled>
               <Typography variant="body2">{user?.username ?? 'Unknown'}</Typography>
             </MenuItem>
+            <MenuItem onClick={() => goTo('/ui-preferences')}>UI preferences</MenuItem>
+            <MenuItem onClick={() => goTo('/ui-preferences?tab=branding')}>Customise sign-in screen</MenuItem>
             <MenuItem onClick={handleLogout}>Logout</MenuItem>
           </Menu>
         </Box>

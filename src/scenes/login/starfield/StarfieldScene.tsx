@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Box } from '@mui/material';
 import { keyframes } from '@mui/material/styles';
 import { REDUCED_MOTION } from '../sceneTheme';
-import { STAR_YELLOW } from './palette';
+import { starfieldColours } from './palette';
 
 interface StarLayer {
   /** Size of the repeating tile, px. The layer slides one tile and loops. */
@@ -65,7 +65,7 @@ const ROLL = keyframes`
   to { transform: translate3d(0, calc(-100% - ${CRAWL_HEIGHT} - 180px), 0); }
 `;
 
-function Crawl({ text }: { text: string }) {
+function Crawl({ text, color }: { text: string; color: string }) {
   return (
     <Box
       sx={{
@@ -100,7 +100,7 @@ function Crawl({ text }: { text: string }) {
             right: 0,
             m: 0,
             px: { xs: 2, sm: 4 },
-            color: STAR_YELLOW,
+            color,
             fontWeight: 700,
             fontSize: { xs: '1.05rem', sm: '1.5rem', md: '1.8rem' },
             lineHeight: 1.5,
@@ -123,7 +123,8 @@ function Crawl({ text }: { text: string }) {
 }
 
 /** Deep space: three layers of drifting stars, a faint nebula, and a text crawl above the form. */
-export function StarfieldScene({ crawl, children }: { crawl: string; children: ReactNode }) {
+export function StarfieldScene({ crawl, accent, children }: { crawl: string; accent?: string; children: ReactNode }) {
+  const crawlColor = useMemo(() => starfieldColours(accent).primary, [accent]);
   return (
     <Box
       sx={{
@@ -170,7 +171,7 @@ export function StarfieldScene({ crawl, children }: { crawl: string; children: R
         />
       ))}
       <Box sx={{ position: 'relative', zIndex: 1, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-        <Crawl text={crawl} />
+        <Crawl text={crawl} color={crawlColor} />
         {children}
       </Box>
     </Box>

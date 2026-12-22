@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { PlainLoginForm } from './PlainLogin';
+import { ImageLoginForm } from './image/ImageLoginForm';
 import { PubLoginForm } from './pub/PubLoginForm';
 import { PurpleDoorLoginForm } from './purpleDoor/PurpleDoorLoginForm';
 import { StarfieldLoginForm } from './starfield/StarfieldLoginForm';
@@ -9,7 +10,7 @@ import type { LoginFormProps, LoginFormSkinProps } from './types';
  * The sign-in form: a real form with labelled fields, submit disabled until both are filled, an
  * error alert and a spinner while signing in. `variant` picks the look; the behaviour is the same.
  */
-export function LoginForm({ variant = 'plain', text, onSubmit, preview = false }: LoginFormProps) {
+export function LoginForm({ variant = 'plain', accent, text, onSubmit, preview = false }: LoginFormProps) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +35,7 @@ export function LoginForm({ variant = 'plain', text, onSubmit, preview = false }
 
   const skin: LoginFormSkinProps = {
     text,
+    accent,
     username,
     password,
     onUsernameChange: setUsername,
@@ -52,6 +54,8 @@ export function LoginForm({ variant = 'plain', text, onSubmit, preview = false }
       return <PurpleDoorLoginForm {...skin} />;
     case 'pub':
       return <PubLoginForm {...skin} />;
+    case 'image':
+      return <ImageLoginForm {...skin} />;
     default:
       return <PlainLoginForm {...skin} />;
   }
