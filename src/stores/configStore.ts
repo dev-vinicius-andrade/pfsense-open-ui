@@ -1,8 +1,9 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import type { AppConfig, BrandConfig, CustomPage, CustomTheme, CustomWidget, LoginConfig, TemplateWidget } from '@/config/schema';
+import type { AppConfig, BrandConfig, CustomPage, CustomPanelShape, CustomTheme, CustomWidget, LoginConfig, TemplateWidget } from '@/config/schema';
 import { defaultConfig } from '@/config/defaults';
 import type { CustomPanelTemplate } from '@/designer/types';
+import { withoutCustomShape, withCustomShape } from '@/layout/customShapes';
 import { customPageId } from '@/layout/contracts';
 import { applyOverrides, diffConfig, type ConfigOverrides } from '@/config/layered';
 
@@ -56,6 +57,10 @@ interface ConfigState {
   saveCustomTheme: (theme: CustomTheme) => void;
   /** Removes a custom theme by id. */
   removeCustomTheme: (id: string) => void;
+  /** Adds a panel shape, or replaces the one with the same id. */
+  saveCustomShape: (shape: CustomPanelShape) => void;
+  /** Removes a panel shape; when it is in use, panels go back to the admin's shape. */
+  removeCustomShape: (id: string) => void;
   resetToDefaults: () => void;
 }
 
@@ -231,6 +236,9 @@ export const useConfigStore = create<ConfigState>()(
             customThemes: (state.config.customThemes ?? []).filter((t) => t.id !== id),
           },
         })),
+      saveCustomShape: (shape) => set((state) => ({ config: withCustomShape(state.config, shape) })),
+      removeCustomShape: (id) =>
+        set((state) => ({ config: withoutCustomShape(state.config, id, state.baseConfig?.layout.panelShape) })),
       resetToDefaults: () => set((state) => ({ config: state.baseConfig ?? defaultConfig })),
     }),
     {

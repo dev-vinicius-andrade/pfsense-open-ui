@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { customPanelShapesSchema, panelShapeSchema } from './panelShapeSchema';
+
+export { panelShapeSchema };
+export type { CustomPanelShape, PanelShape } from './panelShapeSchema';
 
 /** Palette color overrides for a single MUI palette group (primary, secondary, etc.) */
 const paletteColorGroupSchema = z.object({
@@ -69,9 +73,6 @@ export const sharedFontSchema = z.enum([...systemFontSchema.options, ...bundledF
 export type SharedFont = z.infer<typeof sharedFontSchema>;
 /** App font. `custom` is the font the user uploaded; it exists in that browser only, elsewhere the default shows. */
 export const fontFamilySchema = z.enum([...sharedFontSchema.options, 'custom']);
-/** Outline of every panel card. Cut shapes are clipped with CSS; elbow and leaf use uneven corner radii. */
-export const panelShapeSchema = z.enum(['rounded', 'chamfer', 'hex', 'tab', 'slant', 'elbow', 'leaf', 'arrow', 'ticket', 'scoop', 'canopy', 'steps']);
-export type PanelShape = z.infer<typeof panelShapeSchema>;
 
 /**
  * Built-in scenes: original artwork drawn with CSS and SVG (no image files, nothing fetched). A scene can
@@ -275,6 +276,8 @@ export const configSchema = z.object({
   layouts: z.record(z.string(), pageLayoutSchema).optional(),
   customPages: z.array(customPageSchema).optional(),
   customThemes: z.array(customThemeSchema).optional(),
+  /** Panel outlines made by the user, an admin or a pack; `layout.panelShape = "custom:<id>"` uses one. */
+  customShapes: customPanelShapesSchema.optional(),
   shortcuts: shortcutsSchema.optional(),
   login: loginSchema.optional(),
   brand: brandSchema.optional(),

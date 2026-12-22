@@ -287,13 +287,13 @@ describe('applyPack with preferences and views', () => {
     localStorage.setItem('pfsense-layout-dashboard', JSON.stringify(layout('dashboard', 'mine')));
     saveCurrentAsView('dashboard', 'Old');
     const summary = applyPack(basePack(), 'replace');
-    expect(summary).toEqual({ layouts: 1, customPages: 0, widgets: 0, views: 0, preferencesApplied: [] });
+    expect(summary).toEqual({ layouts: 1, customPages: 0, widgets: 0, shapes: 0, views: 0, preferencesApplied: [] });
     expect(loadViewsState('dashboard').views).toEqual([]);
   });
 
   it('an old pack still applies with no preference changes', () => {
     const summary = applyPack(basePack(), 'merge');
-    expect(summary).toEqual({ layouts: 1, customPages: 0, widgets: 0, views: 0, preferencesApplied: [] });
+    expect(summary).toEqual({ layouts: 1, customPages: 0, widgets: 0, shapes: 0, views: 0, preferencesApplied: [] });
     expect(overrides().layout).toBeUndefined();
     expect(overrides().menu).toBeUndefined();
   });

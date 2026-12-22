@@ -27,7 +27,7 @@ import { PAGE_REGISTRY } from '@/components/layout/pageRegistry';
 import { useConfigStore } from '@/stores/configStore';
 import { exportPack } from '@/packs/packExport';
 import { parsePack, applyPack } from '@/packs/packImport';
-import type { LayoutPack } from '@/layout/contracts';
+import type { StarterPack } from '@/packs/starters/types';
 
 export function PacksTab() {
   const config = useConfigStore((s) => s.config);
@@ -36,12 +36,13 @@ export function PacksTab() {
   // Export state
   const [selectedPageIds, setSelectedPageIds] = useState<string[]>([]);
   const [includeTheme, setIncludeTheme] = useState(false);
+  const [includeShapes, setIncludeShapes] = useState(false);
   const [exportedText, setExportedText] = useState('');
   const [copied, setCopied] = useState(false);
 
   // Import state
   const [importText, setImportText] = useState('');
-  const [parsedPack, setParsedPack] = useState<LayoutPack | null>(null);
+  const [parsedPack, setParsedPack] = useState<StarterPack | null>(null);
   const [parseError, setParseError] = useState<string | null>(null);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
   const [pendingMode, setPendingMode] = useState<'merge' | 'replace'>('merge');
@@ -72,14 +73,14 @@ export function PacksTab() {
   }, [selectedPageIds, allPageIds]);
 
   const handleExport = useCallback(() => {
-    if (selectedPageIds.length === 0) return;
+    if (selectedPageIds.length === 0 && !includeShapes) return;
     try {
-      const text = exportPack({ pageIds: selectedPageIds, includeTheme });
+      const text = exportPack({ pageIds: selectedPageIds, includeTheme, includeShapes });
       setExportedText(text);
     } catch (e) {
       setExportedText(`# Export failed: ${e instanceof Error ? e.message : String(e)}`);
     }
-  }, [selectedPageIds, includeTheme]);
+  }, [selectedPageIds, includeTheme, includeShapes]);
 
   const handleCopy = useCallback(async () => {
     if (!exportedText) return;
@@ -154,6 +155,7 @@ export function PacksTab() {
     ? {
         pages: Object.keys(parsedPack.layouts),
         customPages: parsedPack.customPages?.map((p) => p.title) ?? [],
+        shapes: parsedPack.customShapes?.map((s) => s.name) ?? [],
         hasTheme: !!parsedPack.theme,
         name: parsedPack.pack.name,
         author: parsedPack.pack.author,
@@ -236,12 +238,17 @@ export function PacksTab() {
         label="Include current theme"
         sx={{ mb: 2 }}
       />
+      <FormControlLabel
+        control={<Switch checked={includeShapes} onChange={(e) => setIncludeShapes(e.target.checked)} size="small" />}
+        label="Include panel shape and your own shapes"
+        sx={{ mb: 2 }}
+      />
 
       <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
         <Button
           variant="contained"
           onClick={handleExport}
-          disabled={selectedPageIds.length === 0}
+          disabled={selectedPageIds.length === 0 && !includeShapes}
         >
           Generate Pack
         </Button>
@@ -331,6 +338,11 @@ export function PacksTab() {
           {packPreview.customPages.length > 0 && (
             <Typography variant="body2">
               <strong>Custom Pages:</strong> {packPreview.customPages.join(', ')}
+            </Typography>
+          )}
+          {packPreview.shapes.length > 0 && (
+            <Typography variant="body2">
+              <strong>Panel shapes:</strong> {packPreview.shapes.join(', ')}
             </Typography>
           )}
           <Typography variant="body2">

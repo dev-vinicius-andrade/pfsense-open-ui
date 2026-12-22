@@ -1,6 +1,7 @@
 import { stringify } from 'smol-toml';
 import { PACK_FORMAT_VERSION } from '@/layout/contracts';
 import type { PageLayout } from '@/layout/types';
+import { shapesForPack } from '@/layout/customShapes';
 import { useConfigStore } from '@/stores/configStore';
 import type { PackPreferences, PackView, StarterPack } from './starters/types';
 
@@ -9,6 +10,8 @@ const LAYOUT_PREFIX = 'pfsense-layout-';
 export interface ExportSelection {
   pageIds: string[];
   includeTheme: boolean;
+  /** Adds your own panel shapes, and the panel shape in use. */
+  includeShapes?: boolean;
   /** Written as `[preferences]` when given and not empty. */
   preferences?: PackPreferences;
   /** pageId -> saved views; pages with no views are left out. */
@@ -75,6 +78,17 @@ export function exportPack(selection: ExportSelection): string {
 
   if (selection.preferences && Object.keys(selection.preferences).length > 0) {
     pack.preferences = selection.preferences;
+  }
+
+  if (selection.includeShapes) {
+    const { customShapes, layout } = config;
+    if (customShapes && customShapes.length > 0) pack.customShapes = shapesForPack(customShapes, layout.panelShape);
+    if (layout.panelShape) {
+      pack.preferences = {
+        ...pack.preferences,
+        layout: { panelShape: layout.panelShape, ...pack.preferences?.layout },
+      };
+    }
   }
 
   const views = Object.fromEntries(
