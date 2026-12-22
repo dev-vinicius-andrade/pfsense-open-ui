@@ -90,6 +90,46 @@ export function pageLayout(pageId: string, rows: Row[], options: PageLayoutOptio
   };
 }
 
+/** One column of stacked cells; `widthPct` is the column's share of the canvas, cells take its full width. */
+export interface Column {
+  widthPct: number;
+  cells: { panelId: string; height: number; componentConfig?: Record<string, unknown> }[];
+}
+
+/**
+ * A page layout from side-by-side columns, each stacking its own cells. Unlike rows this allows a tall
+ * panel next to a stack of short ones. Hidden rows go below the tallest column, as in `pageLayout`.
+ */
+export function columnsLayout(pageId: string, columns: Column[], options: PageLayoutOptions = {}): PageLayout {
+  const total = columns.reduce((sum, column) => sum + column.widthPct, 0);
+  if (total > 100 + PCT_EPSILON) throw new Error(`Starter columns of ${pageId} are ${total}% wide`);
+  const panels: PanelLayout[] = [];
+  let xPct = 0;
+  let bottom = 0;
+  for (const column of columns) {
+    let y = 0;
+    for (const cell of column.cells) {
+      panels.push(cellLayout({ ...cell, widthPct: column.widthPct }, xPct, y, true));
+      y += cell.height + DEFAULT_PANEL_GAP;
+    }
+    bottom = Math.max(bottom, y - DEFAULT_PANEL_GAP);
+    xPct += column.widthPct;
+  }
+  const hiddenRows = options.hidden ?? [];
+  const hidden = hiddenRows.length > 0 ? layoutRows(hiddenRows, bottom + DEFAULT_PANEL_GAP, false) : undefined;
+  return {
+    pageId,
+    version: 2,
+    canvasWidth: DEFAULT_CANVAS_WIDTH,
+    canvasHeight: Math.max(bottom + DEFAULT_PANEL_GAP, MIN_CANVAS_HEIGHT),
+    snapGridSize: DEFAULT_SNAP_GRID_SIZE,
+    panels: [...panels, ...(hidden?.panels ?? [])],
+    updatedAt: 0,
+    defaultsVersion: currentDefaultsVersion(pageId),
+    ...(options.instances && options.instances.length > 0 ? { instances: options.instances } : {}),
+  };
+}
+
 export interface TabPageSpec {
   id: string;
   title: string;

@@ -81,8 +81,16 @@ function toBox(panel: PageLayout['panels'][number]): Box {
 const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 describe('STARTERS', () => {
-  it('has the three personas, unique ids, and getStarter finds each', () => {
-    expect(STARTERS.map((s) => s.id)).toEqual(['specialist', 'homelab', 'junior']);
+  it('has the personas and concept layouts, unique ids, and getStarter finds each', () => {
+    expect(STARTERS.map((s) => s.id)).toEqual([
+      'specialist',
+      'homelab',
+      'junior',
+      'wall',
+      'cockpit',
+      'ledger',
+      'pocket',
+    ]);
     for (const starter of STARTERS) expect(getStarter(starter.id)).toBe(starter);
     expect(getStarter('nope')).toBeUndefined();
   });

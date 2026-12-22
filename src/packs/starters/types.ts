@@ -32,7 +32,7 @@ export interface PackView {
   layout: PageLayout;
 }
 
-export type StarterPersona = 'specialist' | 'homelab' | 'junior';
+export type StarterPersona = 'specialist' | 'homelab' | 'junior' | 'wall' | 'cockpit' | 'ledger' | 'pocket';
 
 export interface StarterPack extends LayoutPack {
   preferences?: PackPreferences;
