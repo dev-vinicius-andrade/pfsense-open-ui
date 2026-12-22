@@ -63,6 +63,7 @@ export const DOCK_STARTER: StarterDefinition = {
         fontScale: 1.05,
         navPosition: 'bottom',
         fontFamily: 'rounded',
+        panelShape: 'leaf',
         panelDefaults: { borderRadius: 24, shadowDepth: 8 },
       },
     },

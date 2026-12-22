@@ -65,7 +65,7 @@ export interface ApplyPackSummary {
   preferencesApplied: string[];
 }
 
-const LAYOUT_PREF_KEYS = ['preset', 'density', 'fontScale', 'tabOrientation', 'navPosition', 'fontFamily'] as const;
+const LAYOUT_PREF_KEYS = ['preset', 'density', 'fontScale', 'tabOrientation', 'navPosition', 'fontFamily', 'panelShape'] as const;
 const MENU_LIST_KEYS = ['order', 'hidden', 'favorites'] as const;
 
 /** Drops entries whose value is an empty object, as `setComponentDefaults` does. */

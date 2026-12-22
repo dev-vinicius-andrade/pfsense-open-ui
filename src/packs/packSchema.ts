@@ -3,6 +3,7 @@ import {
   customPageSchema,
   customWidgetSchema,
   fontFamilySchema,
+  panelShapeSchema,
   fontScaleSchema,
   layoutDensitySchema,
   layoutPresetSchema,
@@ -71,6 +72,7 @@ export const packPreferencesSchema = z.object({
       tabOrientation: tabOrientationSchema.optional(),
       navPosition: navPositionSchema.optional(),
       fontFamily: fontFamilySchema.optional(),
+      panelShape: panelShapeSchema.optional(),
       panelDefaults: panelDefaultsSchema.optional(),
       componentConfigs: z
         .record(z.string().min(1).max(200), z.record(z.string().max(128), z.unknown()))

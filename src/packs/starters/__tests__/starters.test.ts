@@ -94,6 +94,9 @@ describe('STARTERS', () => {
       'dock',
       'paper',
       'nightshift',
+      'bridge',
+      'reactor',
+      'hangar',
     ]);
     for (const starter of STARTERS) expect(getStarter(starter.id)).toBe(starter);
     expect(getStarter('nope')).toBeUndefined();

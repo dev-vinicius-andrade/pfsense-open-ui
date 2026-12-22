@@ -46,10 +46,11 @@ function ThemedApp() {
   const configMode = useConfigStore((state) => state.config.theme.mode);
   const customThemes = useConfigStore((state) => state.config.customThemes);
   const fontFamily = useConfigStore((state) => state.config.layout.fontFamily);
+  const panelDefaults = useConfigStore((state) => state.config.layout.panelDefaults);
   const resolvedMode = useResolvedThemeMode(configMode);
   const theme = useMemo(
-    () => getTheme(resolvedMode, scheme, undefined, undefined, undefined, undefined, customThemes, fontFamily),
-    [resolvedMode, scheme, customThemes, fontFamily],
+    () => getTheme(resolvedMode, scheme, undefined, undefined, undefined, panelDefaults, customThemes, fontFamily),
+    [resolvedMode, scheme, panelDefaults, customThemes, fontFamily],
   );
 
   return (

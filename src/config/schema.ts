@@ -61,6 +61,9 @@ export const tabOrientationSchema = z.enum(['top', 'bottom', 'left', 'right']);
 export const navPositionSchema = z.enum(['left', 'right', 'top', 'bottom']);
 /** System font stacks only (no web fonts: the box may have no internet). */
 export const fontFamilySchema = z.enum(['sans', 'mono', 'serif', 'rounded']);
+/** Outline of every panel card. Cut shapes are clipped with CSS; elbow and leaf use uneven corner radii. */
+export const panelShapeSchema = z.enum(['rounded', 'chamfer', 'hex', 'tab', 'slant', 'elbow', 'leaf']);
+export type PanelShape = z.infer<typeof panelShapeSchema>;
 
 const layoutSchema = z.object({
   preset: layoutPresetSchema.default('enterprise'),
@@ -70,6 +73,7 @@ const layoutSchema = z.object({
   tabOrientation: tabOrientationSchema.default('top'),
   navPosition: navPositionSchema.optional(),
   fontFamily: fontFamilySchema.optional(),
+  panelShape: panelShapeSchema.optional(),
   panelDefaults: panelDefaultsSchema.optional(),
   componentConfigs: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
 });

@@ -39,6 +39,7 @@ import { PageHeader } from '@/components/shared/PageHeader';
 import { useConfigStore } from '@/stores/configStore';
 import { colorSchemes } from '@/theme/schemes';
 import { FontFamilyControl } from './FontFamilyControl';
+import { PanelShapeControl } from './PanelShapeControl';
 import { DEFAULT_NAV_ITEMS, resolveNavLabel, resolveNavOrder, type NavItemConfig } from '@/components/layout/navConfig';
 import { getIcon } from '@/components/layout/iconRegistry';
 import { PAGE_REGISTRY, getPagesByCategory, getPageById, getCategoryLabel } from '@/components/layout/pageRegistry';
@@ -322,6 +323,7 @@ export function SettingsPage() {
         <ToggleButton value="auto" aria-label="Auto mode">Auto</ToggleButton>
       </ToggleButtonGroup>
       <FontFamilyControl />
+      <PanelShapeControl />
 
       <Divider sx={{ my: 3 }} />
 

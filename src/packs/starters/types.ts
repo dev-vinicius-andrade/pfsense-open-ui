@@ -19,6 +19,8 @@ export interface PackPreferences {
     /** Where the main navigation sits (desktop). Default 'left'. */
     navPosition?: 'left' | 'right' | 'top' | 'bottom';
     fontFamily?: 'sans' | 'mono' | 'serif' | 'rounded';
+    /** Outline of every panel card. */
+    panelShape?: 'rounded' | 'chamfer' | 'hex' | 'tab' | 'slant' | 'elbow' | 'leaf';
     /** Global panel look; `borderRadius` also sets the corner radius of the whole theme. */
     panelDefaults?: PanelDefaults;
     /** Global component defaults, keyed `<pageId>:<panelId>` (see src/layout/globalComponentDefaults.ts). */
@@ -38,7 +40,7 @@ export interface PackView {
   layout: PageLayout;
 }
 
-export type StarterPersona = 'specialist' | 'homelab' | 'junior' | 'wall' | 'cockpit' | 'ledger' | 'pocket' | 'terminal' | 'dock' | 'paper' | 'nightshift';
+export type StarterPersona = 'specialist' | 'homelab' | 'junior' | 'wall' | 'cockpit' | 'ledger' | 'pocket' | 'terminal' | 'dock' | 'paper' | 'nightshift' | 'bridge' | 'reactor' | 'hangar';
 
 export interface StarterPack extends LayoutPack {
   /** Custom widgets that `layouts` place as `widget:<id>` panel instances. Added by id on apply. */

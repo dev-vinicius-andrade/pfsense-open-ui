@@ -13,6 +13,9 @@ import { phosphor } from './phosphor';
 import { paper } from './paper';
 import { synthwave } from './synthwave';
 import { amber } from './amber';
+import { bridge } from './bridge';
+import { reactor } from './reactor';
+import { hangar } from './hangar';
 
 export const colorSchemes: Record<string, ColorSchemeDefinition> = {
   'default-teal': defaultTeal,
@@ -29,6 +32,9 @@ export const colorSchemes: Record<string, ColorSchemeDefinition> = {
   'paper': paper,
   'synthwave': synthwave,
   'amber': amber,
+  'bridge': bridge,
+  'reactor': reactor,
+  'hangar': hangar,
 };
 
 export type { ColorSchemeDefinition };
