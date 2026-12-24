@@ -150,22 +150,22 @@ export interface CronJob {
   id: number;
   minute: string;
   hour: string;
-  day_of_month: string;
+  mday: string;
   month: string;
-  day_of_week: string;
+  wday: string;
   command: string;
-  user: string;
+  who: string;
   description?: string;
 }
 
 export interface CronJobCreateInput {
   minute: string;
   hour: string;
-  day_of_month: string;
+  mday: string;
   month: string;
-  day_of_week: string;
+  wday: string;
   command: string;
-  user: string;
+  who: string;
   description?: string;
 }
 

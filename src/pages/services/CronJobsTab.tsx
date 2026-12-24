@@ -45,11 +45,11 @@ interface CronJobFormProps {
 function CronJobForm({ initialData, onSubmit, onCancel, isSubmitting }: CronJobFormProps) {
   const [minute, setMinute] = useState(initialData?.minute ?? '*');
   const [hour, setHour] = useState(initialData?.hour ?? '*');
-  const [dayOfMonth, setDayOfMonth] = useState(initialData?.day_of_month ?? '*');
+  const [dayOfMonth, setDayOfMonth] = useState(initialData?.mday ?? '*');
   const [month, setMonth] = useState(initialData?.month ?? '*');
-  const [dayOfWeek, setDayOfWeek] = useState(initialData?.day_of_week ?? '*');
+  const [dayOfWeek, setDayOfWeek] = useState(initialData?.wday ?? '*');
   const [command, setCommand] = useState(initialData?.command ?? '');
-  const [user, setUser] = useState(initialData?.user ?? 'root');
+  const [user, setUser] = useState(initialData?.who ?? 'root');
   const [description, setDescription] = useState(initialData?.description ?? '');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -57,11 +57,11 @@ function CronJobForm({ initialData, onSubmit, onCancel, isSubmitting }: CronJobF
     onSubmit({
       minute,
       hour,
-      day_of_month: dayOfMonth,
+      mday: dayOfMonth,
       month,
-      day_of_week: dayOfWeek,
+      wday: dayOfWeek,
       command,
-      user,
+      who: user,
       description: description || undefined,
     });
   };
@@ -288,9 +288,9 @@ export function CronJobsTab({ config }: CronJobsTabProps = {}) {
                       <>
                         <TableCell>{job.minute}</TableCell>
                         <TableCell>{job.hour}</TableCell>
-                        <TableCell>{job.day_of_month}</TableCell>
+                        <TableCell>{job.mday}</TableCell>
                         <TableCell>{job.month}</TableCell>
-                        <TableCell>{job.day_of_week}</TableCell>
+                        <TableCell>{job.wday}</TableCell>
                       </>
                     )}
                     {showCommand && (
@@ -300,7 +300,7 @@ export function CronJobsTab({ config }: CronJobsTabProps = {}) {
                         </Typography>
                       </TableCell>
                     )}
-                    {showUser && <TableCell>{job.user}</TableCell>}
+                    {showUser && <TableCell>{job.who}</TableCell>}
                     <TableCell>{job.description || '-'}</TableCell>
                     <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                       <Tooltip title="Edit">
