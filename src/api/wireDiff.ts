@@ -1,6 +1,8 @@
 type Wire = Record<string, unknown>;
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** Missing, null and '' all mean "not set". */
+const blank = (v: unknown) => (v === undefined || v === '' ? null : v);
+const same = (a: unknown, b: unknown) => JSON.stringify(blank(a)) === JSON.stringify(blank(b));
 
 /**
  * The fields of `after` that differ from `before`, both in wire form.

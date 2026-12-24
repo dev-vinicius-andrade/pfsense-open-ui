@@ -24,3 +24,8 @@ export function portToWire(value: string): string | null {
   const parts = RANGE.exec(v);
   return parts ? `${parts[1]}:${parts[2]}` : v;
 }
+
+/** Only these protocols have ports; on others the API ignores or refuses port fields. */
+export function hasPorts(protocol: string): boolean {
+  return ['tcp', 'udp', 'tcp/udp'].includes(protocol);
+}

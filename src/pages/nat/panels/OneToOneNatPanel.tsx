@@ -77,9 +77,10 @@ export function OneToOneNatPanel({ panelId, layout }: OneToOneNatPanelProps) {
 
  const deleteMutation = useMutation({
  mutationFn: (id: number) => deleteOneToOneNatMapping(id),
- onSuccess: () => {
- void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+ onSuccess: async () => {
  setHasPendingChanges(true);
+ // Ids are positions: keep the list out of reach until it is reloaded.
+ await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
  setOtoDeleteTarget(null);
  },
  onError: (error: unknown) => {
@@ -227,7 +228,7 @@ export function OneToOneNatPanel({ panelId, layout }: OneToOneNatPanelProps) {
  confirmLabel="Delete"
  destructive
  onConfirm={() => {
- if (otoDeleteTarget) deleteMutation.mutate(otoDeleteTarget.id);
+ if (otoDeleteTarget && !deleteMutation.isPending) deleteMutation.mutate(otoDeleteTarget.id);
  }}
  onCancel={() => setOtoDeleteTarget(null)}
  />

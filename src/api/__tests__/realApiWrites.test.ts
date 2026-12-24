@@ -107,15 +107,15 @@ describe('overrides and NAT', () => {
     });
     const pf = toWirePortForward({ destport: '80', natreflection: 'default' });
     expect(pf).toMatchObject({ destination_port: '80' });
-    expect(pf.natreflection).toBeUndefined();
+    expect(pf.natreflection).toBeNull();
     expect(toWireOutboundNatMapping({ protocol: 'any', staticnatport: true })).toMatchObject({ protocol: null, static_nat_port: true });
-    expect(toWireOneToOneNatMapping({ natreflection: 'default' }).natreflection).toBeUndefined();
+    expect(toWireOneToOneNatMapping({ natreflection: 'default' }).natreflection).toBeNull();
     expect(toWireOneToOneNatMapping({ natreflection: 'enable' }).natreflection).toBe('enable');
   });
 
-  it('drops blank optional fields the real API rejects', () => {
+  it('sends blank ports as null, which the API takes for any', () => {
     const pf = toWirePortForward({ source: 'any', sourceport: '', destport: '80' });
-    expect('source_port' in pf).toBe(false);
+    expect(pf.source_port).toBeNull();
     expect(pf.destination_port).toBe('80');
     const rule = toWireFirewallRule({ source_port: '', destination_port: '', description: 'x' });
     expect(rule.source_port).toBeNull();

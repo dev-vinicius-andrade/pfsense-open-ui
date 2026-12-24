@@ -47,7 +47,7 @@ import { getErrorMessage } from '@/utils/errorMessage';
 import {
   fetchPortForwards,
   deletePortForward,
-  reorderPortForwards,
+  movePortForward,
   type PortForward,
 } from '@/api/modules/nat';
 import { PortForwardFormDialog } from '../PortForwardFormDialog';
@@ -72,14 +72,16 @@ interface PortForwardColumns {
 interface SortableRowProps {
   rule: PortForward;
   columns: PortForwardColumns;
+  /** A move is being saved: ids are positions, so no other change may use them until the list is back. */
+  isMoving: boolean;
   onEdit: (rule: PortForward) => void;
   onDelete: (rule: PortForward) => void;
 }
 
-function SortableRow({ rule, columns, onEdit, onDelete }: SortableRowProps) {
+function SortableRow({ rule, columns, isMoving, onEdit, onDelete }: SortableRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: rule.id,
-    disabled: !columns.enableReorder,
+    disabled: !columns.enableReorder || isMoving,
   });
 
   const style: React.CSSProperties = {
@@ -144,12 +146,12 @@ function SortableRow({ rule, columns, onEdit, onDelete }: SortableRowProps) {
       )}
       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
         <Tooltip title="Edit">
-          <IconButton size="small" onClick={() => onEdit(rule)} aria-label="Edit rule">
+          <IconButton size="small" onClick={() => onEdit(rule)} disabled={isMoving} aria-label="Edit rule">
             <EditIcon fontSize="small" />
           </IconButton>
         </Tooltip>
         <Tooltip title="Delete">
-          <IconButton size="small" color="error" onClick={() => onDelete(rule)} aria-label="Delete rule">
+          <IconButton size="small" color="error" onClick={() => onDelete(rule)} disabled={isMoving} aria-label="Delete rule">
             <DeleteIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -205,9 +207,10 @@ export function PortForwardsPanel({ panelId, layout }: PortForwardsPanelProps) {
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deletePortForward(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    onSuccess: async () => {
       setHasPendingChanges(true);
+      // Ids are positions: keep the list out of reach until it is reloaded.
+      await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       setPfDeleteTarget(null);
     },
     onError: (error: unknown) => {
@@ -216,11 +219,13 @@ export function PortForwardsPanel({ panelId, layout }: PortForwardsPanelProps) {
   });
 
   const reorderMutation = useMutation({
-    mutationFn: (reordered: PortForward[]) => reorderPortForwards(reordered.map((r) => r.id)),
-    onMutate: async (newOrder) => {
+    mutationFn: ({ from, to }: { from: number; to: number }) => movePortForward(from, to),
+    onMutate: async ({ from, to }) => {
       await queryClient.cancelQueries({ queryKey: QUERY_KEY });
-      const previous = queryClient.getQueryData(QUERY_KEY);
-      queryClient.setQueryData(QUERY_KEY, newOrder);
+      const previous = queryClient.getQueryData<PortForward[]>(QUERY_KEY);
+      if (previous) {
+        queryClient.setQueryData(QUERY_KEY, arrayMove(previous, from, to).map((r, i) => ({ ...r, id: i })));
+      }
       setHasPendingChanges(true);
       return { previous };
     },
@@ -230,9 +235,8 @@ export function PortForwardsPanel({ panelId, layout }: PortForwardsPanelProps) {
       }
       enqueueSnackbar(getErrorMessage(error, 'Failed to reorder port forward rules'), { variant: 'error' });
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
-    },
+    // Returned so the rows stay locked until the real ids are loaded.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: QUERY_KEY }),
   });
 
   const applyChanges = useApplyChanges({
@@ -244,15 +248,10 @@ export function PortForwardsPanel({ panelId, layout }: PortForwardsPanelProps) {
   const handleDragEnd = useCallback(
     (event: DragEndEvent) => {
       const { active, over } = event;
-      if (!config.enableReorder || !over || active.id === over.id || !rules) return;
-
-      const oldIndex = rules.findIndex((r) => r.id === active.id);
-      const newIndex = rules.findIndex((r) => r.id === over.id);
-      if (oldIndex === -1 || newIndex === -1) return;
-
-      reorderMutation.mutate(arrayMove(rules, oldIndex, newIndex));
+      if (!config.enableReorder || !over || active.id === over.id || reorderMutation.isPending) return;
+      reorderMutation.mutate({ from: Number(active.id), to: Number(over.id) });
     },
-    [rules, reorderMutation, config.enableReorder],
+    [reorderMutation, config.enableReorder],
   );
 
   return (
@@ -328,6 +327,7 @@ export function PortForwardsPanel({ panelId, layout }: PortForwardsPanelProps) {
                       key={rule.id}
                       rule={rule}
                       columns={config}
+                      isMoving={reorderMutation.isPending}
                       onEdit={handlePfEdit}
                       onDelete={(r) => setPfDeleteTarget(r)}
                     />
@@ -354,7 +354,7 @@ export function PortForwardsPanel({ panelId, layout }: PortForwardsPanelProps) {
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
-          if (pfDeleteTarget) deleteMutation.mutate(pfDeleteTarget.id);
+          if (pfDeleteTarget && !deleteMutation.isPending) deleteMutation.mutate(pfDeleteTarget.id);
         }}
         onCancel={() => setPfDeleteTarget(null)}
       />
