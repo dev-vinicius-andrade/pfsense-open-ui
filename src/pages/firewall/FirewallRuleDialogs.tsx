@@ -57,8 +57,8 @@ export function FirewallRuleDialogs() {
  });
 
  const updateMutation = useMutation({
- mutationFn: ({ id, input }: { id: number; input: Partial<FirewallRuleFormData> }) =>
- updateFirewallRule(id, input),
+ mutationFn: ({ rule, input }: { rule: FirewallRule; input: Partial<FirewallRuleFormData> }) =>
+ updateFirewallRule(rule, input),
  onSuccess: () => {
  void queryClient.invalidateQueries({ queryKey: firewallQueryKeys.rules });
  setHasPendingChanges(true);
@@ -69,9 +69,10 @@ export function FirewallRuleDialogs() {
 
  const deleteMutation = useMutation({
  mutationFn: deleteFirewallRule,
- onSuccess: () => {
- void queryClient.invalidateQueries({ queryKey: firewallQueryKeys.rules });
+ onSuccess: async () => {
  setHasPendingChanges(true);
+ // Ids are positions: the rules after this one just moved up, so keep the list out of reach until it is reloaded.
+ await queryClient.invalidateQueries({ queryKey: firewallQueryKeys.rules });
  setDeleteTarget(null);
  },
  onError: (err: unknown) => {
@@ -83,27 +84,26 @@ export function FirewallRuleDialogs() {
 
  const handleFormSubmit = (formData: FirewallRuleFormData) => {
  if (editingRule) {
- updateMutation.mutate({ id: editingRule.id, input: formData });
+ updateMutation.mutate({ rule: editingRule, input: formData });
  } else {
- const formWithInterface = {
- ...formData,
- // the interface chosen in the form wins over the URL tab
- interface: activeTabKey === FLOATING_TAB_KEY ? '' : formData.interface || activeTabKey,
- };
- createMutation.mutate(formWithInterface);
+ createMutation.mutate(formData);
  }
  };
 
  const isSubmitting = createMutation.isPending || updateMutation.isPending;
  // Same fallback as the rules table: without ?iface= the first interface tab is the active one.
  const { data: interfacesData } = useQuery({ queryKey: ['interfaces'], queryFn: fetchInterfaces });
- const defaultInterfaceForForm =
- activeTabKey === FLOATING_TAB_KEY ? '' : activeTabKey || (interfacesData?.[0]?.id ?? '');
+ const isFloatingTab = activeTabKey === FLOATING_TAB_KEY;
+ const defaultInterfaceForForm = isFloatingTab ? '' : activeTabKey || (interfacesData?.[0]?.id ?? '');
 
  // Memoized: the form resets whenever initialData changes identity, which would wipe what is typed.
  const newRuleDefaults = useMemo(
- () => ({ interface: defaultInterfaceForForm }) as FirewallRule,
- [defaultInterfaceForForm],
+ () =>
+ ({
+ floating: isFloatingTab,
+ interfaces: defaultInterfaceForForm ? [defaultInterfaceForForm] : [],
+ }) as Partial<FirewallRule> as FirewallRule,
+ [isFloatingTab, defaultInterfaceForForm],
  );
 
  return (
@@ -129,7 +129,8 @@ export function FirewallRuleDialogs() {
  confirmLabel="Delete"
  destructive
  onConfirm={() => {
- if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+ // A second click would delete the rule that took this one's id.
+ if (deleteTarget && !deleteMutation.isPending) deleteMutation.mutate(deleteTarget.id);
  }}
  onCancel={() => setDeleteTarget(null)}
  />

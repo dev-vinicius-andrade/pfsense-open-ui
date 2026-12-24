@@ -49,7 +49,7 @@ import { getErrorMessage } from '@/utils/errorMessage';
 import {
   fetchFirewallRules,
   updateFirewallRule,
-  reorderFirewallRules,
+  moveFirewallRule,
   firewallQueryKeys,
   type FirewallRule,
 } from '@/api/modules/firewall';
@@ -94,15 +94,11 @@ function formatAddress(type: string, address?: string): string {
   return address ?? '-';
 }
 
-function isFloatingRule(rule: FirewallRule): boolean {
-  return !rule.interface || rule.interface === '' || rule.interface === 'floating';
-}
-
 function filterRulesByInterface(rules: FirewallRule[], ifaceId: string): FirewallRule[] {
   if (ifaceId === FLOATING_TAB_KEY) {
-    return rules.filter(isFloatingRule);
+    return rules.filter((r) => r.floating);
   }
-  return rules.filter((r) => r.interface === ifaceId);
+  return rules.filter((r) => !r.floating && r.interfaces.includes(ifaceId));
 }
 
 // --- Sortable Row Component ---
@@ -125,11 +121,13 @@ interface SortableRowProps {
   onDelete: (rule: FirewallRule) => void;
   isMobile: boolean;
   isTablet: boolean;
+  /** A move is being saved: ids are positions, so no other change may use them until the list is back. */
+  isMoving: boolean;
   config: RuleTableConfig;
 }
 
-function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, config }: SortableRowProps) {
-  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: rule.id, disabled: isMobile });
+function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, isMoving, config }: SortableRowProps) {
+  const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: rule.id, disabled: isMobile || isMoving });
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
@@ -152,6 +150,7 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, con
           <Switch
             checked={rule.enabled}
             onChange={() => onToggle(rule)}
+            disabled={isMoving}
             size="small"
             aria-label={`Toggle rule ${rule.id}`}
           />
@@ -195,7 +194,7 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, con
       {/* Port: hidden on mobile, also gated by config */}
       {!isMobile && config.showPort && <TableCell>{rule.destination_port || '*'}</TableCell>}
       {/* Gateway: gated by config only */}
-      {config.showGateway && <TableCell>{(rule as FirewallRule & { gateway?: string }).gateway || '-'}</TableCell>}
+      {config.showGateway && <TableCell>{rule.gateway || '-'}</TableCell>}
       {/* Schedule: hidden on tablet and mobile, also gated by config */}
       {!isMobile && !isTablet && config.showSchedule && <TableCell>{rule.schedule || '-'}</TableCell>}
       {/* Description: hidden on mobile, also gated by config */}
@@ -208,7 +207,7 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, con
       )}
       <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
         <Tooltip title="Edit">
-          <IconButton size="small" onClick={() => onEdit(rule)} aria-label="Edit rule">
+          <IconButton size="small" onClick={() => onEdit(rule)} disabled={isMoving} aria-label="Edit rule">
             <EditIcon fontSize="small" />
           </IconButton>
         </Tooltip>
@@ -217,6 +216,7 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, con
             size="small"
             color="error"
             onClick={() => onDelete(rule)}
+            disabled={isMoving}
             aria-label="Delete rule"
           >
             <DeleteIcon fontSize="small" />
@@ -300,9 +300,9 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
   // --- Mutations ---
 
   const toggleMutation = useMutation({
-    mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) =>
-      updateFirewallRule(id, { enabled }),
-    onMutate: async ({ id, enabled }) => {
+    mutationFn: ({ rule, enabled }: { rule: FirewallRule; enabled: boolean }) =>
+      updateFirewallRule(rule, { enabled }),
+    onMutate: async ({ rule: { id }, enabled }) => {
       await queryClient.cancelQueries({ queryKey: firewallQueryKeys.rules });
       const previous = queryClient.getQueryData(firewallQueryKeys.rules);
       queryClient.setQueryData(firewallQueryKeys.rules, (old: typeof rulesData) => {
@@ -327,13 +327,14 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
   });
 
   const reorderMutation = useMutation({
-    mutationFn: reorderFirewallRules,
-    onMutate: async (newOrder) => {
+    mutationFn: ({ from, to }: { from: number; to: number }) => moveFirewallRule(from, to),
+    onMutate: async ({ from, to }) => {
       await queryClient.cancelQueries({ queryKey: firewallQueryKeys.rules });
       const previous = queryClient.getQueryData(firewallQueryKeys.rules);
       queryClient.setQueryData(firewallQueryKeys.rules, (old: typeof rulesData) => {
         if (!old) return old;
-        return { ...old, data: newOrder };
+        // What the API does: take the rule out of the full list, put it back at `to`, renumber.
+        return { ...old, data: arrayMove(old.data, from, to).map((r, i) => ({ ...r, id: i, position: i })) };
       });
       setHasPendingChanges(true);
       return { previous };
@@ -346,16 +347,15 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
         variant: 'error',
       });
     },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: firewallQueryKeys.rules });
-    },
+    // Returned so the mutation stays pending, and the rows locked, until the real ids are loaded.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: firewallQueryKeys.rules }),
   });
 
   // --- Handlers ---
 
   const handleToggle = useCallback(
     (rule: FirewallRule) => {
-      toggleMutation.mutate({ id: rule.id, enabled: !rule.enabled });
+      toggleMutation.mutate({ rule, enabled: !rule.enabled });
     },
     [toggleMutation],
   );
@@ -365,17 +365,11 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
       const { active, over } = event;
       if (!over || active.id === over.id) return;
 
-      const oldIndex = filteredRules.findIndex((r) => r.id === active.id);
-      const newIndex = filteredRules.findIndex((r) => r.id === over.id);
-      if (oldIndex === -1 || newIndex === -1) return;
-
-      const reordered = arrayMove(filteredRules, oldIndex, newIndex).map((r, i) => ({
-        ...r,
-        position: i,
-      }));
-      reorderMutation.mutate(reordered);
+      if (reorderMutation.isPending) return;
+      // Row ids are positions in the full list, so rules of the other tabs keep their place around the move.
+      reorderMutation.mutate({ from: Number(active.id), to: Number(over.id) });
     },
-    [filteredRules, reorderMutation],
+    [reorderMutation],
   );
 
   // --- Render States ---
@@ -476,6 +470,7 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
                     onDelete={(r) => setDeleteTarget(r)}
                     isMobile={isMobile}
                     isTablet={isTablet}
+                    isMoving={reorderMutation.isPending}
                     config={config}
                   />
                 ))}

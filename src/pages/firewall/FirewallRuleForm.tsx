@@ -17,6 +17,8 @@ import {
 } from '@mui/material';
 import { AliasAutocomplete } from '@/components/shared/AliasAutocomplete';
 import { InterfaceSelector } from '@/components/shared/InterfaceSelector';
+import { isPortValue } from '@/utils/ports';
+import { FIREWALL_PROTOCOLS } from '@/api/modules/firewall';
 import type {
   FirewallAction,
   FirewallProtocol,
@@ -29,9 +31,10 @@ const firewallRuleSchema = z
   .object({
     enabled: z.boolean(),
     action: z.enum(['pass', 'block', 'reject']),
-    interface: z.string().min(1, 'Interface is required'),
+    interfaces: z.array(z.string().min(1)).min(1, 'Interface is required'),
+    floating: z.boolean(),
     address_family: z.enum(['inet', 'inet6', 'inet46']),
-    protocol: z.enum(['tcp', 'udp', 'tcp/udp', 'icmp', 'any']),
+    protocol: z.enum(FIREWALL_PROTOCOLS),
     source_type: z.enum(['single', 'network', 'alias', 'any']),
     source_address: z.string().optional(),
     source_port: z.string().optional(),
@@ -42,27 +45,25 @@ const firewallRuleSchema = z
     description: z.string().max(255, 'Description must be 255 characters or less'),
   })
   .superRefine((data, ctx) => {
-    const needsSourceAddress = data.source_type === 'single' || data.source_type === 'network';
-    if (needsSourceAddress && !data.source_address) {
+    if (data.source_type !== 'any' && !data.source_address) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Source address is required for this type',
         path: ['source_address'],
       });
     }
-    const needsDestAddress =
-      data.destination_type === 'single' || data.destination_type === 'network';
-    if (needsDestAddress && !data.destination_address) {
+    if (data.destination_type !== 'any' && !data.destination_address) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         message: 'Destination address is required for this type',
         path: ['destination_address'],
       });
     }
-    const portProtocols: FirewallProtocol[] = ['tcp', 'udp', 'tcp/udp'];
-    if (portProtocols.includes(data.protocol)) {
-      if (data.source_type !== 'any' && data.source_port === undefined) {
-        // Port is optional but allowed; no error needed
+    if (!showPortField(data.protocol)) return;
+    for (const field of ['source_port', 'destination_port'] as const) {
+      const port = data[field];
+      if (port && !isPortValue(port)) {
+        ctx.addIssue({ code: 'custom', message: 'Use a port, a range (80:443) or a port alias', path: [field] });
       }
     }
   });
@@ -82,13 +83,10 @@ const ACTION_OPTIONS: { value: FirewallAction; label: string }[] = [
   { value: 'reject', label: 'Reject' },
 ];
 
-const PROTOCOL_OPTIONS: { value: FirewallProtocol; label: string }[] = [
-  { value: 'tcp', label: 'TCP' },
-  { value: 'udp', label: 'UDP' },
-  { value: 'tcp/udp', label: 'TCP/UDP' },
-  { value: 'icmp', label: 'ICMP' },
-  { value: 'any', label: 'Any' },
-];
+const PROTOCOL_OPTIONS = FIREWALL_PROTOCOLS.map((value) => ({
+  value,
+  label: value === 'any' ? 'Any' : value === 'pfsync' ? 'pfsync' : value.toUpperCase(),
+}));
 
 const ADDRESS_FAMILY_OPTIONS: { value: AddressFamily; label: string }[] = [
   { value: 'inet', label: 'IPv4' },
@@ -125,13 +123,15 @@ export function FirewallRuleForm({
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<FirewallRuleFormData>({
     resolver: zodResolver(firewallRuleSchema),
     defaultValues: {
       enabled: true,
       action: 'pass',
-      interface: '',
+      interfaces: [],
+      floating: false,
       address_family: 'inet',
       protocol: 'tcp',
       source_type: 'any',
@@ -152,7 +152,8 @@ export function FirewallRuleForm({
       reset({
         enabled: initialData.enabled ?? true,
         action: initialData.action ?? 'pass',
-        interface: initialData.interface ?? '',
+        interfaces: initialData.interfaces ?? [],
+        floating: initialData.floating ?? false,
         address_family: initialData.address_family ?? 'inet',
         protocol: initialData.protocol ?? 'tcp',
         source_type: initialData.source_type ?? 'any',
@@ -168,6 +169,7 @@ export function FirewallRuleForm({
   }, [initialData, reset]);
 
   const protocol = useWatch({ control, name: 'protocol' });
+  const floating = useWatch({ control, name: 'floating' });
   const sourceType = useWatch({ control, name: 'source_type' });
   const destType = useWatch({ control, name: 'destination_type' });
 
@@ -205,17 +207,16 @@ export function FirewallRuleForm({
       />
 
       <Controller
-        name="interface"
+        name="interfaces"
         control={control}
-        render={({ field }) => (
-          <InterfaceSelector
-            value={field.value}
-            onChange={field.onChange}
-            label="Interface"
-            error={!!errors.interface}
-            helperText={errors.interface?.message}
-          />
-        )}
+        render={({ field }) => {
+          const shared = { label: 'Interface', error: !!errors.interfaces, helperText: errors.interfaces?.message };
+          return floating ? (
+            <InterfaceSelector {...shared} multiple value={field.value} onChange={field.onChange} />
+          ) : (
+            <InterfaceSelector {...shared} value={field.value[0] ?? ''} onChange={(id) => field.onChange([id])} />
+          );
+        }}
       />
 
       <Controller
@@ -263,7 +264,15 @@ export function FirewallRuleForm({
         render={({ field }) => (
           <FormControl fullWidth>
             <InputLabel>Source Type</InputLabel>
-            <Select {...field} label="Source Type">
+            <Select
+              {...field}
+              label="Source Type"
+              onChange={(e) => {
+                field.onChange(e);
+                // An address of the old type would stay in the form unseen (an alias picker shows it as empty).
+                setValue('source_address', '');
+              }}
+            >
               {SOURCE_DEST_TYPE_OPTIONS.map((opt) => (
                 <MenuItem key={opt.value} value={opt.value}>
                   {opt.label}
@@ -316,7 +325,9 @@ export function FirewallRuleForm({
               {...field}
               label="Source Port"
               fullWidth
-              placeholder="e.g., 80 or 1024-65535"
+              placeholder="e.g., 80 or 1024:65535"
+              error={!!errors.source_port}
+              helperText={errors.source_port?.message}
             />
           )}
         />
@@ -333,7 +344,14 @@ export function FirewallRuleForm({
         render={({ field }) => (
           <FormControl fullWidth>
             <InputLabel>Destination Type</InputLabel>
-            <Select {...field} label="Destination Type">
+            <Select
+              {...field}
+              label="Destination Type"
+              onChange={(e) => {
+                field.onChange(e);
+                setValue('destination_address', '');
+              }}
+            >
               {SOURCE_DEST_TYPE_OPTIONS.map((opt) => (
                 <MenuItem key={opt.value} value={opt.value}>
                   {opt.label}
@@ -386,7 +404,9 @@ export function FirewallRuleForm({
               {...field}
               label="Destination Port"
               fullWidth
-              placeholder="e.g., 443 or 80-443"
+              placeholder="e.g., 443 or 80:443"
+              error={!!errors.destination_port}
+              helperText={errors.destination_port?.message}
             />
           )}
         />

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SnackbarProvider } from 'notistack';
 import { MemoryRouter } from 'react-router-dom';
@@ -10,11 +10,25 @@ import { FirewallRuleContext, type FirewallRuleContextValue } from '../useFirewa
 import { FIREWALL_PANELS } from '../panels';
 import { RuleTablePanel } from '../panels/RuleTablePanel';
 
-const rules = vi.hoisted(() => ({ current: [] as unknown[] }));
+const rules = vi.hoisted(() => ({ current: [] as unknown[], move: vi.fn() }));
+const dnd = vi.hoisted(() => ({ onDragEnd: (_event: { active: { id: number }; over: { id: number } }) => {} }));
+
+// jsdom has no layout, so a drag is simulated by calling the handler dnd-kit would call.
+vi.mock('@dnd-kit/core', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@dnd-kit/core')>();
+  return {
+    ...actual,
+    DndContext: (props: React.ComponentProps<typeof actual.DndContext>) => {
+      dnd.onDragEnd = props.onDragEnd as unknown as typeof dnd.onDragEnd;
+      return <actual.DndContext {...props} />;
+    },
+  };
+});
 
 vi.mock('@/api/modules/firewall', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/modules/firewall')>()),
   fetchFirewallRules: async () => ({ data: rules.current }),
+  moveFirewallRule: (...args: unknown[]) => rules.move(...args),
 }));
 
 vi.mock('@/api/modules/interfaces', async (importOriginal) => ({
@@ -24,19 +38,21 @@ vi.mock('@/api/modules/interfaces', async (importOriginal) => ({
   ],
 }));
 
-function rule(id: number, enabled: boolean, description: string): FirewallRule {
+function rule(id: number, enabled: boolean, description: string, over: Partial<FirewallRule> = {}): FirewallRule {
   return {
     id,
     position: id,
     enabled,
     action: 'pass',
-    interface: 'wan',
+    interfaces: ['wan'],
+    floating: false,
     address_family: 'inet',
     protocol: 'tcp',
     source_type: 'any',
     destination_type: 'any',
     destination_port: '443',
     description,
+    ...over,
   } as FirewallRule;
 }
 
@@ -70,6 +86,7 @@ function renderTable(handleCreate = vi.fn()) {
 
 beforeEach(() => {
   rules.current = [];
+  rules.move.mockReset();
 });
 
 describe('firewall rules default layout', () => {
@@ -109,5 +126,31 @@ describe('RuleTablePanel', () => {
     expect(screen.getByText('Enabled')).toBeTruthy();
     expect(screen.getByText('Disabled')).toBeTruthy();
     expect(screen.getByRole('columnheader', { name: 'Status' })).toBeTruthy();
+  });
+});
+
+describe('RuleTablePanel reorder', () => {
+  it('moves one rule by its place in the full list and locks the rows until it is saved', async () => {
+    let finish = () => {};
+    rules.move.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    // LAN and floating rules sit between the two WAN rules the tab shows.
+    rules.current = [
+      rule(0, true, 'floating-one', { floating: true, interfaces: ['wan', 'lan'] }),
+      rule(1, true, 'wan-first'),
+      rule(2, true, 'lan-one', { interfaces: ['lan'] }),
+      rule(3, true, 'wan-second'),
+    ];
+    renderTable();
+    expect(await screen.findByText('wan-first')).toBeTruthy();
+    expect(screen.queryByText('floating-one')).toBeNull();
+
+    act(() => dnd.onDragEnd({ active: { id: 3 }, over: { id: 1 } }));
+    await waitFor(() => expect(rules.move).toHaveBeenCalledWith(3, 1));
+    const shown = screen.getAllByText(/^wan-/).map((el) => el.textContent);
+    expect(shown).toEqual(['wan-second', 'wan-first']);
+    for (const button of screen.getAllByRole('button', { name: 'Delete rule' })) expect(button).toHaveProperty('disabled', true);
+
+    await act(async () => finish());
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Delete rule' })[0]).toHaveProperty('disabled', false));
   });
 });
