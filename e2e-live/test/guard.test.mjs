@@ -1,0 +1,96 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { WriteGuard } from '../lib/guard.mjs';
+import { ENTITIES } from '../lib/entities.mjs';
+
+const LISTS = {
+  '/firewall/rules': [
+    { id: 0, type: 'pass', descr: 'Default allow LAN to any rule', disabled: false },
+    { id: 1, type: 'pass', descr: 'uitest_rule', disabled: true, source: '192.0.2.10', destination: '192.0.2.20' },
+    { id: 2, type: 'pass', descr: 'about uitest_ things', disabled: true },
+  ],
+  '/firewall/aliases': [{ id: 0, name: 'web_servers' }, { id: 1, name: 'uitest_alias' }],
+  '/firewall/schedules': [{ id: 0, name: 'office' }, { id: 1, name: 'uitest_sched' }],
+  '/users': [{ id: 0, name: 'admin' }, { id: 1, name: 'uitest_user' }],
+  '/vpn/wireguard/tunnels': [{ id: 0, name: 'tun_wg0', descr: 'Office' }, { id: 1, name: 'tun_wg1', descr: 'uitest_wg', enabled: false }],
+  '/services/dhcp_server/static_mappings': [{ id: 0, parent_id: 'lan', descr: 'printer' }, { id: 0, parent_id: 'opt1', descr: 'uitest_mapping' }],
+  '/system/certificates': [{ id: 0, refid: 'aaa', descr: 'webConfigurator' }, { id: 1, refid: 'bbb', descr: 'uitest_cert' }],
+};
+const guard = new WriteGuard({ readOnly: false, fetchList: async (path) => LISTS[path] ?? [] });
+const refused = async (...args) => assert.ok(await guard.refusal(...args), `should be refused: ${JSON.stringify(args)}`);
+const allowed = async (...args) => assert.equal(await guard.refusal(...args), undefined, JSON.stringify(args));
+const RULE = { type: 'pass', descr: 'uitest_x', disabled: true, source: 'any', destination: 'any' };
+
+test('anything that is not a listed write is refused', async () => {
+  await refused('PATCH', '/interface', { id: 'lan' }, { ipaddr: '10.0.0.1', descr: 'uitest_' });
+  await refused('PATCH', '/services/ssh', {}, { port: 2222 });
+  await refused('PATCH', '/system/hostname', {}, { hostname: 'uitest_' });
+  await refused('PATCH', '/firewall/nat/outbound/mode', {}, { mode: 'manual' });
+  await refused('PUT', '/firewall/rules', {}, []);
+  await refused('DELETE', '/firewall/rules', {}, { ids: [1] });
+  await refused('POST', '/diagnostics/halt_system');
+  await refused('POST', '/diagnostics/command_prompt', {}, { command: '/usr/bin/true uitest_' });
+  await refused('POST', '/system/update');
+  await refused('POST', '/diagnostics/ping', {}, { host: '198.51.100.1' });
+  await allowed('POST', '/diagnostics/ping', {}, { host: '127.0.0.1' });
+  await allowed('POST', '/firewall/apply');
+  await allowed('GET', '/firewall/rules');
+});
+
+test('every entity refuses a new object without the prefix', async () => {
+  for (const entity of Object.values(ENTITIES)) await refused('POST', entity.single, {}, { name: 'x', descr: 'x', description: 'x', disabled: true });
+});
+
+test('rules must be disabled or stay inside the documentation network', async () => {
+  await allowed('POST', '/firewall/rule', {}, RULE);
+  await refused('POST', '/firewall/rule', {}, { ...RULE, disabled: false });
+  await refused('POST', '/firewall/rule', {}, { ...RULE, disabled: undefined });
+  await refused('PATCH', '/firewall/rule', {}, { id: 1, disabled: false, source: 'any' });
+  await refused('PATCH', '/firewall/rule', {}, { id: 1, disabled: false, type: 'block' });
+  await allowed('PATCH', '/firewall/rule', {}, { id: 1, disabled: false });
+});
+
+test('existing objects are only changed or deleted when they carry the prefix', async () => {
+  await refused('DELETE', '/firewall/rule', { id: '0' });
+  await refused('DELETE', '/firewall/rule', { id: '2' });
+  await allowed('DELETE', '/firewall/rule', { id: '1' });
+  await refused('PATCH', '/firewall/rule', {}, { id: 0, descr: 'uitest_takeover', disabled: true });
+  await refused('PATCH', '/firewall/rule', {}, { id: 1, descr: 'no longer ours' });
+  await refused('DELETE', '/firewall/alias', {}, { id: 0 });
+  await allowed('DELETE', '/firewall/alias', {}, { id: 1 });
+  await refused('DELETE', '/firewall/alias', { id: '1' }, { id: 0 });
+  await refused('DELETE', '/firewall/alias');
+  await refused('PATCH', '/user', {}, { id: 0, descr: 'x' });
+  await refused('DELETE', '/user', { username: 'admin' });
+  await refused('DELETE', '/system/certificate', { refid: 'aaa' });
+  await allowed('DELETE', '/system/certificate', { refid: 'bbb' });
+});
+
+test('ids that repeat per parent need all matches to be test objects', async () => {
+  await refused('DELETE', '/services/dhcp_server/static_mapping', { id: 0 });
+  await refused('DELETE', '/services/dhcp_server/static_mapping', { id: 0, parent_id: 'lan' });
+  await allowed('DELETE', '/services/dhcp_server/static_mapping', { id: 0, parent_id: 'opt1' });
+  await refused('POST', '/firewall/schedule/time_range', {}, { parent_id: 0 });
+  await allowed('POST', '/firewall/schedule/time_range', {}, { parent_id: 1 });
+});
+
+test('objects that could affect the firewall are refused even with the prefix', async () => {
+  await refused('POST', '/user', {}, { name: 'uitest_user', priv: ['page-all'] });
+  await refused('POST', '/user/group', {}, { name: 'uitest_group', member: [0] });
+  await refused('POST', '/interface/bridge', {}, { descr: 'uitest_b', members: ['opt1', 'lan'] });
+  await allowed('POST', '/interface/bridge', {}, { descr: 'uitest_b', members: ['opt1'] });
+  await refused('POST', '/firewall/virtual_ip', {}, { descr: 'uitest_v', mode: 'ipalias' });
+  await refused('POST', '/services/cron/job', {}, { command: '/sbin/reboot; uitest_' });
+  await refused('POST', '/services/cron/job', {}, { command: '/usr/bin/true uitest_x; reboot' });
+  await refused('POST', '/vpn/wireguard/peer', {}, { descr: 'uitest_p', tun: 'tun_wg0' });
+  await allowed('POST', '/vpn/wireguard/peer', {}, { descr: 'uitest_p', tun: 'tun_wg1' });
+  await refused('POST', '/services/dns_resolver/host_override', {}, { descr: 'uitest_h', domain: 'example.com' });
+  await refused('POST', '/firewall/nat/port_forward', {}, { descr: 'uitest_f' });
+});
+
+test('a read-only run lets nothing but reads through', async () => {
+  const strict = new WriteGuard({ readOnly: true, fetchList: async () => [] });
+  assert.ok(await strict.refusal('POST', '/firewall/rule', {}, RULE));
+  assert.ok(await strict.refusal('POST', '/firewall/apply'));
+  assert.equal(await strict.refusal('GET', '/firewall/rules'), undefined);
+});
