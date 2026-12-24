@@ -30,9 +30,8 @@ describe('IPsec', () => {
     expect(wire.remoteid_netbits).toBeUndefined();
     expect(wire.encryption_algorithm_option).toEqual([{ name: 'aes', keylen: 256 }]);
   });
-  it('passes mock-shaped phase 1 through', () => {
-    const mock = { ikeid: 1, remotegw: 'x', enabled: true };
-    expect(normalizeIpsecPhase1(mock)).toBe(mock);
+  it('phase 1 keeps the API id apart from the 1-based ikeid', () => {
+    expect(normalizeIpsecPhase1({ id: 0, ikeid: 1 })).toMatchObject({ id: 0, ikeid: 1 });
   });
 });
 
@@ -40,15 +39,15 @@ describe('OpenVPN', () => {
   it('server round trip', () => {
     const ui = normalizeOpenVpnServer({
       id: 0, vpnid: 1, description: 'rw', disable: true, mode: 'server_tls', protocol: 'UDP4', interface: 'wan', local_port: '1194',
-      data_ciphers: ['AES-256-GCM'], digest: 'SHA256', tls: 'KEY', certref: 'c', caref: 'a', maxclients: 5, topology: 'subnet',
+      data_ciphers: ['AES-256-GCM'], digest: 'SHA256', use_tls: true, certref: 'c', caref: 'a', maxclients: 5, topology: 'subnet',
       tunnel_network: '10.8.0.0/24', remote_network: ['192.168.1.0/24', '192.168.2.0/24'],
     });
-    expect(ui).toMatchObject({ vpnid: 1, enabled: false, protocol: 'udp4', local_port: 1194, cipher: 'AES-256-GCM', auth_digest: 'SHA256', tlsauth_enable: true, server: '10.8.0.0/24', remote_network: '192.168.1.0/24, 192.168.2.0/24' });
+    expect(ui).toMatchObject({ id: 0, vpnid: 1, enabled: false, protocol: 'udp4', local_port: 1194, cipher: 'AES-256-GCM', auth_digest: 'SHA256', tlsauth_enable: true, server: '10.8.0.0/24', remote_network: '192.168.1.0/24, 192.168.2.0/24' });
     const wire = toWireOpenVpnServer({ protocol: 'tcp6', local_port: 443, enabled: true, cipher: 'AES-128-GCM', server: '10.9.0.0/24', remote_network: '10.1.0.0/24, 10.2.0.0/24' });
     expect(wire).toMatchObject({ protocol: 'TCP6', local_port: '443', disable: false, data_ciphers: ['AES-128-GCM'], tunnel_network: '10.9.0.0/24', remote_network: ['10.1.0.0/24', '10.2.0.0/24'] });
   });
   it('client maps server_addr/server_port', () => {
-    expect(normalizeOpenVpnClient({ id: 0, vpnid: 2, server_addr: 'vpn.example.com', server_port: '1195', protocol: 'UDP', mode: 'p2p_tls' })).toMatchObject({ remote_addr: 'vpn.example.com', remote_port: 1195, protocol: 'udp4' });
+    expect(normalizeOpenVpnClient({ id: 0, vpnid: 2, server_addr: 'vpn.example.com', server_port: '1195', protocol: 'UDP', mode: 'p2p_tls' })).toMatchObject({ remote_addr: 'vpn.example.com', remote_port: 1195, protocol: 'udp' });
     expect(toWireOpenVpnClient({ remote_addr: 'h', remote_port: 1 })).toMatchObject({ server_addr: 'h', server_port: '1' });
   });
 });

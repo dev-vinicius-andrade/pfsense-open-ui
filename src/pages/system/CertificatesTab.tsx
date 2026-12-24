@@ -80,8 +80,9 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
 
   const deleteMutation = useMutation({
     mutationFn: deleteCertificate,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: systemQueryKeys.certificates });
+    onSuccess: async () => {
+      // Ids are positions: keep the list out of reach until it is reloaded.
+      await queryClient.invalidateQueries({ queryKey: systemQueryKeys.certificates });
       setDeleteTarget(null);
     },
   });
@@ -224,7 +225,7 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
         message={`Are you sure you want to delete certificate "${deleteTarget?.descr || deleteTarget?.refid}"? This action cannot be undone.`}
         confirmLabel="Delete"
         destructive
-        onConfirm={() => { if (deleteTarget) deleteMutation.mutate(deleteTarget.refid); }}
+        onConfirm={() => { if (deleteTarget && !deleteMutation.isPending) deleteMutation.mutate(deleteTarget.id); }}
         onCancel={() => setDeleteTarget(null)}
       />
     </Box>

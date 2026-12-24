@@ -109,8 +109,8 @@ export function OneToOneNatFormDialog({
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: Partial<OneToOneNatMapping> & { id: number }) =>
-      updateOneToOneNatMapping(id, data),
+    mutationFn: ({ mapping, data }: { mapping: OneToOneNatMapping; data: Partial<OneToOneNatMapping> }) =>
+      updateOneToOneNatMapping(mapping, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeyToInvalidate });
       onSaved();
@@ -122,8 +122,8 @@ export function OneToOneNatFormDialog({
   const submitError = createMutation.error ?? updateMutation.error;
 
   const handleSubmit = form.handleSubmit((data) => {
-    if (isEdit && initialValues?.id !== undefined) {
-      updateMutation.mutate({ id: initialValues.id, ...data });
+    if (initialValues) {
+      updateMutation.mutate({ mapping: initialValues, data });
     } else {
       createMutation.mutate(data);
     }

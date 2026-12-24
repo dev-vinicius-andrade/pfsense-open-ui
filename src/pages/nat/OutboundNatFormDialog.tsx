@@ -21,40 +21,22 @@ import {
   Alert,
 } from '@mui/material';
 import {
+  NAT_PROTOCOLS,
   createOutboundNatMapping,
   updateOutboundNatMapping,
   type OutboundNatMapping,
 } from '@/api/modules/nat';
-
-const portRangeSchema = z.string().refine(
-  (val) => {
-    if (!val) return true;
-    const knownPorts = /^(http|https|ftp|ssh|telnet|smtp|dns|pop3|imap|ntp|snmp)$/i;
-    if (knownPorts.test(val)) return true;
-    if (/^\d+$/.test(val)) {
-      const n = parseInt(val, 10);
-      return n >= 1 && n <= 65535;
-    }
-    const rangeMatch = val.match(/^(\d+)-(\d+)$/);
-    if (rangeMatch) {
-      const start = parseInt(rangeMatch[1], 10);
-      const end = parseInt(rangeMatch[2], 10);
-      return start >= 1 && start <= 65535 && end >= 1 && end <= 65535 && start <= end;
-    }
-    return false;
-  },
-  { message: 'Enter a valid port (1-65535), range (e.g. 8080-8090), or service name' },
-);
+import { portRangeSchema, portSchema } from './portSchema';
 
 const outboundNatSchema = z.object({
   disabled: z.boolean(),
   nonat: z.boolean(),
   interface: z.string().min(1, 'Interface is required'),
-  protocol: z.enum(['tcp', 'udp', 'tcp/udp', 'any']),
+  protocol: z.enum(NAT_PROTOCOLS),
   source: z.string(),
-  sourceport: portRangeSchema,
+  sourceport: portSchema,
   destination: z.string(),
-  destport: portRangeSchema,
+  destport: portSchema,
   target: z.string(),
   targetport: portRangeSchema,
   descr: z.string(),
@@ -70,7 +52,6 @@ interface OutboundNatFormDialogProps {
   onSaved: () => void;
 }
 
-const PROTOCOLS = ['tcp', 'udp', 'tcp/udp', 'any'] as const;
 const INTERFACES = ['wan', 'lan', 'opt1', 'opt2', 'opt3'] as const;
 
 export function OutboundNatFormDialog({
@@ -107,7 +88,7 @@ export function OutboundNatFormDialog({
           disabled: initialValues.disabled,
           nonat: initialValues.nonat,
           interface: initialValues.interface,
-          protocol: initialValues.protocol as 'tcp' | 'udp' | 'tcp/udp' | 'any',
+          protocol: initialValues.protocol,
           source: initialValues.source ?? '',
           sourceport: initialValues.sourceport ?? '',
           destination: initialValues.destination ?? '',
@@ -146,8 +127,8 @@ export function OutboundNatFormDialog({
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, ...data }: Partial<OutboundNatMapping> & { id: number }) =>
-      updateOutboundNatMapping(id, data),
+    mutationFn: ({ mapping, data }: { mapping: OutboundNatMapping; data: Partial<OutboundNatMapping> }) =>
+      updateOutboundNatMapping(mapping, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeyToInvalidate });
       onSaved();
@@ -159,8 +140,8 @@ export function OutboundNatFormDialog({
   const submitError = createMutation.error ?? updateMutation.error;
 
   const handleSubmit = form.handleSubmit((data) => {
-    if (isEdit && initialValues?.id !== undefined) {
-      updateMutation.mutate({ id: initialValues.id, ...data });
+    if (initialValues) {
+      updateMutation.mutate({ mapping: initialValues, data });
     } else {
       createMutation.mutate(data);
     }
@@ -224,7 +205,7 @@ export function OutboundNatFormDialog({
               <FormControl fullWidth>
                 <InputLabel>Protocol</InputLabel>
                 <Select {...field} label="Protocol">
-                  {PROTOCOLS.map((proto) => (
+                  {NAT_PROTOCOLS.map((proto) => (
                     <MenuItem key={proto} value={proto}>
                       {proto.toUpperCase()}
                     </MenuItem>
@@ -255,7 +236,7 @@ export function OutboundNatFormDialog({
               <TextField
                 {...field}
                 label="Source Port"
-                placeholder="e.g. 8080 or 8080-8090"
+                placeholder="e.g. 8080 or 8080:8090"
                 fullWidth
                 error={!!fieldState.error}
                 helperText={fieldState.error?.message || 'Optional'}
@@ -284,7 +265,7 @@ export function OutboundNatFormDialog({
               <TextField
                 {...field}
                 label="Destination Port"
-                placeholder="e.g. 80 or 8080-8090"
+                placeholder="e.g. 80 or 8080:8090"
                 fullWidth
                 error={!!fieldState.error}
                 helperText={fieldState.error?.message || 'Optional'}
@@ -316,8 +297,12 @@ export function OutboundNatFormDialog({
                     label="Translation Port"
                     placeholder="Leave empty for auto"
                     fullWidth
+                    disabled={initialValues?.staticnatport}
                     error={!!fieldState.error}
-                    helperText={fieldState.error?.message || 'Optional'}
+                    helperText={
+                      fieldState.error?.message ||
+                      (initialValues?.staticnatport ? 'Static port: the source port is kept' : 'Optional')
+                    }
                   />
                 )}
               />

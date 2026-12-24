@@ -1,16 +1,32 @@
-import { get, post, patch, put, del } from '../client';
+import { get, post, patch, del } from '../client';
 import type { ApiResponse } from '../types';
+import { changedFields } from '../wireDiff';
+import { hasPorts, portToWire } from '@/utils/ports';
+
+type Wire = Record<string, unknown>;
+
+const text = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+const optionalText = (v: unknown) => text(v) || undefined;
+/** A blank address in the forms means any; the API needs the word. */
+const addressToWire = (v: string) => v.trim() || 'any';
+
+/** Copies the fields that are set and named the same on both sides. */
+function pick<T extends object>(data: T, keys: (keyof T)[]): Wire {
+  return Object.fromEntries(keys.filter((k) => data[k] !== undefined).map((k) => [k, data[k]]));
+}
 
 // --- Port Forward ---
+
+export const NAT_PROTOCOLS = ['tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf', 'any'] as const;
+export type NatProtocol = (typeof NAT_PROTOCOLS)[number];
 
 export interface PortForward {
   id: number;
   disabled: boolean;
-  noreplyto: boolean;
   natreflection: 'default' | 'enable' | 'purenat' | 'disable';
   interface: string;
-  ipprotocol: 'inet' | 'inet6';
-  protocol: 'tcp' | 'udp' | 'tcp/udp' | 'icmp' | 'esp' | 'ah' | 'gre' | 'ipv6' | 'igmp' | 'pim' | 'ospf';
+  ipprotocol: 'inet' | 'inet6' | 'inet46';
+  protocol: NatProtocol;
   source: string;
   sourceport?: string;
   destination: string;
@@ -21,37 +37,37 @@ export interface PortForward {
   nosync: boolean;
 }
 
-/**
- * Real API port forward: `destination_port`, `source_port`, `natreflection` of enable|disable|purenat
- * (null = system default), no `local_port` mismatch. UI: `destport`, `sourceport`, 'default'.
- */
-export function normalizePortForward(raw: Record<string, unknown>): PortForward {
-  const reflection = String(raw.natreflection ?? 'default');
+/** API: `source_port`, `destination_port`, `natreflection` of enable|disable|purenat (null = system default). */
+export function normalizePortForward(raw: Wire): PortForward {
+  const reflection = text(raw.natreflection);
   return {
-    ...(raw as unknown as PortForward),
-    destport: String(raw.destport ?? raw.destination_port ?? ''),
-    sourceport: raw.sourceport != null ? String(raw.sourceport) : raw.source_port != null ? String(raw.source_port) : undefined,
-    natreflection: (['enable', 'purenat', 'disable'].includes(reflection) ? reflection : 'default') as PortForward['natreflection'],
+    id: Number(raw.id),
     disabled: Boolean(raw.disabled),
-    noreplyto: Boolean(raw.noreplyto),
+    natreflection: (['enable', 'purenat', 'disable'].includes(reflection) ? reflection : 'default') as PortForward['natreflection'],
+    interface: text(raw.interface),
+    ipprotocol: (raw.ipprotocol ?? 'inet') as PortForward['ipprotocol'],
+    protocol: (raw.protocol ?? 'any') as NatProtocol,
+    source: text(raw.source),
+    sourceport: optionalText(raw.source_port),
+    destination: text(raw.destination),
+    destport: text(raw.destination_port),
+    target: text(raw.target),
+    local_port: text(raw.local_port),
+    descr: text(raw.descr),
     nosync: Boolean(raw.nosync),
   };
 }
 
-/** The real API rejects '' for optional fields (e.g. `source_port`); omit them instead. */
-function dropEmpty(wire: Record<string, unknown>): Record<string, unknown> {
-  for (const key of Object.keys(wire)) if (wire[key] === '') delete wire[key];
-  return wire;
-}
-
-export function toWirePortForward(data: Partial<PortForward>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...data };
-  if (data.destport !== undefined) wire.destination_port = data.destport;
-  if (data.sourceport !== undefined) wire.source_port = data.sourceport;
-  if (data.natreflection !== undefined) {
-    if (data.natreflection === 'default') delete wire.natreflection;
+export function toWirePortForward(data: Partial<PortForward>): Wire {
+  const wire = pick(data, ['disabled', 'interface', 'ipprotocol', 'protocol', 'destination', 'target', 'descr', 'nosync']);
+  if (data.source !== undefined) wire.source = addressToWire(data.source);
+  if (data.natreflection !== undefined) wire.natreflection = data.natreflection === 'default' ? null : data.natreflection;
+  if (data.protocol === undefined || hasPorts(data.protocol)) {
+    if (data.sourceport !== undefined) wire.source_port = portToWire(data.sourceport);
+    if (data.destport !== undefined) wire.destination_port = portToWire(data.destport);
+    if (data.local_port !== undefined) wire.local_port = portToWire(data.local_port);
   }
-  return dropEmpty(wire);
+  return wire;
 }
 
 export async function fetchPortForwards(): Promise<PortForward[]> {
@@ -71,10 +87,11 @@ export async function createPortForward(data: Partial<PortForward>): Promise<Por
   return response.data;
 }
 
-export async function updatePortForward(id: number, data: Partial<PortForward>): Promise<PortForward> {
+/** Sends only what `data` changes; an emptied field is cleared on the appliance. */
+export async function updatePortForward(rule: PortForward, data: Partial<PortForward>): Promise<PortForward> {
   const response = await patch<ApiResponse<PortForward>>('/firewall/nat/port_forward', {
-    id,
-    ...toWirePortForward(data),
+    id: rule.id,
+    ...changedFields(toWirePortForward(rule), toWirePortForward({ ...rule, ...data })),
   });
   return response.data;
 }
@@ -83,13 +100,15 @@ export async function deletePortForward(id: number): Promise<void> {
   await del('/firewall/nat/port_forward', { params: { id } });
 }
 
-export async function reorderPortForwards(ids: number[]): Promise<void> {
-  await put('/firewall/nat/port_forwards', ids);
+/** Moves one rule to the position (API id) of another. Never PUT the list for this: that replaces every rule. */
+export async function movePortForward(id: number, placement: number): Promise<void> {
+  await patch('/firewall/nat/port_forward', { id, placement });
 }
 
 // --- Outbound NAT Mode ---
 
-export type NatMode = 'automatic' | 'hybrid' | 'manual';
+/** The web interface calls `advanced` "Manual". */
+export type NatMode = 'automatic' | 'hybrid' | 'advanced' | 'disabled';
 
 export interface NatModeResponse {
   mode: NatMode;
@@ -111,8 +130,7 @@ export interface OutboundNatMapping {
   disabled: boolean;
   nonat: boolean;
   interface: string;
-  ipprotocol: 'inet' | 'inet6';
-  protocol: 'tcp' | 'udp' | 'tcp/udp' | 'icmp' | 'esp' | 'ah' | 'gre' | 'ipv6' | 'igmp' | 'pim' | 'ospf' | 'any';
+  protocol: NatProtocol;
   source: string;
   sourceport?: string;
   destination: string;
@@ -124,30 +142,46 @@ export interface OutboundNatMapping {
   descr: string;
 }
 
-/** Real outbound mapping: `static_nat_port`, `source_port`, `destination_port`, `target_port`, `protocol` null = any. */
-export function normalizeOutboundNatMapping(raw: Record<string, unknown>): OutboundNatMapping {
-  const str = (v: unknown) => (v == null || v === '' ? undefined : String(v));
+/** API: `source_port`, `destination_port`, `nat_port`, `static_nat_port`, `protocol` null = any. */
+export function normalizeOutboundNatMapping(raw: Wire): OutboundNatMapping {
   return {
-    ...(raw as unknown as OutboundNatMapping),
-    protocol: (raw.protocol == null ? 'any' : String(raw.protocol)) as OutboundNatMapping['protocol'],
-    sourceport: str(raw.sourceport ?? raw.source_port),
-    destport: str(raw.destport ?? raw.destination_port),
-    targetport: str(raw.targetport ?? raw.target_port),
-    staticnatport: Boolean(raw.staticnatport ?? raw.static_nat_port),
-    nonat: Boolean(raw.nonat),
-    nosync: Boolean(raw.nosync),
+    id: Number(raw.id),
     disabled: Boolean(raw.disabled),
+    nonat: Boolean(raw.nonat),
+    interface: text(raw.interface),
+    protocol: (raw.protocol ?? 'any') as NatProtocol,
+    source: text(raw.source),
+    sourceport: optionalText(raw.source_port),
+    destination: text(raw.destination),
+    destport: optionalText(raw.destination_port),
+    target: text(raw.target),
+    targetport: optionalText(raw.nat_port),
+    staticnatport: Boolean(raw.static_nat_port),
+    nosync: Boolean(raw.nosync),
+    descr: text(raw.descr),
   };
 }
 
-export function toWireOutboundNatMapping(data: Partial<OutboundNatMapping>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...data };
+export function toWireOutboundNatMapping(data: Partial<OutboundNatMapping>): Wire {
+  const wire = pick(data, ['disabled', 'nonat', 'interface', 'nosync', 'descr']);
   if (data.protocol !== undefined) wire.protocol = data.protocol === 'any' ? null : data.protocol;
+  if (data.source !== undefined) wire.source = addressToWire(data.source);
+  if (data.destination !== undefined) wire.destination = addressToWire(data.destination);
+  if (data.sourceport !== undefined) wire.source_port = portToWire(data.sourceport);
+  if (data.destport !== undefined) wire.destination_port = portToWire(data.destport);
+  if (data.nonat) return wire;
+
+  if (data.target !== undefined) {
+    // Blank = the address of the interface, as in the stock web interface.
+    const target = data.target.trim() || `${data.interface || 'wan'}:ip`;
+    wire.target = target;
+    // The API default (128) is refused for an IPv4 address.
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(target)) wire.target_subnet = 32;
+    else if (/^[0-9a-f:]*:[0-9a-f:]+$/i.test(target) && target.split(':').length > 2) wire.target_subnet = 128;
+  }
   if (data.staticnatport !== undefined) wire.static_nat_port = data.staticnatport;
-  if (data.sourceport !== undefined) wire.source_port = data.sourceport;
-  if (data.destport !== undefined) wire.destination_port = data.destport;
-  if (data.targetport !== undefined) wire.target_port = data.targetport;
-  return dropEmpty(wire);
+  if (!data.staticnatport && data.targetport !== undefined) wire.nat_port = portToWire(data.targetport) ?? '';
+  return wire;
 }
 
 export async function fetchOutboundNatMappings(): Promise<OutboundNatMapping[]> {
@@ -163,34 +197,27 @@ export async function fetchOutboundNatMapping(id: number): Promise<OutboundNatMa
 }
 
 export async function createOutboundNatMapping(data: Partial<OutboundNatMapping>): Promise<OutboundNatMapping> {
-  const response = await post<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', {
-    // The API requires source and destination; a blank field in the form means "any".
-    source: 'any',
-    destination: 'any',
-    // Blank translation address = the interface address (stock GUI default); not needed for "do not NAT".
-    ...(data.nonat ? {} : { target: `${data.interface || 'wan'}:ip` }),
-    ...toWireOutboundNatMapping(data),
-  });
+  const response = await post<ApiResponse<OutboundNatMapping>>(
+    '/firewall/nat/outbound/mapping',
+    toWireOutboundNatMapping({ source: '', destination: '', target: '', ...data }),
+  );
   return response.data;
 }
 
 export async function updateOutboundNatMapping(
-  id: number,
+  mapping: OutboundNatMapping,
   data: Partial<OutboundNatMapping>,
 ): Promise<OutboundNatMapping> {
-  const response = await patch<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', {
-    id,
-    ...toWireOutboundNatMapping(data),
-  });
+  const after = toWireOutboundNatMapping({ ...mapping, ...data });
+  const changes = changedFields(toWireOutboundNatMapping(mapping), after);
+  // The prefix length belongs to the address: a new address must not keep the old one's.
+  if (changes.target !== undefined && after.target_subnet !== undefined) changes.target_subnet = after.target_subnet;
+  const response = await patch<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', { id: mapping.id, ...changes });
   return response.data;
 }
 
 export async function deleteOutboundNatMapping(id: number): Promise<void> {
   await del('/firewall/nat/outbound/mapping', { params: { id } });
-}
-
-export async function reorderOutboundNatMappings(ids: number[]): Promise<void> {
-  await put('/firewall/nat/outbound/mappings', ids);
 }
 
 // --- 1:1 NAT Mapping ---
@@ -205,7 +232,6 @@ export interface OneToOneNatMapping {
   destination: string;
   descr: string;
   natreflection: 'default' | 'enable' | 'disable';
-  nosync: boolean;
 }
 
 export async function fetchOneToOneNatMappings(): Promise<OneToOneNatMapping[]> {
@@ -220,49 +246,51 @@ export async function fetchOneToOneNatMapping(id: number): Promise<OneToOneNatMa
   return normalizeOneToOneNatMapping(response.data);
 }
 
-/** Real 1:1 mapping accepts natreflection enable|disable only (omit for the system default). */
-export function toWireOneToOneNatMapping(data: Partial<OneToOneNatMapping>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...data };
-  if (data.natreflection === 'default') delete wire.natreflection;
-  return dropEmpty(wire);
+/** The API takes natreflection enable|disable, or null for the system default. */
+export function toWireOneToOneNatMapping(data: Partial<OneToOneNatMapping>): Wire {
+  const wire = pick(data, ['disabled', 'interface', 'ipprotocol', 'external', 'descr']);
+  if (data.source !== undefined) wire.source = addressToWire(data.source);
+  if (data.destination !== undefined) wire.destination = addressToWire(data.destination);
+  if (data.natreflection !== undefined) wire.natreflection = data.natreflection === 'default' ? null : data.natreflection;
+  return wire;
 }
 
-export function normalizeOneToOneNatMapping(raw: Record<string, unknown>): OneToOneNatMapping {
-  const r = String(raw.natreflection ?? 'default');
+export function normalizeOneToOneNatMapping(raw: Wire): OneToOneNatMapping {
+  const r = text(raw.natreflection);
   return {
-    ...(raw as unknown as OneToOneNatMapping),
-    natreflection: (r === 'enable' || r === 'disable' ? r : 'default') as OneToOneNatMapping['natreflection'],
+    id: Number(raw.id),
     disabled: Boolean(raw.disabled),
-    nosync: Boolean(raw.nosync),
+    interface: text(raw.interface),
+    ipprotocol: (raw.ipprotocol ?? 'inet') as OneToOneNatMapping['ipprotocol'],
+    external: text(raw.external),
+    source: text(raw.source),
+    destination: text(raw.destination),
+    descr: text(raw.descr),
+    natreflection: r === 'enable' || r === 'disable' ? r : 'default',
   };
 }
 
 export async function createOneToOneNatMapping(data: Partial<OneToOneNatMapping>): Promise<OneToOneNatMapping> {
-  const response = await post<ApiResponse<OneToOneNatMapping>>('/firewall/nat/one_to_one/mapping', {
-    source: 'any',
-    destination: 'any',
-    ...toWireOneToOneNatMapping(data),
-  });
+  const response = await post<ApiResponse<OneToOneNatMapping>>(
+    '/firewall/nat/one_to_one/mapping',
+    toWireOneToOneNatMapping({ source: '', destination: '', ...data }),
+  );
   return response.data;
 }
 
 export async function updateOneToOneNatMapping(
-  id: number,
+  mapping: OneToOneNatMapping,
   data: Partial<OneToOneNatMapping>,
 ): Promise<OneToOneNatMapping> {
   const response = await patch<ApiResponse<OneToOneNatMapping>>('/firewall/nat/one_to_one/mapping', {
-    id,
-    ...toWireOneToOneNatMapping(data),
+    id: mapping.id,
+    ...changedFields(toWireOneToOneNatMapping(mapping), toWireOneToOneNatMapping({ ...mapping, ...data })),
   });
   return response.data;
 }
 
 export async function deleteOneToOneNatMapping(id: number): Promise<void> {
   await del('/firewall/nat/one_to_one/mapping', { params: { id } });
-}
-
-export async function reorderOneToOneNatMappings(ids: number[]): Promise<void> {
-  await put('/firewall/nat/one_to_one/mappings', ids);
 }
 
 // --- Virtual IPs ---
@@ -335,6 +363,12 @@ export async function updateVirtualIp(id: number, v: VirtualIpInput): Promise<vo
   const wire = toWireVirtualIp(v);
   if (wire.descr === undefined) wire.descr = '';
   await patch('/firewall/virtual_ip', { id, ...wire });
+}
+
+/** True when saved virtual IPs are not active yet: the API never applies them by itself. */
+export async function fetchVirtualIpsPending(): Promise<boolean> {
+  const response = await get<ApiResponse<{ applied?: boolean }>>('/firewall/virtual_ip/apply');
+  return response.data?.applied === false;
 }
 
 export async function deleteVirtualIp(id: number): Promise<void> {

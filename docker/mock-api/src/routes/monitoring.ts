@@ -79,49 +79,6 @@ router.get('/status/logs/auth', (req: Request, res: Response) => {
 });
 
 // ============================================================
-// Firewall State Table
-// ============================================================
-
-router.get('/firewall/states', (req: Request, res: Response) => {
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const perPage = Math.min(200, Math.max(1, Number(req.query.perPage) || 50));
-  const search = req.query.search ? String(req.query.search).toLowerCase() : '';
-  const protocol = req.query.protocol ? String(req.query.protocol).toLowerCase() : '';
-
-  // Return empty paginated response — no pre-seeded states
-  let states: any[] = [];
-
-  if (search) {
-    states = states.filter(
-      (s) =>
-        s.source?.toLowerCase().includes(search) ||
-        s.destination?.toLowerCase().includes(search),
-    );
-  }
-
-  if (protocol) {
-    states = states.filter((s) => s.protocol?.toLowerCase() === protocol);
-  }
-
-  const total = states.length;
-  const start = (page - 1) * perPage;
-  const paged = states.slice(start, start + perPage);
-
-  res.json({
-    status: 'ok',
-    data: paged,
-    total,
-    page,
-    perPage,
-  });
-});
-
-router.delete('/firewall/states', (_req: Request, res: Response) => {
-  // Kill state by id in body — mock just acknowledges
-  res.json({ status: 'ok', data: null });
-});
-
-// ============================================================
 // State Table Size
 // ============================================================
 

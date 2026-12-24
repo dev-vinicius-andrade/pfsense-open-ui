@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { parseNumberInput } from '@/utils/numberInput';
 import {
   Box,
   Button,
@@ -21,7 +22,7 @@ import { derivePublicKey, generatePrivateKey, isValidWireGuardKey } from '@/util
 const wireGuardTunnelSchema = z.object({
   name: z.string().min(1, 'Name is required').max(64),
   enabled: z.boolean(),
-  listen_port: z.number().int().min(1).max(65535),
+  listen_port: z.number('Enter a number').int().min(1).max(65535),
   private_key: z.string().refine((v) => v === '' || isValidWireGuardKey(v), 'Must be a 32-byte base64 key (use Generate)'),
   addresses: z.string().refine(
     (v) => v.split(',').map((x) => x.trim()).filter(Boolean).length > 0 && v.split(',').map((x) => x.trim()).filter(Boolean).every((x) => /^[0-9a-fA-F:.]+\/\d{1,3}$/.test(x)),
@@ -94,7 +95,8 @@ export function WireGuardTunnelForm({
         setError('private_key', { message: 'Private key is required (use Generate)' });
         return;
       }
-      onSubmit(data);
+      // Left out, an edit would keep the old MTU; blank means the default the field shows.
+      onSubmit({ ...data, mtu: data.mtu ?? 1420 });
     })} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <FormControlLabel
         control={
@@ -123,7 +125,7 @@ export function WireGuardTunnelForm({
         name="listen_port"
         control={control}
         render={({ field }) => (
-          <TextField {...field} type="number" label="Listen Port" fullWidth error={!!errors.listen_port} helperText={errors.listen_port?.message} />
+          <TextField {...field} value={field.value ?? ''} onChange={(e) => field.onChange(parseNumberInput(e.target.value))} type="number" label="Listen Port" fullWidth error={!!errors.listen_port} helperText={errors.listen_port?.message} />
         )}
       />
 
@@ -201,7 +203,7 @@ export function WireGuardTunnelForm({
         name="mtu"
         control={control}
         render={({ field }) => (
-          <TextField {...field} type="number" label="MTU" fullWidth error={!!errors.mtu} helperText={errors.mtu?.message ?? 'Default: 1420'} />
+          <TextField {...field} value={field.value ?? ''} onChange={(e) => field.onChange(parseNumberInput(e.target.value))} type="number" label="MTU" fullWidth error={!!errors.mtu} helperText={errors.mtu?.message ?? 'Default: 1420'} />
         )}
       />
 

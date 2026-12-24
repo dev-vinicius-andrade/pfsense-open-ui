@@ -36,7 +36,10 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
+import { useApplyChanges } from '@/hooks/useApplyChanges';
 import {
+  fetchDhcpServers,
   fetchDhcpStaticMappings,
   fetchDhcpLeases,
   createDhcpStaticMapping,
@@ -268,7 +271,7 @@ function CreateMappingDialog({
                           />
                         </TableCell>
                         <TableCell>
-                          {new Date(device.ends).toLocaleString()}
+                          {device.ends || '-'}
                         </TableCell>
                         <TableCell align="right">
                           <Button size="small" variant="outlined">
@@ -472,7 +475,7 @@ function EditMappingDialog({
   // Show existing mappings for the selected interface, excluding the one being edited
   const interfaceContextMappings = useMemo(() => {
     return allMappings.filter(
-      (m) => m.interface === watchedInterface && (!initialData || m.id !== initialData.id),
+      (m) => m.interface === watchedInterface && m !== initialData,
     );
   }, [allMappings, watchedInterface, initialData]);
 
@@ -515,6 +518,8 @@ function EditMappingDialog({
                 {...field}
                 labelId="edit-mapping-interface-label"
                 label="Interface"
+                // The API cannot move a mapping to another DHCP server.
+                disabled
               >
                 {availableInterfaces.map((iface) => (
                   <MenuItem key={iface} value={iface}>
@@ -669,13 +674,20 @@ export function DhcpStaticMappingsPage() {
   const mappings = useMemo(() => mappingsData?.data ?? [], [mappingsData]);
   const leases = useMemo(() => leasesData?.data ?? [], [leasesData]);
 
-  // Derive unique interfaces from data
-  const availableInterfaces = useMemo(() => {
-    const ifaces = new Set(mappings.map((m) => m.interface));
-    // Also include interfaces from leases that might not have mappings yet
-    leases.forEach((l) => ifaces.add(l.interface));
-    return Array.from(ifaces).sort();
-  }, [mappings, leases]);
+  const { data: serversData } = useQuery({ queryKey: servicesQueryKeys.dhcpServers, queryFn: fetchDhcpServers });
+
+  // A mapping belongs to a DHCP server, so those are the interfaces to choose from.
+  const availableInterfaces = useMemo(
+    () => Array.from(new Set([...(serversData?.data ?? []), ...mappings].map((s) => s.interface))).sort(),
+    [serversData, mappings],
+  );
+
+  const [hasPendingChanges, setHasPendingChanges] = useState(false);
+  const applyChanges = useApplyChanges({
+    endpoint: '/services/dhcp_server/apply',
+    invalidateKeys: [[...servicesQueryKeys.dhcpStaticMappings], [...servicesQueryKeys.dhcpLeases]],
+    onSuccess: () => setHasPendingChanges(false),
+  });
 
   // --- Mutations ---
 
@@ -683,6 +695,7 @@ export function DhcpStaticMappingsPage() {
     mutationFn: createDhcpStaticMapping,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpStaticMappings });
+      setHasPendingChanges(true);
       enqueueSnackbar('Static mapping created successfully', { variant: 'success' });
       setCreateDialogOpen(false);
     },
@@ -692,10 +705,11 @@ export function DhcpStaticMappingsPage() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, input }: { id: number; input: Partial<DhcpStaticMappingCreateInput> }) =>
-      updateDhcpStaticMapping(id, input),
+    mutationFn: ({ mapping, input }: { mapping: DhcpStaticMapping; input: DhcpStaticMappingCreateInput }) =>
+      updateDhcpStaticMapping(mapping, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpStaticMappings });
+      setHasPendingChanges(true);
       enqueueSnackbar('Static mapping updated successfully', { variant: 'success' });
       setEditingMapping(null);
     },
@@ -706,8 +720,10 @@ export function DhcpStaticMappingsPage() {
 
   const deleteMutation = useMutation({
     mutationFn: deleteDhcpStaticMapping,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpStaticMappings });
+    onSuccess: async () => {
+      setHasPendingChanges(true);
+      // Ids are positions: keep the list out of reach until it is reloaded.
+      await queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpStaticMappings });
       enqueueSnackbar('Static mapping deleted successfully', { variant: 'success' });
       setDeleteTarget(null);
     },
@@ -740,7 +756,7 @@ export function DhcpStaticMappingsPage() {
   const handleEditSubmit = useCallback(
     (formData: DhcpStaticMappingCreateInput) => {
       if (editingMapping) {
-        updateMutation.mutate({ id: editingMapping.id, input: formData });
+        updateMutation.mutate({ mapping: editingMapping, input: formData });
       }
     },
     [editingMapping, updateMutation],
@@ -836,6 +852,12 @@ export function DhcpStaticMappingsPage() {
         }
       />
 
+      <PendingChangesBanner
+        hasChanges={hasPendingChanges}
+        onApply={() => applyChanges.mutate()}
+        isApplying={applyChanges.isPending}
+      />
+
       {/* Filter Bar */}
       <Paper sx={{ p: 2, mb: 3 }}>
         <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -908,7 +930,7 @@ export function DhcpStaticMappingsPage() {
               </TableHead>
               <TableBody>
                 {filteredAndSortedMappings.map((mapping) => (
-                  <TableRow key={mapping.id}>
+                  <TableRow key={`${mapping.interface}:${mapping.id}`}>
                     <TableCell>
                       <Chip
                         label={mapping.interface.toUpperCase()}
@@ -958,14 +980,14 @@ export function DhcpStaticMappingsPage() {
         isSubmitting={createMutation.isPending}
         allMappings={mappings}
         leases={leases}
-        availableInterfaces={availableInterfaces.length > 0 ? availableInterfaces : ['lan', 'wan', 'dmz', 'iot']}
+        availableInterfaces={availableInterfaces}
       />
 
       {/* Edit Dialog */}
       <EditMappingDialog
         open={editingMapping !== null}
         initialData={editingMapping}
-        availableInterfaces={availableInterfaces.length > 0 ? availableInterfaces : ['lan', 'wan', 'dmz', 'iot']}
+        availableInterfaces={availableInterfaces}
         allMappings={mappings}
         onClose={() => setEditingMapping(null)}
         onSubmit={handleEditSubmit}
@@ -984,7 +1006,7 @@ export function DhcpStaticMappingsPage() {
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
-          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+          if (deleteTarget && !deleteMutation.isPending) deleteMutation.mutate(deleteTarget);
         }}
         onCancel={() => setDeleteTarget(null)}
       />

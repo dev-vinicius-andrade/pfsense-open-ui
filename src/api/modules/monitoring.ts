@@ -1,5 +1,6 @@
 import { get, del } from '@/api/client';
 import type { ApiResponse, PaginatedResponse } from '@/api/types';
+import { gatewayHealth } from './status';
 
 // --- Types ---
 
@@ -42,12 +43,14 @@ export interface FirewallState {
   expiry: number;
   bytes?: number;
   packets?: number;
+  /** Source and destination exactly as the API wrote them; the only way to name this state again. */
+  endpoints: { source: string; destination: string };
 }
 
 export interface GatewayStatus {
   name: string;
   address: string;
-  status: 'online' | 'offline' | 'lossy' | 'latency';
+  status: 'online' | 'offline' | 'lossy' | 'latency' | 'unknown';
   latency: number;
   loss: number;
   monitor: string;
@@ -157,6 +160,8 @@ export async function fetchLogs(
 }
 
 function splitHostPort(endpoint: string): [string, string] {
+  const v6 = /^(.+)\[(\d+)\]$/.exec(endpoint); // pf writes IPv6 as `2001:db8::1[443]`
+  if (v6) return [v6[1], v6[2]];
   const i = endpoint.lastIndexOf(':');
   // IPv6 has several colons; only split when the last segment is a port after a v4 host or a bracketed v6 host.
   if (i < 0 || (endpoint.indexOf(':') !== i && !endpoint.includes(']') && endpoint.split(':').length > 2 && !/^\d+\.\d+\.\d+\.\d+:/.test(endpoint))) {
@@ -166,7 +171,6 @@ function splitHostPort(endpoint: string): [string, string] {
 }
 
 export function normalizeFirewallState(raw: Record<string, unknown>): FirewallState {
-  if (raw['source-port'] !== undefined) return raw as unknown as FirewallState;
   const [source, sourcePort] = splitHostPort(String(raw.source ?? ''));
   const [destination, destPort] = splitHostPort(String(raw.destination ?? ''));
   return {
@@ -181,6 +185,7 @@ export function normalizeFirewallState(raw: Record<string, unknown>): FirewallSt
     expiry: (raw.expires_in ?? raw.expiry) as number,
     bytes: raw.bytes_total as number | undefined,
     packets: raw.packets_total as number | undefined,
+    endpoints: { source: String(raw.source ?? ''), destination: String(raw.destination ?? '') },
   };
 }
 
@@ -193,8 +198,8 @@ export async function fetchFirewallStates(
     params: { ...params, limit: perPage, offset: (page - 1) * perPage },
   });
   const body = response as { data?: unknown; total?: number };
-  if (!Array.isArray(body.data)) return response as PaginatedResponse<FirewallState>; // demo shape
-  let total = body.total ?? body.data.length;
+  const rows = (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[];
+  let total = body.total ?? rows.length;
   if (body.total === undefined) {
     try {
       const size = await get<ApiResponse<{ currentstates?: number }>>('/firewall/states/size');
@@ -205,36 +210,41 @@ export async function fetchFirewallStates(
   }
   return {
     ...(response as ApiResponse<unknown>),
-    data: (body.data as Record<string, unknown>[]).map(normalizeFirewallState),
+    data: rows.map(normalizeFirewallState),
     total,
     page,
     perPage,
   } as PaginatedResponse<FirewallState>;
 }
 
-export async function killFirewallState(stateId: string): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/firewall/states', {
-    data: { id: stateId },
-  });
+/** The API cuts the address at the first `:`, so killing an IPv6 state would act on another address. */
+export function canKillFirewallState({ endpoints: { source, destination } }: FirewallState): boolean {
+  return [source, destination].every((e) => /^\d+\.\d+\.\d+\.\d+(:|$)/.test(e));
+}
+
+/**
+ * Kills every state between the source and destination addresses of `state` (pfSense has no narrower call).
+ * Never by id: ids are positions in a table that is read again on delete, so they point at other states by then.
+ */
+export async function killFirewallState(state: FirewallState): Promise<ApiResponse<null>> {
+  if (!canKillFirewallState(state)) throw new Error('This pfSense REST API cannot kill IPv6 states.');
+  return del<ApiResponse<null>>('/firewall/states', { params: state.endpoints });
 }
 
 export async function fetchStateTableSize(): Promise<ApiResponse<StateTableSize>> {
   return get<ApiResponse<StateTableSize>>('/firewall/states/size');
 }
 
-/** Real gateway rows: `srcip`, `monitorip`, `delay` (ms), `loss`; status is online/offline/etc. */
+/** API: `srcip`, `monitorip`, `delay` (ms), `loss`, `status`, `substatus`; same verdict as the dashboard. */
 export function normalizeGateway(raw: Record<string, unknown>): GatewayStatus {
-  if (raw.latency !== undefined) return raw as unknown as GatewayStatus;
-  const status = String(raw.status ?? 'online');
-  const known = ['online', 'offline', 'lossy', 'latency'];
+  const health = gatewayHealth(raw);
   return {
     name: String(raw.name ?? ''),
-    address: String(raw.srcip ?? raw.gateway ?? ''),
-    status: (known.includes(status) ? status : 'offline') as GatewayStatus['status'],
+    address: String(raw.srcip ?? ''),
+    status: health !== 'warning' ? health : String(raw.substatus).includes('loss') ? 'lossy' : 'latency',
     latency: Number(raw.delay) || 0,
     loss: parseFloat(String(raw.loss ?? 0)) || 0,
     monitor: String(raw.monitorip ?? ''),
-    description: raw.descr ? String(raw.descr) : undefined,
   };
 }
 

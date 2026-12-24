@@ -25,6 +25,7 @@ export interface UserGroup {
 }
 
 export interface Certificate {
+  id: number;
   refid: string;
   descr: string;
   caref: string;
@@ -94,7 +95,8 @@ export interface ArpEntry {
 
 
 export interface FirmwareUpdateStatus {
-  update_available: boolean;
+  /** Missing when the API cannot tell. */
+  update_available?: boolean;
   current_version: string;
   new_version?: string;
   release_date?: string;
@@ -266,7 +268,6 @@ export async function updateTimezone(
  * UI: `dns_servers`, `dns_allow_override`, `dns_gateway_override` ("do not use the local DNS service").
  */
 export function normalizeSystemDns(raw: Record<string, unknown>): SystemDns {
-  if ('dns_servers' in raw) return raw as unknown as SystemDns;
   return {
     dns_servers: Array.isArray(raw.dnsserver) ? raw.dnsserver.map(String) : [],
     dns_allow_override: Boolean(raw.dnsallowoverride),
@@ -278,7 +279,8 @@ export function toWireSystemDns(input: Partial<SystemDns>): Record<string, unkno
   const wire: Record<string, unknown> = { ...input };
   if (input.dns_servers !== undefined) wire.dnsserver = input.dns_servers.map((d) => d.trim()).filter(Boolean);
   if (input.dns_allow_override !== undefined) wire.dnsallowoverride = input.dns_allow_override;
-  if (input.dns_gateway_override !== undefined) wire.dnslocalhost = input.dns_gateway_override ? 'remote' : 'local';
+  // Off is null, the default (local first, then the servers above). `local` would drop those servers.
+  if (input.dns_gateway_override !== undefined) wire.dnslocalhost = input.dns_gateway_override ? 'remote' : null;
   return wire;
 }
 
@@ -312,8 +314,9 @@ export async function updateCertificate(
   return patch<ApiResponse<Certificate>>('/system/certificate', { refid, ...input });
 }
 
-export async function deleteCertificate(refid: string): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/system/certificate', { params: { refid } });
+/** By API id; the endpoint does not take the `refid`. */
+export async function deleteCertificate(id: number): Promise<ApiResponse<null>> {
+  return del<ApiResponse<null>>('/system/certificate', { params: { id } });
 }
 
 // --- Firmware / Version API Functions ---
@@ -327,10 +330,10 @@ export async function checkFirmwareUpdate(): Promise<ApiResponse<FirmwareUpdateS
     return await get<ApiResponse<FirmwareUpdateStatus>>('/system/update');
   } catch (error) {
     // The real REST API only exposes POST /system/update (apply); there is no
-    // "check" endpoint (GET answers 404/405). Report "no update info" instead of failing.
+    // "check" endpoint (GET answers 404/405). Say "unknown", never "no update".
     const status = (error as { response?: { status?: number } }).response?.status;
     if (status === 404 || status === 405) {
-      return { status: 'ok', data: { update_available: false, current_version: '' } } as ApiResponse<FirmwareUpdateStatus>;
+      return { status: 'ok', data: { current_version: '' } } as ApiResponse<FirmwareUpdateStatus>;
     }
     throw error;
   }

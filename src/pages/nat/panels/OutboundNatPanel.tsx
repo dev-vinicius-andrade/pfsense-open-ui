@@ -101,9 +101,10 @@ export function OutboundNatPanel({ panelId, layout }: OutboundNatPanelProps) {
 
  const deleteMutation = useMutation({
  mutationFn: (id: number) => deleteOutboundNatMapping(id),
- onSuccess: () => {
- void queryClient.invalidateQueries({ queryKey: MAPPINGS_QUERY_KEY });
+ onSuccess: async () => {
  setHasPendingChanges(true);
+ // Ids are positions: keep the list out of reach until it is reloaded.
+ await queryClient.invalidateQueries({ queryKey: MAPPINGS_QUERY_KEY });
  setObDeleteTarget(null);
  },
  onError: (error: unknown) => {
@@ -127,7 +128,8 @@ export function OutboundNatPanel({ panelId, layout }: OutboundNatPanelProps) {
  const modeDescription: Record<NatMode, string> = {
  automatic: 'Outbound NAT is managed automatically by pfSense.',
  hybrid: 'Automatic rules apply first, then manual rules below.',
- manual: 'Only manually defined rules below are used for outbound NAT.',
+ advanced: 'Only manually defined rules below are used for outbound NAT.',
+ disabled: 'No outbound NAT is done.',
  };
 
  if (mappingsLoading || modeLoading) {
@@ -179,7 +181,8 @@ export function OutboundNatPanel({ panelId, layout }: OutboundNatPanelProps) {
  >
  <MenuItem value="automatic">Automatic</MenuItem>
  <MenuItem value="hybrid">Hybrid</MenuItem>
- <MenuItem value="manual">Manual</MenuItem>
+ <MenuItem value="advanced">Manual</MenuItem>
+ <MenuItem value="disabled">Disabled</MenuItem>
  </Select>
  </FormControl>
  <Typography variant="body2" color="text.secondary" sx={{ flex: 1 }}>
@@ -305,7 +308,7 @@ export function OutboundNatPanel({ panelId, layout }: OutboundNatPanelProps) {
  confirmLabel="Delete"
  destructive
  onConfirm={() => {
- if (obDeleteTarget) deleteMutation.mutate(obDeleteTarget.id);
+ if (obDeleteTarget && !deleteMutation.isPending) deleteMutation.mutate(obDeleteTarget.id);
  }}
  onCancel={() => setObDeleteTarget(null)}
  />

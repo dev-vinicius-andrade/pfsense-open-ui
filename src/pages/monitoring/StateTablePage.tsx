@@ -19,7 +19,7 @@ import {
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { fetchFirewallStates, killFirewallState } from '@/api/modules/monitoring';
+import { canKillFirewallState, fetchFirewallStates, killFirewallState } from '@/api/modules/monitoring';
 import type { FirewallState } from '@/api/modules/monitoring';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 
@@ -61,7 +61,7 @@ export function StateTablePage({ config }: StateTablePageProps = {}) {
   const isLoading = isFetching;
 
   const killMutation = useMutation({
-    mutationFn: (stateId: string) => killFirewallState(stateId),
+    mutationFn: killFirewallState,
     onSuccess: () => {
       setKillTarget(null);
       void queryClient.invalidateQueries({ queryKey: ['monitoring', 'states'] });
@@ -81,8 +81,8 @@ export function StateTablePage({ config }: StateTablePageProps = {}) {
   const loadStates = () => void refetch();
 
   const handleKillState = () => {
-    if (!killTarget) return;
-    killMutation.mutate(killTarget.id);
+    if (!killTarget || isKilling) return;
+    killMutation.mutate(killTarget);
   };
 
   const handlePageChange = (_: unknown, newPage: number) => {
@@ -182,6 +182,7 @@ export function StateTablePage({ config }: StateTablePageProps = {}) {
                       size="small"
                       color="error"
                       onClick={() => setKillTarget(state)}
+                      disabled={!canKillFirewallState(state)}
                       aria-label={`Kill state ${state.id}`}
                     >
                       <DeleteIcon fontSize="small" />
@@ -208,7 +209,7 @@ export function StateTablePage({ config }: StateTablePageProps = {}) {
         title="Kill Firewall State"
         message={
           killTarget
-            ? `Are you sure you want to kill this ${killTarget.protocol.toUpperCase()} state from ${killTarget.source} to ${killTarget.destination}?`
+            ? `Are you sure you want to kill all states between ${killTarget.source} and ${killTarget.destination}? pfSense cannot kill a single one.`
             : ''
         }
         confirmLabel={isKilling ? 'Killing...' : 'Kill State'}

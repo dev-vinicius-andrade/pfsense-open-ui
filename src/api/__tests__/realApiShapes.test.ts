@@ -5,23 +5,23 @@ import { normalizeUserGroup } from '../modules/system';
 import { normalizeSystemVersion, normalizeStateTableSize } from '../modules/status';
 
 describe('real pfSense REST API v2 shapes', () => {
-  it('maps a firewall rule and keeps the mock shape untouched', () => {
+  it('maps a firewall rule', () => {
     const rule = normalizeFirewallRule({
       id: 2, type: 'block', interface: ['wan'], ipprotocol: 'inet', protocol: 'tcp',
       source: '10.0.0.0/8', destination: 'any', destination_port: '8080', descr: 'x', disabled: true, floating: false,
     });
     expect(rule).toMatchObject({
-      id: 2, action: 'block', interface: 'wan', protocol: 'tcp', enabled: false,
+      id: 2, action: 'block', interfaces: ['wan'], floating: false, protocol: 'tcp', enabled: false,
       source_type: 'network', source_address: '10.0.0.0/8', destination_type: 'any', destination_port: '8080', description: 'x',
     });
-    expect(normalizeFirewallRule({ source: 'any', protocol: null, interface: [] , floating: true }).interface).toBe('floating');
-    const mock = { id: 1, action: 'pass', source_type: 'any', interface: 'lan' };
-    expect(normalizeFirewallRule(mock)).toBe(mock);
+    expect(normalizeFirewallRule({ source: 'any', protocol: null, interface: ['wan', 'lan'], floating: true })).toMatchObject({
+      floating: true, interfaces: ['wan', 'lan'], protocol: 'any',
+    });
   });
 
   it('writes a firewall rule in the real shape', () => {
     const wire = toWireFirewallRule({
-      action: 'pass', interface: 'lan', protocol: 'any', source_type: 'alias', source_address: 'Hosts',
+      action: 'pass', interfaces: ['lan'], floating: false, protocol: 'any', source_type: 'alias', source_address: 'Hosts',
       destination_type: 'any', description: 'd', enabled: false,
     });
     expect(wire).toMatchObject({
@@ -41,11 +41,11 @@ describe('real pfSense REST API v2 shapes', () => {
   });
 
   it('writes a static interface in the real shape', () => {
-    const wire = toWireInterface('lan', {
+    const wire = toWireInterface({
       descr: 'LAN', enable: true, ipv4_type: 'static', ipv4_address: '192.168.1.1', ipv4_subnet: 24,
       ipv6_type: 'none', blockpriv: false, blockbogons: false,
     });
-    expect(wire).toMatchObject({ id: 'lan', typev4: 'static', ipaddr: '192.168.1.1', subnet: 24, typev6: 'none' });
+    expect(wire).toMatchObject({ typev4: 'static', ipaddr: '192.168.1.1', subnet: 24, typev6: 'none' });
   });
 
   it('maps groups, version and state table size', () => {

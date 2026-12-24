@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { parseNumberInput } from '@/utils/numberInput';
 import { Box, Button, FormControlLabel, InputAdornment, MenuItem, Switch, TextField } from '@mui/material';
 import KeyIcon from '@mui/icons-material/Key';
 import type { WireGuardPeer, WireGuardTunnel } from '@/api/modules/vpn';
@@ -61,7 +62,6 @@ export function WireGuardPeerForm({ tunnels, initialData, defaultTunnelId, onSub
     });
   }, [initialData, reset]);
 
-  const num = (v: string) => (v === '' ? undefined : Number(v));
 
   return (
     <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
@@ -93,7 +93,7 @@ export function WireGuardPeerForm({ tunnels, initialData, defaultTunnelId, onSub
           <TextField {...field} label="Endpoint (optional)" fullWidth helperText="Leave empty for roaming clients" />
         )} />
         <Controller name="endpoint_port" control={control} render={({ field }) => (
-          <TextField {...field} value={field.value ?? ''} onChange={(e) => field.onChange(num(e.target.value))} type="number" label="Port" sx={{ width: 140 }} />
+          <TextField {...field} value={field.value ?? ''} onChange={(e) => field.onChange(parseNumberInput(e.target.value))} type="number" label="Port" sx={{ width: 140 }} />
         )} />
       </Box>
       <Controller name="allowed_ips" control={control} render={({ field }) => (
@@ -101,7 +101,7 @@ export function WireGuardPeerForm({ tunnels, initialData, defaultTunnelId, onSub
           helperText={errors.allowed_ips?.message ?? 'Comma-separated CIDRs the peer may use, e.g. 10.0.0.2/32'} />
       )} />
       <Controller name="keepalive_interval" control={control} render={({ field }) => (
-        <TextField {...field} value={field.value ?? ''} onChange={(e) => field.onChange(num(e.target.value))} type="number" label="Persistent Keepalive (seconds)" fullWidth />
+        <TextField {...field} value={field.value ?? ''} onChange={(e) => field.onChange(parseNumberInput(e.target.value))} type="number" label="Persistent Keepalive (seconds)" fullWidth />
       )} />
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
         <Button onClick={onCancel} disabled={isSubmitting}>Cancel</Button>

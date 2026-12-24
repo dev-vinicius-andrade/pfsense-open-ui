@@ -1,10 +1,16 @@
-import { get, post, put, patch, del } from '@/api/client';
+import { get, post, patch, del } from '@/api/client';
 import type { ApiResponse } from '@/api/types';
+import { changedFields } from '@/api/wireDiff';
+import { portToWire } from '@/utils/ports';
 
 // --- Types ---
 
 export type FirewallAction = 'pass' | 'block' | 'reject';
-export type FirewallProtocol = 'tcp' | 'udp' | 'tcp/udp' | 'icmp' | 'any';
+/** Every protocol a rule can have on the appliance (`any` is null on the wire). */
+export const FIREWALL_PROTOCOLS = [
+  'any', 'tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf', 'carp', 'pfsync',
+] as const;
+export type FirewallProtocol = (typeof FIREWALL_PROTOCOLS)[number];
 export type AddressFamily = 'inet' | 'inet6' | 'inet46';
 export type SourceDestType = 'single' | 'network' | 'alias' | 'any';
 
@@ -13,7 +19,10 @@ export interface FirewallRule {
   position: number;
   enabled: boolean;
   action: FirewallAction;
-  interface: string;
+  /** One interface, or any number of them on a floating rule. */
+  interfaces: string[];
+  /** Fixed when the rule is created. */
+  floating: boolean;
   address_family: AddressFamily;
   protocol: FirewallProtocol;
   source_type: SourceDestType;
@@ -23,6 +32,7 @@ export interface FirewallRule {
   destination_address?: string;
   destination_port?: string;
   schedule?: string;
+  gateway?: string;
   description: string;
   created_at?: string;
   updated_at?: string;
@@ -31,7 +41,8 @@ export interface FirewallRule {
 export interface FirewallRuleCreateInput {
   enabled?: boolean;
   action: FirewallAction;
-  interface: string;
+  interfaces: string[];
+  floating?: boolean;
   address_family?: AddressFamily;
   protocol: FirewallProtocol;
   source_type: SourceDestType;
@@ -44,9 +55,7 @@ export interface FirewallRuleCreateInput {
   description: string;
 }
 
-export interface FirewallRuleUpdateInput extends Partial<FirewallRuleCreateInput> {
-  position?: number;
-}
+export type FirewallRuleUpdateInput = Partial<FirewallRuleCreateInput>;
 
 export type AliasType = 'host' | 'network' | 'port';
 
@@ -139,17 +148,19 @@ function endpointFromWire(value: unknown): { type: SourceDestType; address?: str
   return { type: 'alias', address: v }; // alias name or interface keyword (lan, wan:ip, ...)
 }
 
-function endpointToWire(type: SourceDestType | undefined, address?: string): string {
-  return type === 'any' || !type || !address ? 'any' : address;
+/** Never falls back to `any`: a missing address would silently open the rule to everyone. */
+function endpointToWire(field: string, type: SourceDestType | undefined, address?: string): string {
+  if (type === 'any') return 'any';
+  if (!address) throw new Error(`The rule ${field} has no address. Choose one, or set the type to Any.`);
+  return address;
 }
 
 /**
  * Real API rule: `type` (pass|block|reject), `interface: string[]`, `ipprotocol`,
  * `protocol: string | null`, `source`/`destination` strings, `source_port`/`destination_port`,
- * `descr`, `disabled`, `floating`, `sched`. The mock API already uses the UI's own field names.
+ * `descr`, `disabled`, `floating`, `sched`.
  */
 export function normalizeFirewallRule(raw: Record<string, unknown>): FirewallRule {
-  if ('action' in raw && 'source_type' in raw) return raw as unknown as FirewallRule;
   const ifaces = Array.isArray(raw.interface) ? (raw.interface as string[]) : raw.interface ? [String(raw.interface)] : [];
   const src = endpointFromWire(raw.source);
   const dst = endpointFromWire(raw.destination);
@@ -159,7 +170,8 @@ export function normalizeFirewallRule(raw: Record<string, unknown>): FirewallRul
     position: id,
     enabled: !raw.disabled,
     action: String(raw.type ?? 'pass') as FirewallAction,
-    interface: raw.floating ? 'floating' : (ifaces[0] ?? ''),
+    interfaces: ifaces,
+    floating: Boolean(raw.floating),
     address_family: String(raw.ipprotocol ?? 'inet') as AddressFamily,
     protocol: (raw.protocol == null ? 'any' : String(raw.protocol)) as FirewallProtocol,
     source_type: src.type,
@@ -169,6 +181,7 @@ export function normalizeFirewallRule(raw: Record<string, unknown>): FirewallRul
     destination_address: dst.address,
     destination_port: raw.destination_port == null ? undefined : String(raw.destination_port),
     schedule: raw.sched ? String(raw.sched) : undefined,
+    gateway: raw.gateway ? String(raw.gateway) : undefined,
     description: String(raw.descr ?? ''),
     created_at: typeof raw.created_time === 'number' ? new Date(raw.created_time * 1000).toISOString() : undefined,
     updated_at: typeof raw.updated_time === 'number' ? new Date(raw.updated_time * 1000).toISOString() : undefined,
@@ -176,27 +189,23 @@ export function normalizeFirewallRule(raw: Record<string, unknown>): FirewallRul
 }
 
 export function toWireFirewallRule(input: Partial<FirewallRuleCreateInput>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...input };
+  const wire: Record<string, unknown> = {};
   if (input.action !== undefined) wire.type = input.action;
-  if (input.interface !== undefined) {
-    wire.floating = input.interface === 'floating';
-    wire.interface = input.interface === 'floating' ? [] : [input.interface];
-  }
+  if (input.interfaces !== undefined) wire.interface = input.interfaces;
+  if (input.floating !== undefined) wire.floating = input.floating;
   if (input.address_family !== undefined) wire.ipprotocol = input.address_family;
   if (input.protocol !== undefined) wire.protocol = input.protocol === 'any' ? null : input.protocol;
   if (input.source_type !== undefined || input.source_address !== undefined) {
-    wire.source = endpointToWire(input.source_type, input.source_address);
+    wire.source = endpointToWire('source', input.source_type, input.source_address);
   }
   if (input.destination_type !== undefined || input.destination_address !== undefined) {
-    wire.destination = endpointToWire(input.destination_type, input.destination_address);
+    wire.destination = endpointToWire('destination', input.destination_type, input.destination_address);
   }
   if (input.enabled !== undefined) wire.disabled = !input.enabled;
   if (input.description !== undefined) wire.descr = input.description;
   if (input.schedule !== undefined) wire.sched = input.schedule || null;
-  // The API rejects '' for ports; null means "any" (and clears a port on update).
-  for (const key of ['source_port', 'destination_port'] as const) {
-    if (wire[key] === '') wire[key] = null;
-  }
+  if (input.source_port !== undefined) wire.source_port = portToWire(input.source_port);
+  if (input.destination_port !== undefined) wire.destination_port = portToWire(input.destination_port);
   return wire;
 }
 
@@ -217,24 +226,25 @@ export async function createFirewallRule(
 }
 
 export async function updateFirewallRule(
-  id: number,
+  rule: FirewallRule,
   input: FirewallRuleUpdateInput,
 ): Promise<ApiResponse<FirewallRule>> {
-  return patch<ApiResponse<FirewallRule>>('/firewall/rule', { id, ...toWireFirewallRule(input) });
+  return patch<ApiResponse<FirewallRule>>('/firewall/rule', {
+    id: rule.id,
+    ...changedFields(toWireFirewallRule(rule), toWireFirewallRule(input)),
+  });
 }
 
 export async function deleteFirewallRule(id: number): Promise<ApiResponse<null>> {
   return del<ApiResponse<null>>('/firewall/rule', { params: { id } });
 }
 
-export async function reorderFirewallRules(
-  rules: FirewallRule[],
-): Promise<ApiResponse<FirewallRule[]>> {
-  return put<ApiResponse<FirewallRule[]>>('/firewall/rules', rules);
-}
-
-export async function bulkDeleteFirewallRules(ids: number[]): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/firewall/rules', { data: { ids } });
+/**
+ * Moves one rule to the position another one has in the full list (both are API ids). Never PUT the
+ * list for this: that replaces every rule on the appliance with what the page happens to show.
+ */
+export async function moveFirewallRule(id: number, placement: number): Promise<ApiResponse<FirewallRule>> {
+  return patch<ApiResponse<FirewallRule>>('/firewall/rule', { id, placement });
 }
 
 const strList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);

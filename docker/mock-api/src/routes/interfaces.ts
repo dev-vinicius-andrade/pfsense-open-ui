@@ -4,13 +4,6 @@ const router = Router();
 
 // --- Mock Data (copied from src/mocks/mockClient.ts) ---
 
-let interfaces = [
-  { id: 'wan', if: 'em0', descr: 'WAN', enable: true, ipv4_type: 'dhcp', ipv6_type: 'none', blockpriv: false, blockbogons: true, status: 'up' },
-  { id: 'lan', if: 'em1', descr: 'LAN', enable: true, ipv4_type: 'static', ipv4_address: '192.168.1.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'up' },
-  { id: 'opt1', if: 'em2', descr: 'DMZ', enable: true, ipv4_type: 'static', ipv4_address: '10.10.10.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: false, blockbogons: false, status: 'up' },
-  { id: 'opt2', if: 'em3', descr: 'IOT', enable: true, ipv4_type: 'static', ipv4_address: '172.16.0.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'down' },
-];
-
 const MOCK_LAGGS = [
   { id: 'lagg0', members: ['em0', 'em1'], proto: 'lacp', descr: 'WAN LAGG', lacptimeout: 'fast' },
   { id: 'lagg1', members: ['em2', 'em3'], proto: 'failover', descr: 'LAN Failover' },
@@ -31,39 +24,10 @@ let laggs = [...MOCK_LAGGS];
 let gres = [...MOCK_GRES];
 let groups = [...MOCK_GROUPS];
 
-// --- Interfaces ---
-
-router.get('/interfaces', (_req, res) => {
-  res.json({ status: 'ok', data: interfaces });
-});
-
-router.patch('/interface', (req, res) => {
-  const id = req.query.id as string;
-  const idx = interfaces.findIndex((i) => i.id === id);
-  if (idx === -1) {
-    res.status(404).json({ status: 'error', message: `Interface ${id} not found` });
-    return;
-  }
-  interfaces[idx] = { ...interfaces[idx], ...req.body };
-  res.json({ status: 'ok', data: interfaces[idx] });
-});
-
-router.delete('/interfaces', (req, res) => {
-  const id = req.query.id as string;
-  interfaces = interfaces.filter((i) => i.id !== id);
-  res.json({ status: 'ok', data: null });
-});
-
 // --- Available Interfaces ---
 
 router.get('/interface/available_interfaces', (_req, res) => {
   res.json({ status: 'ok', data: [] });
-});
-
-// --- Apply ---
-
-router.post('/interface/apply', (_req, res) => {
-  res.json({ status: 'ok', data: null });
 });
 
 // --- VLANs & bridges (array-index ids, like the real API) ---

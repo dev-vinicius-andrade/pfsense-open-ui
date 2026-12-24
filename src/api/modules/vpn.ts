@@ -1,5 +1,6 @@
 import { get, post, patch, del } from '@/api/client';
 import type { ApiResponse } from '@/api/types';
+import { changedFields } from '@/api/wireDiff';
 import { derivePublicKey } from '@/utils/wireguard';
 
 // --- Certificates ---
@@ -16,11 +17,15 @@ export interface Certificate {
 // --- OpenVPN ---
 
 export type OpenVpnMode = 'server_tls' | 'server_tls_user' | 'server_user' | 'p2p_tls';
-export type OpenVpnProtocol = 'udp4' | 'tcp4' | 'udp6' | 'tcp6';
+/** `udp` / `tcp` listen on every interface, IPv4 and IPv6; the API has no interface for them. */
+export type OpenVpnProtocol = 'udp4' | 'tcp4' | 'udp6' | 'tcp6' | 'udp' | 'tcp';
 export type OpenVpnCipher = 'AES-256-GCM' | 'AES-128-GCM' | 'AES-256-CBC' | 'AES-128-CBC' | 'CHACHA20-POLY1305';
 export type OpenVpnAuthDigest = 'SHA512' | 'SHA384' | 'SHA256' | 'SHA1' | 'MD5';
 
 export interface OpenVpnServer {
+  /** Position in the API's list: what PATCH and DELETE take. Not the same as `vpnid`. */
+  id: number;
+  /** Number pfSense gives the instance (1-based); only used to match its status. */
   vpnid: number;
   mode: OpenVpnMode;
   protocol: OpenVpnProtocol;
@@ -28,13 +33,15 @@ export interface OpenVpnServer {
   local_port: number;
   description: string;
   enabled: boolean;
+  /** Every cipher the instance offers; `cipher` is the first. */
+  data_ciphers: string[];
   cipher: OpenVpnCipher;
   auth_digest: OpenVpnAuthDigest;
   tlsauth_enable: boolean;
   certref: string;
   caref?: string;
   crlref?: string;
-  maxclients?: number;
+  maxclients?: number | null;
   topology?: 'subnet' | 'net30';
   server?: string;
   remote_network?: string;
@@ -55,7 +62,7 @@ export interface OpenVpnServerCreateInput {
   certref: string;
   caref?: string;
   crlref?: string;
-  maxclients?: number;
+  maxclients?: number | null;
   topology?: 'subnet' | 'net30';
   server?: string;
   remote_network?: string;
@@ -64,6 +71,8 @@ export interface OpenVpnServerCreateInput {
 export interface OpenVpnServerUpdateInput extends Partial<OpenVpnServerCreateInput> {}
 
 export interface OpenVpnClient {
+  /** Position in the API's list: what PATCH and DELETE take. Not the same as `vpnid`. */
+  id: number;
   vpnid: number;
   mode: OpenVpnMode;
   protocol: OpenVpnProtocol;
@@ -72,6 +81,8 @@ export interface OpenVpnClient {
   remote_port: number;
   description: string;
   enabled: boolean;
+  /** Every cipher the instance offers; `cipher` is the first. */
+  data_ciphers: string[];
   cipher: OpenVpnCipher;
   auth_digest: OpenVpnAuthDigest;
   tlsauth_enable: boolean;
@@ -189,16 +200,25 @@ export type IpsecDhGroup = '1' | '2' | '5' | '14' | '15' | '16' | '17' | '18' | 
 export type IpsecPhase2Mode = 'tunnel' | 'transport' | 'tunnel_ipv6' | 'transport_ipv6';
 export type IpsecPhase2Protocol = 'esp' | 'ah';
 
+export type IpsecNegotiationMode = 'main' | 'aggressive';
+
 export interface IpsecPhase1 {
+  /** Position in the API's list: what PATCH and DELETE take. Not the same as `ikeid`. */
+  id: number;
+  /** Number pfSense gives the tunnel (1-based); phase 2 entries and the status refer to it. */
   ikeid: number;
   iketype: 'auto' | 'ikev1' | 'ikev2';
-  protocol: 'inet' | 'inet6';
+  /** Only used by IKEv1 and auto. */
+  mode?: IpsecNegotiationMode;
+  protocol: 'inet' | 'inet6' | 'both';
   interface: string;
   remotegw: string;
   authentication_method: IpsecAuthMethod;
   encryption_algorithm: IpsecEncryption;
   hash_algorithm: IpsecHash;
   dhgroup: IpsecDhGroup;
+  /** The whole proposal list as stored; the three fields above are its first entry. */
+  encryption: Raw[];
   lifetime: number;
   pre_shared_key?: string;
   certref?: string;
@@ -214,7 +234,8 @@ export interface IpsecPhase1 {
 
 export interface IpsecPhase1CreateInput {
   iketype?: 'auto' | 'ikev1' | 'ikev2';
-  protocol?: 'inet' | 'inet6';
+  mode?: IpsecNegotiationMode;
+  protocol?: 'inet' | 'inet6' | 'both';
   interface: string;
   remotegw: string;
   authentication_method: IpsecAuthMethod;
@@ -298,21 +319,42 @@ function ipsecKeyLen(name: string): number {
   return name === 'aes' ? 256 : 128;
 }
 
+/**
+ * Puts an edited first proposal back into the stored list. The form edits only that one, so the
+ * others stay, and so do its key length and PRF unless the algorithm they belong to changed.
+ */
+function replaceFirstProposal(stored: Raw[], edited: Raw): Raw[] {
+  const [first = {}, ...others] = stored;
+  const sameAlgorithm = first.encryption_algorithm_name === edited.encryption_algorithm_name;
+  const sameHash = first.hash_algorithm === edited.hash_algorithm;
+  return [
+    {
+      ...edited,
+      encryption_algorithm_keylen: sameAlgorithm ? first.encryption_algorithm_keylen : edited.encryption_algorithm_keylen,
+      prf_algorithm: sameHash && first.prf_algorithm ? first.prf_algorithm : edited.prf_algorithm,
+    },
+    ...others,
+  ];
+}
+
 /** Real phase 1 lists its algorithms in `encryption[]`; the UI edits only the first entry. */
 export function normalizeIpsecPhase1(raw: Raw): IpsecPhase1 {
-  if ('remotegw' in raw) return raw as unknown as IpsecPhase1;
-  const enc = (Array.isArray(raw.encryption) ? raw.encryption[0] : undefined) as Raw | undefined;
+  const encryption = (Array.isArray(raw.encryption) ? raw.encryption : []) as Raw[];
+  const enc = encryption[0] as Raw | undefined;
   const auth = raw.authentication_method === 'cert' ? 'rsa_signature' : 'pre_shared_key';
   return {
-    ikeid: Number(raw.ikeid ?? raw.id ?? 0),
+    id: Number(raw.id),
+    ikeid: Number(raw.ikeid),
     iketype: (raw.iketype as IpsecPhase1['iketype']) ?? 'auto',
-    protocol: raw.protocol === 'inet6' ? 'inet6' : 'inet',
+    mode: raw.mode === 'main' || raw.mode === 'aggressive' ? raw.mode : undefined,
+    protocol: raw.protocol === 'inet6' || raw.protocol === 'both' ? raw.protocol : 'inet',
     interface: String(raw.interface ?? ''),
     remotegw: String(raw.remote_gateway ?? ''),
     authentication_method: auth,
     encryption_algorithm: (enc?.encryption_algorithm_name as IpsecEncryption) ?? 'aes',
     hash_algorithm: (enc?.hash_algorithm as IpsecHash) ?? 'sha256',
     dhgroup: String(enc?.dhgroup ?? '14') as IpsecDhGroup,
+    encryption,
     lifetime: Number(raw.lifetime ?? 28800),
     certref: optStr(raw.certref),
     caref: optStr(raw.caref),
@@ -327,15 +369,18 @@ export function normalizeIpsecPhase1(raw: Raw): IpsecPhase1 {
 export function toWireIpsecPhase1(input: Partial<IpsecPhase1CreateInput>): Raw {
   const wire: Raw = {};
   if (input.iketype !== undefined) wire.iketype = input.iketype;
+  // `mode` does not exist for IKEv2 and is required for the other two.
+  if (input.iketype === 'ikev1' || input.iketype === 'auto') wire.mode = input.mode ?? 'main';
   if (input.protocol !== undefined) wire.protocol = input.protocol;
   if (input.interface !== undefined) wire.interface = input.interface;
   if (input.remotegw !== undefined) wire.remote_gateway = input.remotegw;
   if (input.authentication_method !== undefined) {
     wire.authentication_method = input.authentication_method === 'pre_shared_key' ? 'pre_shared_key' : 'cert';
   }
-  if (input.pre_shared_key !== undefined) wire.pre_shared_key = input.pre_shared_key;
-  if (input.certref !== undefined) wire.certref = input.certref;
-  if (input.caref !== undefined) wire.caref = input.caref;
+  // The API never returns the key and refuses an empty one: blank means "keep the current key".
+  if (input.pre_shared_key) wire.pre_shared_key = input.pre_shared_key;
+  if (input.certref) wire.certref = input.certref;
+  if (input.caref) wire.caref = input.caref;
   if (input.lifetime !== undefined) wire.lifetime = input.lifetime;
   if (input.description !== undefined) wire.descr = input.description;
   if (input.enabled !== undefined) wire.disabled = !input.enabled;
@@ -365,7 +410,6 @@ const splitNet = (v: string | undefined): { address?: string; netbits?: number }
 };
 
 export function normalizeIpsecPhase2(raw: Raw): IpsecPhase2 {
-  if ('uniqid' in raw && 'encryption_algorithm' in raw) return raw as unknown as IpsecPhase2;
   const enc = (Array.isArray(raw.encryption_algorithm_option) ? raw.encryption_algorithm_option[0] : undefined) as Raw | undefined;
   const hash = asList(raw.hash_algorithm_option)[0] ?? 'hmac_sha256';
   const modeMap: Record<string, IpsecPhase2Mode> = { tunnel: 'tunnel', tunnel6: 'tunnel_ipv6', transport: 'transport', vti: 'tunnel' };
@@ -418,28 +462,28 @@ export function toWireIpsecPhase2(input: Partial<IpsecPhase2CreateInput>): Raw {
   return wire;
 }
 
-const OVPN_PROTO_WIRE: Record<string, string> = { udp4: 'UDP4', tcp4: 'TCP4', udp6: 'UDP6', tcp6: 'TCP6' };
-
 function normalizeOpenVpnCommon(raw: Raw) {
   const ciphers = asList(raw.data_ciphers);
   const proto = String(raw.protocol ?? 'UDP4').toLowerCase();
   return {
-    vpnid: Number(raw.vpnid ?? raw.id ?? 0),
+    id: Number(raw.id),
+    vpnid: Number(raw.vpnid),
     mode: (raw.mode as OpenVpnMode) ?? 'server_tls',
-    protocol: (['udp4', 'tcp4', 'udp6', 'tcp6'].includes(proto) ? proto : proto === 'tcp' ? 'tcp4' : 'udp4') as OpenVpnProtocol,
+    protocol: proto as OpenVpnProtocol,
     interface: String(raw.interface ?? ''),
     description: String(raw.description ?? ''),
     enabled: !raw.disable,
+    data_ciphers: ciphers,
     cipher: (ciphers[0] ?? raw.data_ciphers_fallback ?? 'AES-256-GCM') as OpenVpnCipher,
     auth_digest: String(raw.digest ?? 'SHA256') as OpenVpnAuthDigest,
-    tlsauth_enable: Boolean(raw.tls),
+    // `tls` (the key) is never returned; `use_tls` says whether there is one.
+    tlsauth_enable: Boolean(raw.use_tls),
     certref: String(raw.certref ?? ''),
     caref: optStr(raw.caref),
   };
 }
 
 export function normalizeOpenVpnServer(raw: Raw): OpenVpnServer {
-  if ('enabled' in raw && 'cipher' in raw) return raw as unknown as OpenVpnServer;
   return {
     ...normalizeOpenVpnCommon(raw),
     local_port: Number(raw.local_port ?? 1194),
@@ -451,7 +495,6 @@ export function normalizeOpenVpnServer(raw: Raw): OpenVpnServer {
 }
 
 export function normalizeOpenVpnClient(raw: Raw): OpenVpnClient {
-  if ('enabled' in raw && 'cipher' in raw) return raw as unknown as OpenVpnClient;
   return {
     ...normalizeOpenVpnCommon(raw),
     remote_addr: String(raw.server_addr ?? ''),
@@ -462,8 +505,8 @@ export function normalizeOpenVpnClient(raw: Raw): OpenVpnClient {
 function toWireOpenVpnCommon(input: Raw): Raw {
   const wire: Raw = {};
   if (input.mode !== undefined) wire.mode = input.mode;
-  if (input.protocol !== undefined) wire.protocol = OVPN_PROTO_WIRE[String(input.protocol)] ?? String(input.protocol).toUpperCase();
-  if (input.interface !== undefined) wire.interface = input.interface;
+  if (input.protocol !== undefined) wire.protocol = String(input.protocol).toUpperCase();
+  if (input.interface) wire.interface = input.interface;
   if (input.description !== undefined) wire.description = input.description;
   if (input.enabled !== undefined) wire.disable = !input.enabled;
   if (input.cipher !== undefined) {
@@ -473,6 +516,11 @@ function toWireOpenVpnCommon(input: Raw): Raw {
   if (input.auth_digest !== undefined) wire.digest = input.auth_digest;
   if (input.certref !== undefined) wire.certref = input.certref;
   if (input.caref !== undefined) wire.caref = input.caref;
+  if (input.tlsauth_enable !== undefined) {
+    wire.use_tls = input.tlsauth_enable;
+    // The API makes a key when none is sent. Only sent with the switch, so `tls-crypt` setups are left alone.
+    if (input.tlsauth_enable) wire.tls_type = 'auth';
+  }
   return wire;
 }
 
@@ -603,12 +651,30 @@ export const vpnQueryKeys = {
   ipsecPhase2: (id: number) => ['vpn', 'ipsec', 'phase2', id] as const,
   ipsecSaStatus: ['vpn', 'ipsec', 'sa-status'] as const,
   certificates: ['system', 'certificates'] as const,
+  certificateAuthorities: ['system', 'certificate-authorities'] as const,
 };
 
 // --- Certificate API ---
 
 export async function fetchCertificates(): Promise<ApiResponse<Certificate[]>> {
   return get<ApiResponse<Certificate[]>>('/system/certificates');
+}
+
+export type CertificateAuthority = Pick<Certificate, 'refid' | 'descr'>;
+
+export async function fetchCertificateAuthorities(): Promise<ApiResponse<CertificateAuthority[]>> {
+  return get<ApiResponse<CertificateAuthority[]>>('/system/certificate_authorities');
+}
+
+/** What an edit changes on the wire. The cipher the form shows is the first of a list; the rest of it stays. */
+function openVpnChanges(stored: { data_ciphers: string[] }, before: Raw, after: Raw): Raw {
+  const changes = changedFields(before, after);
+  if (changes.data_ciphers) {
+    changes.data_ciphers = [...new Set([...(changes.data_ciphers as string[]), ...stored.data_ciphers.slice(1)])];
+  }
+  // The form has no input for the fallback cipher; it only gets a value on create.
+  delete changes.data_ciphers_fallback;
+  return changes;
 }
 
 // --- OpenVPN Server API ---
@@ -635,10 +701,13 @@ export async function createOpenVpnServer(
 }
 
 export async function updateOpenVpnServer(
-  id: number,
+  server: OpenVpnServer,
   input: OpenVpnServerUpdateInput,
 ): Promise<ApiResponse<OpenVpnServer>> {
-  return patch<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', { id, ...toWireOpenVpnServer(input) });
+  return patch<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', {
+    id: server.id,
+    ...openVpnChanges(server, toWireOpenVpnServer(server), toWireOpenVpnServer(input)),
+  });
 }
 
 export async function deleteOpenVpnServer(id: number): Promise<ApiResponse<null>> {
@@ -664,10 +733,13 @@ export async function createOpenVpnClient(
 }
 
 export async function updateOpenVpnClient(
-  id: number,
+  client: OpenVpnClient,
   input: OpenVpnClientUpdateInput,
 ): Promise<ApiResponse<OpenVpnClient>> {
-  return patch<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', { id, ...toWireOpenVpnClient(input) });
+  return patch<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', {
+    id: client.id,
+    ...openVpnChanges(client, toWireOpenVpnClient(client), toWireOpenVpnClient(input)),
+  });
 }
 
 export async function deleteOpenVpnClient(id: number): Promise<ApiResponse<null>> {
@@ -779,10 +851,14 @@ export async function createIpsecPhase1(
 }
 
 export async function updateIpsecPhase1(
-  id: number,
+  phase1: IpsecPhase1,
   input: IpsecPhase1UpdateInput,
 ): Promise<ApiResponse<IpsecPhase1>> {
-  return patch<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', { id, ...toWireIpsecPhase1(input) });
+  const changes = changedFields(toWireIpsecPhase1(phase1), toWireIpsecPhase1(input));
+  if (changes.encryption) {
+    changes.encryption = replaceFirstProposal(phase1.encryption, (changes.encryption as Raw[])[0]);
+  }
+  return patch<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', { id: phase1.id, ...changes });
 }
 
 export async function deleteIpsecPhase1(id: number): Promise<ApiResponse<null>> {

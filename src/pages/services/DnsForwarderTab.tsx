@@ -198,8 +198,8 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
   });
 
   const updateOverrideMutation = useMutation({
-    mutationFn: ({ id, input }: { id: number; input: Partial<DnsForwarderHostOverrideCreateInput> }) =>
-      updateDnsForwarderHostOverride(id, input),
+    mutationFn: ({ override, input }: { override: DnsForwarderHostOverride; input: DnsForwarderHostOverrideCreateInput }) =>
+      updateDnsForwarderHostOverride(override, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dnsForwarderHostOverrides });
       setOverrideDialogOpen(false);
@@ -210,10 +210,11 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
 
   const deleteOverrideMutation = useMutation({
     mutationFn: deleteDnsForwarderHostOverride,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dnsForwarderHostOverrides });
-      setDeleteTarget(null);
+    onSuccess: async () => {
       setHasPendingChanges(true);
+      // Ids are positions: keep the list out of reach until it is reloaded.
+      await queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dnsForwarderHostOverrides });
+      setDeleteTarget(null);
     },
   });
 
@@ -231,7 +232,7 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
   const handleOverrideSubmit = useCallback(
     (formData: DnsForwarderHostOverrideCreateInput) => {
       if (editingOverride) {
-        updateOverrideMutation.mutate({ id: editingOverride.id, input: formData });
+        updateOverrideMutation.mutate({ override: editingOverride, input: formData });
       } else {
         createOverrideMutation.mutate(formData);
       }
@@ -441,7 +442,7 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
-          if (deleteTarget) deleteOverrideMutation.mutate(deleteTarget.id);
+          if (deleteTarget && !deleteOverrideMutation.isPending) deleteOverrideMutation.mutate(deleteTarget.id);
         }}
         onCancel={() => setDeleteTarget(null)}
       />

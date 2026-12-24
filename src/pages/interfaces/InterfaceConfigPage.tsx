@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useForm, useWatch, Controller } from 'react-hook-form';
@@ -25,18 +25,15 @@ import {
 } from '@mui/material';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
-import { fetchInterfaces, updateInterface } from '@/api/modules/interfaces';
-import type { Ipv4ConfigType, Ipv6ConfigType } from '@/api/modules/interfaces';
+import { fetchInterfaces, fetchInterfacesPending, isPppInterface, updateInterface } from '@/api/modules/interfaces';
+import type { Ipv6ConfigType } from '@/api/modules/interfaces';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import { getErrorMessage } from '@/utils/errorMessage';
 
-const ipv4ConfigTypes: { value: Ipv4ConfigType; label: string }[] = [
+const ipv4ConfigTypes = [
   { value: 'none', label: 'None' },
   { value: 'static', label: 'Static IPv4' },
   { value: 'dhcp', label: 'DHCP' },
-  { value: 'pppoe', label: 'PPPoE' },
-  { value: 'pptp', label: 'PPTP' },
-  { value: 'l2tp', label: 'L2TP' },
 ];
 
 const ipv6ConfigTypes: { value: Ipv6ConfigType; label: string }[] = [
@@ -44,6 +41,7 @@ const ipv6ConfigTypes: { value: Ipv6ConfigType; label: string }[] = [
   { value: 'static', label: 'Static IPv6' },
   { value: 'slaac', label: 'SLAAC' },
   { value: 'dhcp6', label: 'DHCP6' },
+  { value: '6rd', label: '6rd Tunnel' },
   { value: '6to4', label: '6to4 Tunnel' },
   { value: 'track6', label: 'Track Interface' },
 ];
@@ -51,23 +49,26 @@ const ipv6ConfigTypes: { value: Ipv6ConfigType; label: string }[] = [
 const formSchema = z.object({
   descr: z.string().min(1, 'Description is required'),
   enable: z.boolean(),
-  ipv4_type: z.enum(['none', 'static', 'dhcp', 'pppoe', 'pptp', 'l2tp']),
+  ipv4_type: z.enum(['none', 'static', 'dhcp']),
   ipv4_address: z.string().optional(),
   ipv4_subnet: z.number().int().min(0).max(32).optional(),
   ipv4_gateway: z.string().optional(),
-  pppoe_username: z.string().optional(),
-  pppoe_password: z.string().optional(),
-  pppoe_service: z.string().optional(),
-  ipv6_type: z.enum(['none', 'static', 'slaac', 'dhcp6', '6to4', 'track6']),
+  ipv6_type: z.enum(['none', 'static', 'slaac', 'dhcp6', '6rd', '6to4', 'track6']),
   ipv6_address: z.string().optional(),
   ipv6_subnet: z.number().int().min(0).max(128).optional(),
   ipv6_gateway: z.string().optional(),
+  track6_interface: z.string().optional(),
+  track6_prefix_id_hex: z.string().regex(/^[0-9a-fA-F]*$/, 'Enter a hexadecimal number').optional(),
   mtu: z.number().int().positive().optional(),
   mss: z.number().int().positive().optional(),
   speed_duplex: z.string().optional(),
-  macaddr: z.string().optional(),
+  spoofmac: z.string().optional(),
   blockpriv: z.boolean(),
   blockbogons: z.boolean(),
+}).superRefine((data, ctx) => {
+  if (data.ipv6_type === 'track6' && !data.track6_interface) {
+    ctx.addIssue({ code: 'custom', message: 'Choose the interface to track', path: ['track6_interface'] });
+  }
 });
 
 type FormValues = z.infer<typeof formSchema>;
@@ -77,12 +78,17 @@ export function InterfaceConfigPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
-  const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const isNew = id === 'new';
 
   const { data: interfaces, isLoading, error } = useQuery({
     queryKey: ['interfaces'],
     queryFn: fetchInterfaces,
+  });
+
+  // Under the `interfaces` key, so saving and applying ask for this again.
+  const { data: hasPendingChanges = false } = useQuery({
+    queryKey: ['interfaces', 'pending'],
+    queryFn: fetchInterfacesPending,
   });
 
   const existingInterface = interfaces?.find((i) => i.id === id);
@@ -104,7 +110,7 @@ export function InterfaceConfigPage() {
       reset({
         descr: existingInterface.descr || '',
         enable: existingInterface.enable,
-        ipv4_type: existingInterface.ipv4_type,
+        ipv4_type: isPppInterface(existingInterface) ? 'none' : (existingInterface.ipv4_type as FormValues['ipv4_type']),
         ipv4_address: existingInterface.ipv4_address,
         ipv4_subnet: existingInterface.ipv4_subnet,
         ipv4_gateway: existingInterface.ipv4_gateway,
@@ -112,10 +118,12 @@ export function InterfaceConfigPage() {
         ipv6_address: existingInterface.ipv6_address,
         ipv6_subnet: existingInterface.ipv6_subnet,
         ipv6_gateway: existingInterface.ipv6_gateway,
+        track6_interface: existingInterface.track6_interface,
+        track6_prefix_id_hex: existingInterface.track6_prefix_id_hex,
         mtu: existingInterface.mtu,
         mss: existingInterface.mss,
         speed_duplex: existingInterface.speed_duplex,
-        macaddr: existingInterface.macaddr,
+        spoofmac: existingInterface.spoofmac,
         blockpriv: existingInterface.blockpriv,
         blockbogons: existingInterface.blockbogons,
       });
@@ -132,14 +140,13 @@ export function InterfaceConfigPage() {
 
   const saveMutation = useMutation({
     mutationFn: (data: FormValues) => {
-      if (!id || isNew) {
+      if (!existingInterface) {
         throw new Error('Creating new interfaces is not yet supported');
       }
-      return updateInterface(id, data);
+      return updateInterface(existingInterface, data);
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['interfaces'] });
-      setHasPendingChanges(true);
       enqueueSnackbar('Interface configuration saved', { variant: 'success' });
     },
     onError: (error: unknown) => {
@@ -183,6 +190,30 @@ export function InterfaceConfigPage() {
       </Box>
     );
   }
+
+  if (existingInterface && isPppInterface(existingInterface)) {
+    return (
+      <Box>
+        <PageHeader
+          title={`Edit Interface: ${existingInterface.descr || id}`}
+          actions={
+            <Button variant="outlined" onClick={() => navigate('/interfaces')}>
+              Cancel
+            </Button>
+          }
+        />
+        <Alert severity="info">
+          This is a {existingInterface.ipv4_type === 'pppoe' ? 'PPPoE' : existingInterface.ipv4_type.toUpperCase()} interface.
+          The pfSense REST API cannot edit it, and saving it from here could remove its login settings. Change it in the
+          pfSense web interface.
+        </Alert>
+      </Box>
+    );
+  }
+
+  // The form has no 6rd settings, so 6rd can be kept but not chosen.
+  const ipv6Options = ipv6ConfigTypes.filter((t) => t.value !== '6rd' || existingInterface?.ipv6_type === '6rd');
+  const trackable = (interfaces ?? []).filter((i) => i.id !== id && i.ipv6_type !== 'none');
 
   return (
     <Box>
@@ -307,38 +338,6 @@ export function InterfaceConfigPage() {
                 </>
               )}
 
-              {ipv4Type === 'pppoe' && (
-                <>
-                  <Controller
-                    name="pppoe_username"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField {...field} label="PPPoE Username" fullWidth required />
-                    )}
-                  />
-                  <Controller
-                    name="pppoe_password"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField
-                        {...field}
-                        label="PPPoE Password"
-                        type="password"
-                        fullWidth
-                        required
-                      />
-                    )}
-                  />
-                  <Controller
-                    name="pppoe_service"
-                    control={control}
-                    render={({ field }) => (
-                      <TextField {...field} label="Service Name" fullWidth />
-                    )}
-                  />
-                </>
-              )}
-
               <Divider />
 
               <Typography variant="h6">IPv6 Configuration</Typography>
@@ -350,7 +349,7 @@ export function InterfaceConfigPage() {
                   <FormControl fullWidth>
                     <InputLabel>IPv6 Configuration Type</InputLabel>
                     <Select {...field} label="IPv6 Configuration Type">
-                      {ipv6ConfigTypes.map((t) => (
+                      {ipv6Options.map((t) => (
                         <MenuItem key={t.value} value={t.value}>
                           {t.label}
                         </MenuItem>
@@ -393,6 +392,47 @@ export function InterfaceConfigPage() {
                     control={control}
                     render={({ field }) => (
                       <TextField {...field} label="IPv6 Gateway" fullWidth />
+                    )}
+                  />
+                </>
+              )}
+
+              {ipv6Type === 'track6' && (
+                <>
+                  <Controller
+                    name="track6_interface"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <TextField
+                        {...field}
+                        value={trackable.some((i) => i.id === field.value) ? field.value : ''}
+                        select
+                        label="Track IPv6 Interface"
+                        fullWidth
+                        error={!!fieldState.error}
+                        helperText={fieldState.error?.message}
+                      >
+                        {trackable.map((i) => (
+                          <MenuItem key={i.id} value={i.id}>
+                            {i.descr || i.id}
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                    )}
+                  />
+                  <Controller
+                    name="track6_prefix_id_hex"
+                    control={control}
+                    render={({ field, fieldState }) => (
+                      <TextField
+                        {...field}
+                        value={field.value ?? ''}
+                        label="IPv6 Prefix ID (hexadecimal)"
+                        placeholder="0"
+                        fullWidth
+                        error={!!fieldState.error}
+                        helperText={fieldState.error?.message}
+                      />
                     )}
                   />
                 </>
@@ -449,7 +489,7 @@ export function InterfaceConfigPage() {
               />
 
               <Controller
-                name="macaddr"
+                name="spoofmac"
                 control={control}
                 render={({ field }) => (
                   <TextField {...field} label="MAC Address Override" fullWidth placeholder="XX:XX:XX:XX:XX:XX" />

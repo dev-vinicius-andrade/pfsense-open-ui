@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -19,42 +19,28 @@ import {
  Alert,
 } from '@mui/material';
 import {
+ NAT_PROTOCOLS,
  createPortForward,
  updatePortForward,
  type PortForward,
 } from '@/api/modules/nat';
-
-const portRangeSchema = z.string().refine(
- (val) => {
- if (!val) return true;
- const knownPorts = /^(http|https|ftp|ssh|telnet|smtp|dns|pop3|imap|ntp|snmp)$/i;
- if (knownPorts.test(val)) return true;
- if (/^\d+$/.test(val)) {
- const n = parseInt(val, 10);
- return n >= 1 && n <= 65535;
- }
- const rangeMatch = val.match(/^(\d+)-(\d+)$/);
- if (rangeMatch) {
- const start = parseInt(rangeMatch[1], 10);
- const end = parseInt(rangeMatch[2], 10);
- return start >= 1 && start <= 65535 && end >= 1 && end <= 65535 && start <= end;
- }
- return false;
- },
- { message: 'Enter a valid port (1-65535), range (e.g. 8080-8090), or service name' },
-);
+import { hasPorts } from '@/utils/ports';
+import { portSchema, singlePortSchema } from './portSchema';
 
 const portForwardSchema = z.object({
  disabled: z.boolean(),
  interface: z.string().min(1, 'Interface is required'),
- protocol: z.enum(['tcp', 'udp', 'tcp/udp']),
+ protocol: z.enum(NAT_PROTOCOLS),
  source: z.string(),
- sourceport: z.string(),
+ sourceport: portSchema,
  destination: z.string().min(1, 'Destination is required'),
- destport: portRangeSchema,
+ destport: portSchema,
  target: z.string().min(1, 'Redirect target IP is required'),
- local_port: portRangeSchema,
+ local_port: singlePortSchema,
  descr: z.string(),
+}).refine((data) => !hasPorts(data.protocol) || data.local_port.trim() !== '', {
+ path: ['local_port'],
+ message: 'Redirect target port is required',
 });
 
 type PortForwardFormData = z.infer<typeof portForwardSchema>;
@@ -67,7 +53,6 @@ interface PortForwardFormDialogProps {
  onSaved: () => void;
 }
 
-const PROTOCOLS = ['tcp', 'udp', 'tcp/udp'] as const;
 const INTERFACES = ['wan', 'lan', 'opt1', 'opt2', 'opt3'] as const;
 
 export function PortForwardFormDialog({
@@ -102,7 +87,7 @@ export function PortForwardFormDialog({
  form.reset({
  disabled: initialValues.disabled,
  interface: initialValues.interface,
- protocol: initialValues.protocol as 'tcp' | 'udp' | 'tcp/udp',
+ protocol: initialValues.protocol,
  source: initialValues.source ?? '',
  sourceport: initialValues.sourceport ?? '',
  destination: initialValues.destination,
@@ -128,6 +113,8 @@ export function PortForwardFormDialog({
  }
  }, [open, initialValues, form]);
 
+ const showPorts = hasPorts(useWatch({ control: form.control, name: 'protocol' }));
+
  const createMutation = useMutation({
  mutationFn: (data: Partial<PortForward>) => createPortForward(data),
  onSuccess: () => {
@@ -138,8 +125,8 @@ export function PortForwardFormDialog({
  });
 
  const updateMutation = useMutation({
- mutationFn: ({ id, ...data }: Partial<PortForward> & { id: number }) =>
- updatePortForward(id, data),
+ mutationFn: ({ rule, data }: { rule: PortForward; data: Partial<PortForward> }) =>
+ updatePortForward(rule, data),
  onSuccess: () => {
  void queryClient.invalidateQueries({ queryKey: queryKeyToInvalidate });
  onSaved();
@@ -151,8 +138,8 @@ export function PortForwardFormDialog({
  const submitError = createMutation.error ?? updateMutation.error;
 
  const handleSubmit = form.handleSubmit((data) => {
- if (isEdit && initialValues?.id !== undefined) {
- updateMutation.mutate({ id: initialValues.id, ...data });
+ if (initialValues) {
+ updateMutation.mutate({ rule: initialValues, data });
  } else {
  createMutation.mutate(data);
  }
@@ -213,7 +200,7 @@ export function PortForwardFormDialog({
  <FormControl fullWidth>
  <InputLabel>Protocol</InputLabel>
  <Select {...field} label="Protocol">
- {PROTOCOLS.map((proto) => (
+ {NAT_PROTOCOLS.map((proto) => (
  <MenuItem key={proto} value={proto}>
  {proto.toUpperCase()}
  </MenuItem>
@@ -237,6 +224,7 @@ export function PortForwardFormDialog({
  )}
  />
 
+ {showPorts && (
  <Controller
  name="sourceport"
  control={form.control}
@@ -244,13 +232,14 @@ export function PortForwardFormDialog({
  <TextField
  {...field}
  label="Source Port"
- placeholder="e.g. 8080 or 8080-8090"
+ placeholder="e.g. 8080 or 8080:8090"
  fullWidth
  error={!!fieldState.error}
  helperText={fieldState.error?.message || 'Optional'}
  />
  )}
  />
+ )}
 
  <Controller
  name="destination"
@@ -267,6 +256,7 @@ export function PortForwardFormDialog({
  )}
  />
 
+ {showPorts && (
  <Controller
  name="destport"
  control={form.control}
@@ -274,13 +264,14 @@ export function PortForwardFormDialog({
  <TextField
  {...field}
  label="Destination Port"
- placeholder="e.g. 80 or 8080-8090"
+ placeholder="e.g. 80 or 8080:8090"
  fullWidth
  error={!!fieldState.error}
  helperText={fieldState.error?.message}
  />
  )}
  />
+ )}
 
  <Controller
  name="target"
@@ -297,6 +288,7 @@ export function PortForwardFormDialog({
  )}
  />
 
+ {showPorts && (
  <Controller
  name="local_port"
  control={form.control}
@@ -304,13 +296,14 @@ export function PortForwardFormDialog({
  <TextField
  {...field}
  label="Redirect Target Port"
- placeholder="e.g. 80 or 8080-8090"
+ placeholder="e.g. 80"
  fullWidth
  error={!!fieldState.error}
- helperText={fieldState.error?.message}
+ helperText={fieldState.error?.message || 'For a range, the first port'}
  />
  )}
  />
+ )}
 
  <Controller
  name="descr"

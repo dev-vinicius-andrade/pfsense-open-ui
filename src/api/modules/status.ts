@@ -74,17 +74,27 @@ export interface Gateway {
   description: string;
 }
 
-/** Real API: `delay`/`srcip`/`monitorip`/`substatus`; mock API: `latency`/`address`/`monitor`. */
+/**
+ * pfSense reports only `online` or `down`; trouble on a gateway that still answers is in `substatus`
+ * (`delay`, `loss`, `highdelay`, `highloss`). Every view of a gateway must go through this.
+ */
+export function gatewayHealth(raw: Record<string, unknown>): Gateway['status'] {
+  const substatus = String(raw.substatus ?? '');
+  if (raw.status === 'down' || raw.status === 'offline' || substatus === 'force_down') return 'offline';
+  if (raw.status !== 'online') return 'unknown';
+  return substatus && substatus !== 'none' ? 'warning' : 'online';
+}
+
+/** API: `srcip`, `monitorip`, `delay` (ms), `loss` (%), `status`, `substatus`. */
 export function normalizeGateway(raw: Record<string, unknown>): Gateway {
-  const status = String(raw.status ?? 'unknown');
   return {
     name: String(raw.name ?? ''),
-    address: String(raw.address ?? raw.srcip ?? ''),
-    status: (['online', 'offline', 'warning'].includes(status) ? status : 'unknown') as Gateway['status'],
-    latency: Number(raw.latency ?? raw.delay ?? 0),
+    address: String(raw.srcip ?? ''),
+    status: gatewayHealth(raw),
+    latency: Number(raw.delay ?? 0),
     loss: Number(raw.loss ?? 0),
-    monitor: String(raw.monitor ?? raw.monitorip ?? ''),
-    description: String(raw.description ?? raw.descr ?? raw.name ?? ''),
+    monitor: String(raw.monitorip ?? ''),
+    description: String(raw.name ?? ''),
   };
 }
 

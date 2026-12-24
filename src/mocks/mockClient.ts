@@ -11,24 +11,18 @@
 
 import {
   MOCK_SYSTEM_STATUS,
-  MOCK_GATEWAYS,
-  MOCK_INTERFACES,
   MOCK_SERVICES,
-  MOCK_FIREWALL_RULES,
-  MOCK_NAT_PORT_FORWARDS,
-  MOCK_NAT_OUTBOUND_MAPPINGS,
-  MOCK_NAT_ONE_TO_ONE_MAPPINGS,
-  MOCK_DHCP_LEASES,
   MOCK_ARP_ENTRIES,
   MOCK_USERS,
   MOCK_LOGS,
   MOCK_STATE_TABLE_SIZE,
-  MOCK_ALIASES,
   MOCK_SCHEDULES,
   MOCK_FIREWALL_ADVANCED_SETTINGS,
 } from './mockData';
+import { createRestStore } from './restStore';
+import { REST_SEED, SEED_ALIASES, SEED_DHCP_LEASES, SEED_GATEWAY_STATUS, SEED_INTERFACE_STATUS } from './restSeed';
 
-const delay = (ms = 200) => new Promise((resolve) => setTimeout(resolve, ms));
+const delay = (ms = import.meta.env.MODE === 'test' ? 0 : 200) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type MockResponse = any;
@@ -38,7 +32,7 @@ const ok = <T>(data: T): MockResponse => ({ status: 'ok', data });
 
 // Session-local copies so alias/schedule create/edit/delete work in the demo.
 type Row = Record<string, unknown> & { id: number };
-const aliases: Row[] = structuredClone(MOCK_ALIASES) as unknown as Row[];
+const aliases: Row[] = structuredClone(SEED_ALIASES) as unknown as Row[];
 const schedules: Row[] = structuredClone(MOCK_SCHEDULES) as unknown as Row[];
 const reindex = (list: Row[]) => list.forEach((r, i) => { r.id = i; });
 const indexRanges = (sched: Row) => {
@@ -47,6 +41,19 @@ const indexRanges = (sched: Row) => {
 };
 
 type Body = Record<string, unknown> | undefined;
+
+/** Lists the UI can change, with the validation of the real API (see `restStore.ts`). */
+export const demoStore = createRestStore({ aliasNames: () => aliases.map((a) => String(a.name)) });
+for (const [path, rows] of Object.entries(REST_SEED)) demoStore.seed(path, rows);
+
+/** Rejected demo requests look like an Axios error, so pages show the API's message. */
+class DemoApiError extends Error {
+  readonly response: { status: number; data: { code: number; status: string; message: string } };
+  constructor(status: number, message: string) {
+    super(`Request failed with status code ${status}`);
+    this.response = { status, data: { code: status, status: 'error', message } };
+  }
+}
 
 /** Stateful handlers for the alias/schedule write endpoints (real REST API v2 shapes). */
 const MUTATIONS: Record<string, (body: Body) => MockResponse> = {
@@ -104,33 +111,16 @@ const MUTATIONS: Record<string, (body: Body) => MockResponse> = {
 const ROUTES: Record<string, () => MockResponse> = {
   // Status endpoints
   'GET /api/v2/status/system': () => ok(MOCK_SYSTEM_STATUS),
-  'GET /api/v2/status/gateways': () => ok(MOCK_GATEWAYS),
-  'GET /api/v2/status/interfaces': () => ok(MOCK_INTERFACES),
+  'GET /api/v2/status/gateways': () => ok(SEED_GATEWAY_STATUS),
+  'GET /api/v2/status/interfaces': () => ok(SEED_INTERFACE_STATUS),
   'GET /api/v2/status/services': () => ok(MOCK_SERVICES),
   'GET /api/v2/system/version': () => ok({ version: MOCK_SYSTEM_STATUS.version, platform: MOCK_SYSTEM_STATUS.platform, build_date: '2024-11-01', branch: 'RELENG_2_9_0' }),
   'GET /api/v2/firewall/states/size': () => ok(MOCK_STATE_TABLE_SIZE),
   // Firewall
-  'GET /api/v2/firewall/rules': () => ok(MOCK_FIREWALL_RULES),
-  'GET /api/v2/firewall/nat/port_forwards': () => ok(MOCK_NAT_PORT_FORWARDS),
-  'GET /api/v2/firewall/nat/outbound/mappings': () => ok(MOCK_NAT_OUTBOUND_MAPPINGS),
-  'GET /api/v2/firewall/nat/one_to_one/mappings': () => ok(MOCK_NAT_ONE_TO_ONE_MAPPINGS),
   'GET /api/v2/firewall/aliases': () => ok(aliases),
   'GET /api/v2/firewall/schedules': () => ok(schedules),
   'GET /api/v2/firewall/advanced_settings': () => ok(MOCK_FIREWALL_ADVANCED_SETTINGS),
-  'GET /api/v2/firewall/states': () => ok([]),
-  'GET /api/v2/firewall/virtual_ips': () => ok([
-    { id: 0, mode: 'carp', interface: 'wan', type: 'single', subnet: '198.51.100.10', subnet_bits: 32, descr: 'WAN CARP VIP', noexpand: false },
-    { id: 1, mode: 'ipalias', interface: 'lan', type: 'single', subnet: '192.168.1.100', subnet_bits: 32, descr: 'LAN IP Alias', noexpand: false },
-    { id: 2, mode: 'proxyarp', interface: 'opt1', type: 'network', subnet: '10.10.10.0', subnet_bits: 24, descr: 'DMZ Proxy ARP Range', noexpand: true },
-  ]),
-  'GET /api/v2/firewall/nat/outbound/mode': () => ok({ mode: 'automatic' }),
   // Interfaces
-  'GET /api/v2/interfaces': () => ok([
-    { id: 'wan', if: 'em0', descr: 'WAN', enable: true, ipv4_type: 'dhcp', ipv6_type: 'none', blockpriv: false, blockbogons: true, status: 'up' },
-    { id: 'lan', if: 'em1', descr: 'LAN', enable: true, ipv4_type: 'static', ipv4_address: '192.168.1.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'up' },
-    { id: 'opt1', if: 'em2', descr: 'DMZ', enable: true, ipv4_type: 'static', ipv4_address: '10.10.10.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: false, blockbogons: false, status: 'up' },
-    { id: 'opt2', if: 'em3', descr: 'IOT', enable: true, ipv4_type: 'static', ipv4_address: '172.16.0.1', ipv4_subnet: 24, ipv6_type: 'none', blockpriv: true, blockbogons: false, status: 'down' },
-  ]),
   'GET /api/v2/interface/available_interfaces': () => ok([]),
   'GET /api/v2/interface/vlans': () => ok([
     { id: '0', if: 'em1', tag: 10, pcp: 0, descr: 'Servers' },
@@ -152,8 +142,6 @@ const ROUTES: Record<string, () => MockResponse> = {
     { id: 'grp1', name: 'LANGROUP', members: ['lan', 'opt2'], descr: 'LAN Interfaces Group' },
   ]),
   // VPN
-  'GET /api/v2/vpn/openvpn/servers': () => ok([]),
-  'GET /api/v2/vpn/openvpn/clients': () => ok([]),
   // Real pfSense REST API v2 shapes (normalized by api/modules/vpn.ts); the private key is a throwaway sample.
   'GET /api/v2/vpn/wireguard/tunnels': () =>
     ok([
@@ -171,44 +159,25 @@ const ROUTES: Record<string, () => MockResponse> = {
       },
     ]),
   'GET /api/v2/vpn/wireguard/settings': () => ok({}),
-  'GET /api/v2/vpn/ipsec/phase1s': () => ok([]),
-  'GET /api/v2/vpn/ipsec/phase2s': () => ok([]),
   'GET /api/v2/status/openvpn/servers': () => ok([]),
   'GET /api/v2/status/wireguard/tunnels': () => ok([]),
   'GET /api/v2/status/ipsec/sas': () => ok([]),
   // System
-  'GET /api/v2/system/certificates': () => ok([]),
   'GET /api/v2/users': () => ok(MOCK_USERS),
   'GET /api/v2/user/groups': () => ok([{ name: 'admins' }, { name: 'viewers' }]),
   'GET /api/v2/system/hostname': () => ok({ hostname: 'pfsense-demo', domain: 'localdomain' }),
   'GET /api/v2/system/timezone': () => ok({ timezone: 'America/Sao_Paulo' }),
-  'GET /api/v2/system/dns': () => ok({ servers: ['1.1.1.1', '8.8.8.8'] }),
   'GET /api/v2/system/update': () => ok({ status: 'up-to-date' }),
   'GET /api/v2/system/packages': () => ok([]),
   'GET /api/v2/system/tunables': () => ok([]),
   'GET /api/v2/diagnostics/arp_table': () => ok(MOCK_ARP_ENTRIES),
   // Services
-  'GET /api/v2/services/dhcp_servers': () => ok([]),
-  'GET /api/v2/services/dhcp_server/static_mappings': () => ok([
-    { id: 1, mac_address: '00:1A:2B:3C:4D:5E', ip_address: '192.168.1.10', hostname: 'gateway-printer', description: 'Office printer', interface: 'lan' },
-    { id: 2, mac_address: 'AA:BB:CC:DD:EE:01', ip_address: '192.168.1.20', hostname: 'nas-server', description: 'NAS storage', interface: 'lan' },
-    { id: 3, mac_address: 'AA:BB:CC:DD:EE:02', ip_address: '192.168.1.30', hostname: 'dev-workstation', description: 'Developer workstation', interface: 'lan' },
-    { id: 4, mac_address: '11:22:33:44:55:66', ip_address: '10.10.10.10', hostname: 'web-server', description: 'Public web server', interface: 'dmz' },
-    { id: 5, mac_address: '11:22:33:44:55:77', ip_address: '10.10.10.20', hostname: 'mail-server', description: 'Mail relay', interface: 'dmz' },
-    { id: 6, mac_address: 'DE:AD:BE:EF:00:01', ip_address: '172.16.0.10', hostname: 'smart-thermostat', description: 'IoT thermostat', interface: 'iot' },
-    { id: 7, mac_address: 'DE:AD:BE:EF:00:02', ip_address: '172.16.0.20', hostname: 'security-camera', description: 'Front door camera', interface: 'iot' },
-    { id: 8, mac_address: 'DE:AD:BE:EF:00:03', ip_address: '172.16.0.30', hostname: 'smart-lock', description: 'Main entrance lock', interface: 'iot' },
-  ]),
-  'GET /api/v2/status/dhcp_server/leases': () => ok(MOCK_DHCP_LEASES),
-  'GET /api/v2/services/dns_resolver/settings': () => ok({}),
-  'GET /api/v2/services/dns_resolver/host_overrides': () => ok([]),
+  'GET /api/v2/status/dhcp_server/leases': () => ok(SEED_DHCP_LEASES),
   'GET /api/v2/services/ntp/settings': () => ok({}),
   'GET /api/v2/services/ntp/time_servers': () => ok([]),
-  'GET /api/v2/services/ssh': () => ok({}),
   'GET /api/v2/services/cron/jobs': () => ok([]),
   // DNS Forwarder
   'GET /api/v2/services/dns_forwarder/settings': () => ok({}),
-  'GET /api/v2/services/dns_forwarder/host_overrides': () => ok([]),
 };
 
 const LOG_ROUTES: Record<string, () => MockResponse> = {
@@ -222,9 +191,15 @@ const LOG_ROUTES: Record<string, () => MockResponse> = {
 export async function mockFetch(method: string, url: string, body?: unknown): Promise<MockResponse> {
   await delay();
   // Normalize URL: strip query params and ensure /api/v2 prefix for matching
-  const cleanUrl = url.split('?')[0];
+  const [cleanUrl, query] = url.split('?');
   const normalizedUrl = cleanUrl.startsWith('/api/v2') ? cleanUrl : `/api/v2${cleanUrl}`;
   const key = `${method.toUpperCase()} ${normalizedUrl}`;
+  const params = query && !Array.isArray(body) ? { ...Object.fromEntries(new URLSearchParams(query)), ...(body as Body) } : body;
+  const stored = demoStore.handle(method, normalizedUrl.replace('/api/v2', ''), params);
+  if (stored) {
+    if (stored.status >= 400) throw new DemoApiError(stored.status, stored.body.message ?? '');
+    return stored.body;
+  }
   const mutation = MUTATIONS[key];
   if (mutation) return mutation(body as Body);
   const handler = ROUTES[key] || LOG_ROUTES[key];

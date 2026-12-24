@@ -1,5 +1,6 @@
-import { get, post, put, patch, del } from '@/api/client';
+import { get, post, patch, del } from '@/api/client';
 import type { ApiResponse } from '@/api/types';
+import { changedFields } from '@/api/wireDiff';
 
 // --- DHCP Types ---
 
@@ -18,6 +19,7 @@ export interface DhcpServerConfig {
 }
 
 export interface DhcpStaticMapping {
+  /** Position in the list of its interface: every interface has its own 0, 1, 2... */
   id: number;
   mac_address: string;
   ip_address: string;
@@ -46,9 +48,10 @@ export interface DhcpLease {
   ip_address: string;
   mac_address: string;
   hostname?: string;
+  /** Empty for a static entry. */
   starts: string;
   ends: string;
-  status: 'active' | 'expired' | 'released';
+  status: 'active' | 'expired' | 'released' | 'static' | 'unknown';
   interface: string;
 }
 
@@ -78,7 +81,9 @@ export interface DnsHostOverride {
   id: number;
   host: string;
   domain: string;
+  /** The first address, the one the form edits. */
   ip_address: string;
+  ip_addresses: string[];
   description?: string;
   aliases?: Array<{ host: string; domain: string; description?: string }>;
 }
@@ -123,11 +128,14 @@ export interface NtpSettings {
 
 // --- SSH Types ---
 
+/** What a login needs. `both` means the key and the password. */
+export type SshAuthMethod = 'password_or_key' | 'key' | 'both';
+
 export interface SshSettings {
   enable: boolean;
   port: number;
   root_login: boolean;
-  password_auth: boolean;
+  auth_method: SshAuthMethod;
   permit_agent_forwarding: boolean;
   permit_tunnel: boolean;
   idle_timeout: number;
@@ -208,47 +216,100 @@ export const servicesQueryKeys = {
 
 // --- DHCP Server API Functions ---
 
-export async function fetchDhcpServers(): Promise<ApiResponse<DhcpServerConfig[]>> {
-  return get<ApiResponse<DhcpServerConfig[]>>('/services/dhcp_servers');
+const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
+
+/** API: `id` is the interface, `defaultleasetime`, `maxleasetime`, `domain`, `dnsserver`, `ignorebootp`, `denyunknown`. */
+export function normalizeDhcpServer(raw: Record<string, unknown>): DhcpServerConfig {
+  return {
+    interface: str(raw.interface ?? raw.id),
+    enable: Boolean(raw.enable),
+    range_from: str(raw.range_from),
+    range_to: str(raw.range_to),
+    default_lease_time: Number(raw.defaultleasetime ?? 0),
+    max_lease_time: Number(raw.maxleasetime ?? 0),
+    gateway: str(raw.gateway),
+    domain_name: str(raw.domain),
+    dns_servers: Array.isArray(raw.dnsserver) ? raw.dnsserver.map(String) : [],
+    deny_unknown_clients: Boolean(raw.denyunknown),
+    ignore_bootp: Boolean(raw.ignorebootp),
+  };
 }
 
-/** Updates one interface's DHCP server; avoids a full-list PUT that fails if any other entry is invalid. */
+/** The fields the DHCP form edits. */
+export function toWireDhcpServer(config: Partial<DhcpServerConfig>): Record<string, unknown> {
+  const wire: Record<string, unknown> = {};
+  for (const key of ['enable', 'range_from', 'range_to'] as const) {
+    if (config[key] !== undefined) wire[key] = config[key];
+  }
+  if (config.default_lease_time !== undefined) wire.defaultleasetime = config.default_lease_time || null;
+  if (config.max_lease_time !== undefined) wire.maxleasetime = config.max_lease_time || null;
+  return wire;
+}
+
+export async function fetchDhcpServers(): Promise<ApiResponse<DhcpServerConfig[]>> {
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/services/dhcp_servers');
+  return { ...response, data: (response.data ?? []).map(normalizeDhcpServer) };
+}
+
+/** Updates one interface's DHCP server. Never PUT the list: that replaces the DHCP servers of every interface. */
 export async function updateDhcpServer(
   id: string,
   config: Partial<DhcpServerConfig>,
 ): Promise<ApiResponse<DhcpServerConfig>> {
-  return patch<ApiResponse<DhcpServerConfig>>('/services/dhcp_server', { ...config, id });
+  return patch<ApiResponse<DhcpServerConfig>>('/services/dhcp_server', { id, ...toWireDhcpServer(config) });
 }
 
-export async function updateDhcpServers(
-  configs: DhcpServerConfig[],
-): Promise<ApiResponse<DhcpServerConfig[]>> {
-  return put<ApiResponse<DhcpServerConfig[]>>('/services/dhcp_servers', configs);
+/** API: `mac`, `ipaddr`, `descr`; `parent_id` is the interface of the DHCP server. Optional values can be null. */
+export function normalizeStaticMapping(raw: Record<string, unknown>): DhcpStaticMapping {
+  return {
+    id: Number(raw.id),
+    interface: str(raw.parent_id),
+    mac_address: str(raw.mac),
+    ip_address: str(raw.ipaddr),
+    hostname: str(raw.hostname),
+    description: str(raw.descr),
+  };
+}
+
+export function toWireStaticMapping(input: DhcpStaticMappingCreateInput): Record<string, unknown> {
+  return {
+    mac: input.mac_address,
+    ipaddr: input.ip_address || null,
+    hostname: input.hostname || null,
+    descr: input.description ?? '',
+  };
 }
 
 export async function fetchDhcpStaticMappings(): Promise<ApiResponse<DhcpStaticMapping[]>> {
-  return get<ApiResponse<DhcpStaticMapping[]>>('/services/dhcp_server/static_mappings');
-}
-
-export async function fetchDhcpStaticMapping(id: number): Promise<ApiResponse<DhcpStaticMapping>> {
-  return get<ApiResponse<DhcpStaticMapping>>('/services/dhcp_server/static_mapping', { params: { id } });
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/services/dhcp_server/static_mappings');
+  return { ...response, data: (response.data ?? []).map(normalizeStaticMapping) };
 }
 
 export async function createDhcpStaticMapping(
   input: DhcpStaticMappingCreateInput,
 ): Promise<ApiResponse<DhcpStaticMapping>> {
-  return post<ApiResponse<DhcpStaticMapping>>('/services/dhcp_server/static_mapping', input);
+  return post<ApiResponse<DhcpStaticMapping>>('/services/dhcp_server/static_mapping', {
+    parent_id: input.interface,
+    ...toWireStaticMapping(input),
+  });
 }
 
+/** The interface cannot change: it is part of the mapping's address (`parent_id` + `id`). */
 export async function updateDhcpStaticMapping(
-  id: number,
-  input: Partial<DhcpStaticMappingCreateInput>,
+  mapping: DhcpStaticMapping,
+  input: DhcpStaticMappingCreateInput,
 ): Promise<ApiResponse<DhcpStaticMapping>> {
-  return patch<ApiResponse<DhcpStaticMapping>>('/services/dhcp_server/static_mapping', { id, ...input });
+  return patch<ApiResponse<DhcpStaticMapping>>('/services/dhcp_server/static_mapping', {
+    parent_id: mapping.interface,
+    id: mapping.id,
+    ...changedFields(toWireStaticMapping(mapping), toWireStaticMapping(input)),
+  });
 }
 
-export async function deleteDhcpStaticMapping(id: number): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/services/dhcp_server/static_mapping', { params: { id } });
+export async function deleteDhcpStaticMapping(mapping: DhcpStaticMapping): Promise<ApiResponse<null>> {
+  return del<ApiResponse<null>>('/services/dhcp_server/static_mapping', {
+    params: { parent_id: mapping.interface, id: mapping.id },
+  });
 }
 
 export async function fetchDhcpAddressPools(): Promise<ApiResponse<DhcpAddressPool[]>> {
@@ -259,8 +320,24 @@ export async function applyDhcpChanges(): Promise<ApiResponse<null>> {
   return post<ApiResponse<null>>('/services/dhcp_server/apply');
 }
 
+/** API: `ip`, `mac`, `if`, `active_status`; every field can be null (a static entry has no `starts` or `ends`). */
+export function normalizeDhcpLease(raw: Record<string, unknown>): DhcpLease {
+  const status = str(raw.active_status);
+  const known = ['active', 'expired', 'released', 'static'];
+  return {
+    ip_address: str(raw.ip),
+    mac_address: str(raw.mac),
+    hostname: str(raw.hostname),
+    starts: str(raw.starts),
+    ends: str(raw.ends),
+    status: (known.includes(status) ? status : 'unknown') as DhcpLease['status'],
+    interface: str(raw.if),
+  };
+}
+
 export async function fetchDhcpLeases(): Promise<ApiResponse<DhcpLease[]>> {
-  return get<ApiResponse<DhcpLease[]>>('/status/dhcp_server/leases');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/status/dhcp_server/leases');
+  return { ...response, data: (response.data ?? []).map(normalizeDhcpLease) };
 }
 
 // --- DNS Resolver API Functions ---
@@ -269,7 +346,6 @@ const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
 
 /** Real resolver settings: `active_interface`, `outgoing_interface`, `strictout`, `dnssec`, string `port`. */
 export function normalizeDnsResolverSettings(raw: Record<string, unknown>): DnsResolverSettings {
-  if ('enable_dnssec' in raw) return raw as unknown as DnsResolverSettings;
   return {
     enable: Boolean(raw.enable),
     port: Number(raw.port ?? 53),
@@ -292,7 +368,10 @@ export function normalizeDnsResolverSettings(raw: Record<string, unknown>): DnsR
 }
 
 export function toWireDnsResolverSettings(s: Partial<DnsResolverSettings>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...s };
+  const wire: Record<string, unknown> = {};
+  if (s.enable !== undefined) wire.enable = s.enable;
+  // Port fields are strings on the API; a number is refused.
+  if (s.port !== undefined) wire.port = String(s.port);
   if (s.network_interfaces !== undefined) wire.active_interface = s.network_interfaces;
   if (s.outgoing_network_interfaces !== undefined) wire.outgoing_interface = s.outgoing_network_interfaces;
   if (s.strict_interface_binding !== undefined) wire.strictout = s.strict_interface_binding;
@@ -311,39 +390,57 @@ export async function updateDnsResolverSettings(
   return patch<ApiResponse<DnsResolverSettings>>('/services/dns_resolver/settings', toWireDnsResolverSettings(settings));
 }
 
-/** Real override: `ip: string[]`, `descr`; mock/UI: `ip_address`, `description`. */
-export function normalizeHostOverride<T extends { ip_address: string; description?: string }>(raw: Record<string, unknown>): T {
-  const ip = Array.isArray(raw.ip) ? String(raw.ip[0] ?? '') : String(raw.ip ?? '');
-  return { ...raw, ip_address: String(raw.ip_address ?? ip), description: String(raw.description ?? raw.descr ?? '') } as unknown as T;
+/** API: `ip` is a list on the resolver and one string on the forwarder; `descr`. */
+function normalizeHostOverride(raw: Record<string, unknown>) {
+  const ips = (Array.isArray(raw.ip) ? raw.ip : [raw.ip]).map(str).filter(Boolean);
+  return {
+    id: Number(raw.id),
+    host: str(raw.host),
+    domain: str(raw.domain),
+    ip_address: ips[0] ?? '',
+    ip_addresses: ips,
+    description: str(raw.descr),
+  };
 }
 
-export function toWireHostOverride(input: Record<string, unknown>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...input };
-  if (typeof input.ip_address === 'string') wire.ip = [input.ip_address];
-  if (input.description !== undefined) wire.descr = input.description;
-  return wire;
+export function normalizeDnsHostOverride(raw: Record<string, unknown>): DnsHostOverride {
+  return { ...normalizeHostOverride(raw), aliases: (raw.aliases ?? undefined) as DnsHostOverride['aliases'] };
+}
+
+export function normalizeForwarderHostOverride(raw: Record<string, unknown>): DnsForwarderHostOverride {
+  const { ip_addresses: _all, ...override } = normalizeHostOverride(raw);
+  return override;
+}
+
+/** `otherIps` are the addresses the form does not show; leaving them out would delete them. */
+export function toWireDnsHostOverride(input: DnsHostOverrideCreateInput, otherIps: string[] = []): Record<string, unknown> {
+  return { host: input.host, domain: input.domain, ip: [input.ip_address, ...otherIps], descr: input.description ?? '' };
+}
+
+export function toWireForwarderHostOverride(input: DnsForwarderHostOverrideCreateInput): Record<string, unknown> {
+  return { host: input.host, domain: input.domain, ip: input.ip_address, descr: input.description ?? '' };
 }
 
 export async function fetchDnsHostOverrides(): Promise<ApiResponse<DnsHostOverride[]>> {
   const response = await get<ApiResponse<Record<string, unknown>[]>>('/services/dns_resolver/host_overrides');
-  return { ...response, data: (response.data ?? []).map((o) => normalizeHostOverride<DnsHostOverride>(o)) };
-}
-
-export async function fetchDnsHostOverride(id: number): Promise<ApiResponse<DnsHostOverride>> {
-  return get<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', { params: { id } });
+  return { ...response, data: (response.data ?? []).map(normalizeDnsHostOverride) };
 }
 
 export async function createDnsHostOverride(
   input: DnsHostOverrideCreateInput,
 ): Promise<ApiResponse<DnsHostOverride>> {
-  return post<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', toWireHostOverride({ ...input }));
+  return post<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', toWireDnsHostOverride(input));
 }
 
 export async function updateDnsHostOverride(
-  id: number,
-  input: Partial<DnsHostOverrideCreateInput>,
+  override: DnsHostOverride,
+  input: DnsHostOverrideCreateInput,
 ): Promise<ApiResponse<DnsHostOverride>> {
-  return patch<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', { id, ...toWireHostOverride({ ...input }) });
+  const otherIps = override.ip_addresses.slice(1);
+  return patch<ApiResponse<DnsHostOverride>>('/services/dns_resolver/host_override', {
+    id: override.id,
+    ...changedFields(toWireDnsHostOverride(override, otherIps), toWireDnsHostOverride(input, otherIps)),
+  });
 }
 
 export async function deleteDnsHostOverride(id: number): Promise<ApiResponse<null>> {
@@ -398,22 +495,15 @@ export async function fetchNtpTimeServers(): Promise<ApiResponse<NtpTimeServer[]
   return get<ApiResponse<NtpTimeServer[]>>('/services/ntp/time_servers');
 }
 
-export async function updateTimeServers(
-  servers: NtpTimeServer[],
-): Promise<ApiResponse<NtpTimeServer[]>> {
-  return put<ApiResponse<NtpTimeServer[]>>('/services/ntp/time_servers', servers);
-}
-
 // --- SSH API Functions ---
 
 /** Real SSH settings: string `port`, `sshdkeyonly` (null|'enabled'|'both'), `sshdagentforwarding`. */
 export function normalizeSshSettings(raw: Record<string, unknown>): SshSettings {
-  if ('password_auth' in raw) return raw as unknown as SshSettings;
   return {
     enable: Boolean(raw.enable),
     port: Number(raw.port ?? 22),
     root_login: true,
-    password_auth: raw.sshdkeyonly !== 'enabled',
+    auth_method: raw.sshdkeyonly === 'enabled' ? 'key' : raw.sshdkeyonly === 'both' ? 'both' : 'password_or_key',
     permit_agent_forwarding: Boolean(raw.sshdagentforwarding),
     permit_tunnel: false,
     idle_timeout: 0,
@@ -424,9 +514,13 @@ export function normalizeSshSettings(raw: Record<string, unknown>): SshSettings 
 }
 
 export function toWireSshSettings(s: Partial<SshSettings>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...s };
+  const wire: Record<string, unknown> = {};
+  if (s.enable !== undefined) wire.enable = s.enable;
+  if (s.port !== undefined) wire.port = String(s.port);
   if (s.permit_agent_forwarding !== undefined) wire.sshdagentforwarding = s.permit_agent_forwarding;
-  if (s.password_auth !== undefined) wire.sshdkeyonly = s.password_auth ? null : 'enabled';
+  if (s.auth_method !== undefined) {
+    wire.sshdkeyonly = { password_or_key: null, key: 'enabled', both: 'both' }[s.auth_method];
+  }
   return wire;
 }
 
@@ -498,20 +592,23 @@ export async function updateDnsForwarderSettings(
 
 export async function fetchDnsForwarderHostOverrides(): Promise<ApiResponse<DnsForwarderHostOverride[]>> {
   const response = await get<ApiResponse<Record<string, unknown>[]>>('/services/dns_forwarder/host_overrides');
-  return { ...response, data: (response.data ?? []).map((o) => normalizeHostOverride<DnsForwarderHostOverride>(o)) };
+  return { ...response, data: (response.data ?? []).map(normalizeForwarderHostOverride) };
 }
 
 export async function createDnsForwarderHostOverride(
   input: DnsForwarderHostOverrideCreateInput,
 ): Promise<ApiResponse<DnsForwarderHostOverride>> {
-  return post<ApiResponse<DnsForwarderHostOverride>>('/services/dns_forwarder/host_override', toWireHostOverride({ ...input }));
+  return post<ApiResponse<DnsForwarderHostOverride>>('/services/dns_forwarder/host_override', toWireForwarderHostOverride(input));
 }
 
 export async function updateDnsForwarderHostOverride(
-  id: number,
-  input: Partial<DnsForwarderHostOverrideCreateInput>,
+  override: DnsForwarderHostOverride,
+  input: DnsForwarderHostOverrideCreateInput,
 ): Promise<ApiResponse<DnsForwarderHostOverride>> {
-  return patch<ApiResponse<DnsForwarderHostOverride>>('/services/dns_forwarder/host_override', { id, ...toWireHostOverride({ ...input }) });
+  return patch<ApiResponse<DnsForwarderHostOverride>>('/services/dns_forwarder/host_override', {
+    id: override.id,
+    ...changedFields(toWireForwarderHostOverride(override), toWireForwarderHostOverride(input)),
+  });
 }
 
 export async function deleteDnsForwarderHostOverride(id: number): Promise<ApiResponse<null>> {
