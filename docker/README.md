@@ -65,7 +65,9 @@ will proxy to the mock API container at `http://localhost:8443`.
 |-------------------------|--------------------------------------------------|
 | `mock-api/src/server.ts`| Express app, middleware wiring, route mounting   |
 | `mock-api/src/middleware/auth.ts` | JWT verification middleware              |
-| `mock-api/src/routes/*.ts` | Route handlers per module                     |
+| `mock-api/src/routes/rest.ts` | Rules, NAT, VIPs, interfaces, OpenVPN, IPsec, DHCP, DNS, SSH, certificates: validated like the real REST API |
+| `mock-api/src/restStore.ts`, `restSeed.ts` | Copies of `src/mocks/restStore.ts` and `restSeed.ts`; edit those, then copy (a test compares them) |
+| `mock-api/src/routes/*.ts` | Route handlers of the other modules            |
 | `mock-api/Dockerfile`   | Node 18-alpine, tsc build, runs on port 443      |
 | `../docker-compose.yml` | Service definition, port mapping, healthcheck    |
 | `../.env.docker`        | Vite proxy target env vars (gitignored)          |

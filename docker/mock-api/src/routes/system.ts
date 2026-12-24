@@ -26,7 +26,6 @@ const MOCK_ARP_ENTRIES = [
 // Mutable state for PATCH endpoints
 let hostnameState = { hostname: 'pfsense-dev', domain: 'localdomain' };
 let timezoneState = { timezone: 'America/Sao_Paulo' };
-let dnsState = { dns_servers: ['1.1.1.1', '8.8.8.8'], dns_gateway_override: false, dns_allow_override: true };
 
 // --- System endpoints ---
 
@@ -55,22 +54,6 @@ router.get('/timezone', (_req: AuthRequest, res: Response) => {
 router.patch('/timezone', (req: AuthRequest, res: Response) => {
   timezoneState = { ...timezoneState, ...req.body };
   res.json({ status: 'ok', data: { ...timezoneState } });
-});
-
-// GET /api/v2/system/dns
-router.get('/dns', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: { ...dnsState } });
-});
-
-// PATCH /api/v2/system/dns
-router.patch('/dns', (req: AuthRequest, res: Response) => {
-  dnsState = { ...dnsState, ...req.body };
-  res.json({ status: 'ok', data: { ...dnsState } });
-});
-
-// GET /api/v2/system/certificates
-router.get('/certificates', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: [] });
 });
 
 // GET /api/v2/system/packages
@@ -113,15 +96,7 @@ router.delete('/tunable', (_req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: null });
 });
 
-// GET /api/v2/system/update
-router.get('/update', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: { update_available: false, current_version: '2.9.0-RELEASE' } });
-});
-
-// POST /api/v2/system/update
-router.post('/update', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: { message: 'System is up to date' } });
-});
+// No /system/update: the real API has no such endpoint, so the UI must cope with a 404.
 
 // --- User endpoints ---
 
