@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { parseNumberInput } from '@/utils/numberInput';
 import {
   Box,
   Button,
@@ -28,7 +29,7 @@ const ipsecPhase1Fields = z.object({
   encryption_algorithm: z.enum(['aes', 'aes128gcm', 'aes192gcm', 'aes256gcm', 'chacha20poly1305']),
   hash_algorithm: z.enum(['sha1', 'sha256', 'sha384', 'sha512', 'aesxcbc']),
   dhgroup: z.enum(['1', '2', '5', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32']),
-  lifetime: z.number().int().min(60),
+  lifetime: z.number('Enter a number').int().min(60),
   pre_shared_key: z.string().optional(),
   certref: z.string().optional(),
   caref: z.string().optional(),
@@ -370,7 +371,7 @@ export function IpsecPhase1Form({
         name="lifetime"
         control={control}
         render={({ field }) => (
-          <TextField {...field} onChange={(e) => field.onChange(Number(e.target.value))} type="number" label="Lifetime (seconds)" fullWidth error={!!errors.lifetime} helperText={errors.lifetime?.message ?? 'Default: 28800'} />
+          <TextField {...field} value={field.value ?? ''} onChange={(e) => field.onChange(parseNumberInput(e.target.value))} type="number" label="Lifetime (seconds)" fullWidth error={!!errors.lifetime} helperText={errors.lifetime?.message ?? 'Default: 28800'} />
         )}
       />
 

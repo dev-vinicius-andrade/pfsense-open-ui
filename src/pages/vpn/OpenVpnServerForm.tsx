@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { parseNumberInput } from '@/utils/numberInput';
 import {
   Box,
   Button,
@@ -25,7 +26,7 @@ const openVpnServerSchema = z.object({
   mode: z.enum(['server_tls', 'server_tls_user', 'server_user', 'p2p_tls']),
   protocol: z.enum(['udp4', 'tcp4', 'udp6', 'tcp6', 'udp', 'tcp']),
   interface: z.string(),
-  local_port: z.number().int().min(1).max(65535),
+  local_port: z.number('Enter a number').int().min(1).max(65535),
   description: z.string().max(255).optional(),
   enabled: z.boolean(),
   cipher: z.custom<OpenVpnCipher>((v) => typeof v === 'string' && v !== ''),
@@ -203,7 +204,7 @@ export function OpenVpnServerForm({
         name="local_port"
         control={control}
         render={({ field }) => (
-          <TextField {...field} onChange={(e) => field.onChange(Number(e.target.value))} type="number" label="Local Port" fullWidth error={!!errors.local_port} helperText={errors.local_port?.message} />
+          <TextField {...field} value={field.value ?? ''} onChange={(e) => field.onChange(parseNumberInput(e.target.value))} type="number" label="Local Port" fullWidth error={!!errors.local_port} helperText={errors.local_port?.message} />
         )}
       />
 
