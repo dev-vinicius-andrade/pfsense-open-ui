@@ -131,12 +131,38 @@ export const SEED_ALIASES: Row[] = [
   { id: 3, name: 'BlockList', type: 'network', descr: 'Known bad networks', address: ['192.0.2.0/24'], detail: [''] },
 ];
 
+const state = (id: number, protocol: string, source: string, destination: string, st: string): Row => ({
+  id, interface: 'LAN', protocol, direction: 'out', source, destination, state: st, age: '00:01:12', expires_in: '23:59:48',
+  packets_total: 42, bytes_total: 18211,
+});
+
+/** Two states between the same two hosts, and one IPv6 state the way pf writes it. */
+export const SEED_STATES: Row[] = [
+  state(0, 'tcp', '192.168.1.100:51514', '198.51.100.20:443', 'ESTABLISHED:ESTABLISHED'),
+  state(1, 'udp', '192.168.1.100:51820', '198.51.100.20:443', 'MULTIPLE:MULTIPLE'),
+  state(2, 'udp', '192.168.1.101:40022', '1.1.1.1:53', 'SINGLE:NO_TRAFFIC'),
+  state(3, 'tcp', '192.168.1.10:443', '198.51.100.77:60311', 'ESTABLISHED:ESTABLISHED'),
+  state(4, 'tcp', 'fd00:1::10[50222]', '2001:db8::1[443]', 'ESTABLISHED:ESTABLISHED'),
+];
+
+export const SEED_CERTIFICATE_AUTHORITIES: Row[] = [
+  { id: 0, refid: '66f1a2b3c4d5e', descr: 'Demo CA', crt: '' },
+];
+
+export const SEED_CERTIFICATES: Row[] = [
+  { id: 0, refid: '66f1a2b3c4d5f', descr: 'webConfigurator default', type: 'server', caref: null, crt: '' },
+  { id: 1, refid: '66f1a2b3c4d60', descr: 'OpenVPN server', type: 'server', caref: '66f1a2b3c4d5e', crt: '' },
+];
+
 export const REST_SEED: Record<string, Row[]> = {
   '/firewall/rules': SEED_FIREWALL_RULES,
   '/firewall/nat/port_forwards': SEED_PORT_FORWARDS,
   '/firewall/nat/outbound/mappings': SEED_OUTBOUND_MAPPINGS,
   '/firewall/nat/one_to_one/mappings': SEED_ONE_TO_ONE_MAPPINGS,
   '/firewall/virtual_ips': SEED_VIRTUAL_IPS,
+  '/firewall/states': SEED_STATES,
+  '/system/certificates': SEED_CERTIFICATES,
+  '/system/certificate_authorities': SEED_CERTIFICATE_AUTHORITIES,
   '/interfaces': SEED_INTERFACES,
   '/services/dhcp_servers': SEED_DHCP_SERVERS,
   '/services/dhcp_server/static_mappings': SEED_STATIC_MAPPINGS,
