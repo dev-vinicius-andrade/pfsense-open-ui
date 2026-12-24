@@ -25,6 +25,7 @@ export interface UserGroup {
 }
 
 export interface Certificate {
+  id: number;
   refid: string;
   descr: string;
   caref: string;
@@ -266,7 +267,6 @@ export async function updateTimezone(
  * UI: `dns_servers`, `dns_allow_override`, `dns_gateway_override` ("do not use the local DNS service").
  */
 export function normalizeSystemDns(raw: Record<string, unknown>): SystemDns {
-  if ('dns_servers' in raw) return raw as unknown as SystemDns;
   return {
     dns_servers: Array.isArray(raw.dnsserver) ? raw.dnsserver.map(String) : [],
     dns_allow_override: Boolean(raw.dnsallowoverride),
@@ -278,7 +278,8 @@ export function toWireSystemDns(input: Partial<SystemDns>): Record<string, unkno
   const wire: Record<string, unknown> = { ...input };
   if (input.dns_servers !== undefined) wire.dnsserver = input.dns_servers.map((d) => d.trim()).filter(Boolean);
   if (input.dns_allow_override !== undefined) wire.dnsallowoverride = input.dns_allow_override;
-  if (input.dns_gateway_override !== undefined) wire.dnslocalhost = input.dns_gateway_override ? 'remote' : 'local';
+  // Off is null, the default (local first, then the servers above). `local` would drop those servers.
+  if (input.dns_gateway_override !== undefined) wire.dnslocalhost = input.dns_gateway_override ? 'remote' : null;
   return wire;
 }
 
@@ -312,8 +313,9 @@ export async function updateCertificate(
   return patch<ApiResponse<Certificate>>('/system/certificate', { refid, ...input });
 }
 
-export async function deleteCertificate(refid: string): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/system/certificate', { params: { refid } });
+/** By API id; the endpoint does not take the `refid`. */
+export async function deleteCertificate(id: number): Promise<ApiResponse<null>> {
+  return del<ApiResponse<null>>('/system/certificate', { params: { id } });
 }
 
 // --- Firmware / Version API Functions ---

@@ -41,20 +41,20 @@ const STATUS_FILTERS: Array<{ label: string; value: LeaseStatus | 'all' }> = [
 function leaseStatusToChipStatus(status: LeaseStatus): 'online' | 'offline' | 'warning' {
   switch (status) {
     case 'active':
+    case 'static':
       return 'online';
     case 'expired':
       return 'offline';
-    case 'released':
+    default:
       return 'warning';
   }
 }
 
-function formatLeaseTime(isoString: string): string {
-  try {
-    return new Date(isoString).toLocaleString();
-  } catch {
-    return isoString;
-  }
+/** The API writes `2026/11/23 08:00:00`, or nothing for a static entry. */
+function formatLeaseTime(value: string): string {
+  if (!value) return '-';
+  const time = new Date(value);
+  return Number.isNaN(time.getTime()) ? value : time.toLocaleString();
 }
 
 function exportLeasesToCsv(leases: DhcpLease[]): void {

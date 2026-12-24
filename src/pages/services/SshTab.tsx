@@ -4,8 +4,12 @@ import {
   Box,
   Button,
   Checkbox,
+  FormControl,
   FormControlLabel,
+  InputLabel,
+  MenuItem,
   Paper,
+  Select,
   Skeleton,
   TextField,
   Typography,
@@ -97,6 +101,19 @@ export function SshTab({ config: _config }: SshTabProps = {}) {
             onChange={(e) => handleSettingChange('port', Number(e.target.value))}
             sx={{ maxWidth: 200 }}
           />
+          <FormControl sx={{ maxWidth: 400 }}>
+            <InputLabel id="ssh-auth-method-label">SSHd Key Only</InputLabel>
+            <Select
+              labelId="ssh-auth-method-label"
+              label="SSHd Key Only"
+              value={effective.auth_method ?? 'password_or_key'}
+              onChange={(e) => handleSettingChange('auth_method', e.target.value)}
+            >
+              <MenuItem value="password_or_key">Password or Public Key</MenuItem>
+              <MenuItem value="key">Public Key Only</MenuItem>
+              <MenuItem value="both">Require Both Password and Public Key</MenuItem>
+            </Select>
+          </FormControl>
           <TextField
             label="Idle Timeout (seconds)"
             type="number"
@@ -121,15 +138,6 @@ export function SshTab({ config: _config }: SshTabProps = {}) {
                 />
               }
               label="Root Login"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effective?.password_auth ?? false}
-                  onChange={(e) => handleSettingChange('password_auth', e.target.checked)}
-                />
-              }
-              label="Password Authentication"
             />
             <FormControlLabel
               control={

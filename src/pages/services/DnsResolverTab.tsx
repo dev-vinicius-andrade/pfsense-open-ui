@@ -198,8 +198,8 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
   });
 
   const updateOverrideMutation = useMutation({
-    mutationFn: ({ id, input }: { id: number; input: Partial<DnsHostOverrideCreateInput> }) =>
-      updateDnsHostOverride(id, input),
+    mutationFn: ({ override, input }: { override: DnsHostOverride; input: DnsHostOverrideCreateInput }) =>
+      updateDnsHostOverride(override, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dnsHostOverrides });
       setOverrideDialogOpen(false);
@@ -210,10 +210,11 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
 
   const deleteOverrideMutation = useMutation({
     mutationFn: deleteDnsHostOverride,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dnsHostOverrides });
-      setDeleteTarget(null);
+    onSuccess: async () => {
       setHasPendingChanges(true);
+      // Ids are positions: keep the list out of reach until it is reloaded.
+      await queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dnsHostOverrides });
+      setDeleteTarget(null);
     },
   });
 
@@ -231,7 +232,7 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
   const handleOverrideSubmit = useCallback(
     (formData: DnsHostOverrideCreateInput) => {
       if (editingOverride) {
-        updateOverrideMutation.mutate({ id: editingOverride.id, input: formData });
+        updateOverrideMutation.mutate({ override: editingOverride, input: formData });
       } else {
         createOverrideMutation.mutate(formData);
       }
@@ -386,7 +387,7 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
                   <TableRow key={override.id}>
                     <TableCell>{override.host}</TableCell>
                     <TableCell>{override.domain}</TableCell>
-                    <TableCell>{override.ip_address}</TableCell>
+                    <TableCell>{override.ip_addresses.join(', ')}</TableCell>
                     <TableCell>{override.description || '-'}</TableCell>
                     <TableCell align="right">
                       <Tooltip title="Edit">
@@ -450,7 +451,7 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
-          if (deleteTarget) deleteOverrideMutation.mutate(deleteTarget.id);
+          if (deleteTarget && !deleteOverrideMutation.isPending) deleteOverrideMutation.mutate(deleteTarget.id);
         }}
         onCancel={() => setDeleteTarget(null)}
       />

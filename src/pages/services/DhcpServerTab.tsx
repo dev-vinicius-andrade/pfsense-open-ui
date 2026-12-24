@@ -211,8 +211,8 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
   });
 
   const updateMappingMutation = useMutation({
-    mutationFn: ({ id, input }: { id: number; input: Partial<DhcpStaticMappingCreateInput> }) =>
-      updateDhcpStaticMapping(id, input),
+    mutationFn: ({ mapping, input }: { mapping: DhcpStaticMapping; input: DhcpStaticMappingCreateInput }) =>
+      updateDhcpStaticMapping(mapping, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpStaticMappings });
       setMappingDialogOpen(false);
@@ -223,10 +223,11 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
 
   const deleteMappingMutation = useMutation({
     mutationFn: deleteDhcpStaticMapping,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpStaticMappings });
-      setDeleteTarget(null);
+    onSuccess: async () => {
       setHasPendingChanges(true);
+      // Ids are positions: keep the list out of reach until it is reloaded.
+      await queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpStaticMappings });
+      setDeleteTarget(null);
     },
   });
 
@@ -245,7 +246,7 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
   const handleMappingSubmit = useCallback(
     (formData: DhcpStaticMappingCreateInput) => {
       if (editingMapping) {
-        updateMappingMutation.mutate({ id: editingMapping.id, input: formData });
+        updateMappingMutation.mutate({ mapping: editingMapping, input: formData });
       } else {
         createMappingMutation.mutate(formData);
       }
@@ -525,7 +526,7 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
-          if (deleteTarget) deleteMappingMutation.mutate(deleteTarget.id);
+          if (deleteTarget && !deleteMappingMutation.isPending) deleteMappingMutation.mutate(deleteTarget);
         }}
         onCancel={() => setDeleteTarget(null)}
       />
