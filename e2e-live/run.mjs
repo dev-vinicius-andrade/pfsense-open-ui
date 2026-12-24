@@ -41,7 +41,7 @@ async function main() {
   }
 
   const secrets = new Secrets();
-  const target = local ? demoTarget() : await labTarget(options);
+  const target = local ? await demoTarget() : await labTarget(options);
   const session = new Session({ backend: target.backend, ...target.credentials, secrets });
   secrets.addCredentials(target.credentials.username, target.credentials.password);
   target.credentials = undefined;
@@ -53,9 +53,9 @@ async function main() {
   }
 }
 
-function demoTarget() {
+async function demoTarget() {
   say('Local demo build: demo sign-in, and an in-memory firewall. This tries out the suite, not pfSense.');
-  const backend = new DemoBackend();
+  const backend = await DemoBackend.create();
   return { backend, box: backend, credentials: { ...DEMO_CREDENTIALS }, notes: ['Ran against the local demo with an in-memory firewall, so it says nothing about a real pfSense.'] };
 }
 

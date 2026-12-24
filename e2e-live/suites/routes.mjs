@@ -41,23 +41,23 @@ export const ROUTES = [
 
 /** The text by which an entry of an API list is recognised on the page. */
 const NAMES = {
-  '/status/interfaces': (i) => i.descr ?? i.name,
+  '/status/interfaces': (i) => i.descr,
   '/status/gateways': (g) => g.name,
-  '/status/services': (s) => s.description ?? s.name,
+  '/status/services': (s) => s.description,
   '/firewall/aliases': (a) => a.name,
   '/firewall/schedules': (s) => s.name,
   '/firewall/virtual_ips': (v) => v.subnet,
   '/interfaces': (i) => i.descr,
   '/interface/vlans': (v) => v.descr || String(v.tag),
   '/interface/bridges': (b) => b.descr || b.members?.join(', '),
-  '/interface/groups': (g) => g.name ?? g.ifname,
-  '/users': (u) => u.name ?? u.username,
+  '/interface/groups': (g) => g.ifname,
+  '/users': (u) => u.name,
   '/system/certificates': (c) => c.descr,
   '/system/packages': (p) => p.name,
   '/system/tunables': (x) => x.tunable,
   '/diagnostics/arp_table': (a) => a.ip_address,
-  '/status/dhcp_server/leases': (l) => l.ip ?? l.ip_address,
-  '/services/dhcp_server/static_mappings': (m) => m.ipaddr ?? m.ip_address,
+  '/status/dhcp_server/leases': (l) => l.ip,
+  '/services/dhcp_server/static_mappings': (m) => m.ipaddr,
   '/vpn/wireguard/tunnels': (w) => w.descr || w.name,
 };
 

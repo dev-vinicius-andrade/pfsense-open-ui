@@ -5,6 +5,7 @@
  * @param {object} spec
  * @param {string} spec.name     what a person calls it ("firewall alias")
  * @param {string} spec.entity   key in entities.mjs
+ * @param {string} [spec.id]    set when the same entity is tested more than once
  * @param {string} spec.mark     text that finds its table row; stays the same when edited
  * @param {() => Promise<void>} spec.open   opens the page, with the panel ready
  * @param {() => import('@playwright/test').Locator} spec.scope  the panel holding buttons and table
@@ -25,7 +26,7 @@
 export async function crud(t, spec) {
   const { ui } = t;
   const [saveNew, saveOld] = Array.isArray(spec.save) ? spec.save : [spec.save, spec.save];
-  const id = spec.entity;
+  const id = spec.id ?? spec.entity;
 
   const applied = async () => {
     if (!spec.apply) return '';

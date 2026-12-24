@@ -59,9 +59,11 @@ export async function run(t) {
       await ui.fill(dialog, 'Description', 'uitest_openvpn');
       await ui.fill(dialog, 'Interface', 'wan');
       const note = await choosePort(dialog, 'Local Port', 1194, '/vpn/openvpn/servers', 'local_port');
-      const certificates = await ui.options(dialog, 'Server Certificate');
-      if (certificates.length === 0) t.skip('the box has no certificate to choose');
-      await ui.choose(dialog, 'Server Certificate', certificates.find((name) => !/none|select/i.test(name)) ?? certificates[0]);
+      for (const [label, kind] of [['Peer Certificate Authority', 'certificate authority'], ['Server Certificate', 'certificate']]) {
+        const choices = (await ui.options(dialog, label)).filter((name) => !/none|select/i.test(name));
+        if (choices.length === 0) t.skip(`the box has no ${kind} to choose, and the UI cannot make one`);
+        await ui.choose(dialog, label, choices[0]);
+      }
       return note;
     },
     stored: { description: 'uitest_openvpn', disable: isDisabled },

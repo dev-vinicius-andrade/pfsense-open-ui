@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { ENTITIES } from './entities.mjs';
 import { parseXml } from './xml.mjs';
 
@@ -6,11 +7,12 @@ import { parseXml } from './xml.mjs';
  * mocks the API inside the page and forgets most writes, so the mock is swapped for one that talks
  * to this in-memory pfSense, which also renders a config.xml for the checks to read.
  *
- * It accepts whatever field names the UI sends. A green demo run therefore says that the suite
- * works; only a run against the lab box says that the UI does.
+ * It knows the field names, types and required fields of the REST API and ignores or refuses the
+ * rest like the API does, but it is no pfSense: only a run against the lab box proves the UI.
  */
 
 export const DEMO_CREDENTIALS = { username: 'admin', password: 'pfsense' };
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const MOCK_MODULE = 'src/mocks/mockClient.ts';
 
 /** True only for a dev server that really serves this project's demo build. */
@@ -52,44 +54,64 @@ export async function mockFetch(method, url, body) {
 }
 `;
 
+const NEEDED = { required: true };
+const text = (extra) => ({ type: 'string', ...extra });
+const number = (extra) => ({ type: 'number', ...extra });
+const boolean = (extra) => ({ type: 'boolean', ...extra });
+const list = (extra) => ({ type: 'array', ...extra });
+
+/** What the app's own store does not cover: writable fields of the REST API 2.11 models (its OpenAPI file). */
+const MODELS = {
+  alias: { name: text(NEEDED), type: text(NEEDED), descr: text(), address: list(), detail: list() },
+  schedule: { name: text(NEEDED), descr: text(), timerange: list(NEEDED) },
+  vlan: { if: text(NEEDED), tag: number(NEEDED), pcp: number({ nullable: true }), descr: text() },
+  bridge: { members: list(NEEDED), descr: text() },
+  wireguardTunnel: { enabled: boolean(), descr: text(), listenport: text(), privatekey: text(NEEDED), mtu: number(), addresses: list() },
+  wireguardPeer: {
+    enabled: boolean(), tun: text(), endpoint: text({ nullable: true }), port: text({ nullable: true }), descr: text(),
+    persistentkeepalive: number({ nullable: true }), publickey: text(NEEDED), presharedkey: text({ nullable: true }), allowedips: list(),
+  },
+  user: { name: text(NEEDED), password: text(NEEDED), priv: list(), disabled: boolean(), descr: text(), expires: text() },
+  group: { name: text(NEEDED), scope: text(), description: text(), member: list(), priv: list() },
+  tunable: { tunable: text(NEEDED), value: text(NEEDED), descr: text() },
+  cronJob: {
+    minute: text(NEEDED), hour: text(NEEDED), mday: text(NEEDED), month: text(NEEDED), wday: text(NEEDED), who: text(NEEDED), command: text(NEEDED),
+  },
+};
+/** Stored, but never sent back. */
+const HIDDEN = ['password', 'privatekey', 'presharedkey'];
+
 const SEED = {
-  rule: [
-    { type: 'pass', interface: ['wan'], ipprotocol: 'inet', protocol: 'tcp', source: 'any', destination: '198.51.100.7', destination_port: '443', descr: 'Allow HTTPS' },
-    { type: 'pass', interface: ['lan'], ipprotocol: 'inet', protocol: null, source: 'lan', destination: 'any', descr: 'Default allow LAN to any rule' },
-  ],
-  alias: [{ name: 'web_servers', type: 'host', descr: 'Web servers', address: ['10.10.10.10'], detail: ['web-server'] }],
-  vlan: [{ if: 'em1', tag: 10, pcp: 0, descr: 'Servers', vlanif: 'em1.10' }],
+  vlan: [{ if: 'em1', tag: 10, pcp: 0, descr: 'Servers' }],
   user: [{ name: 'admin', descr: 'System Administrator', priv: ['page-all'], scope: 'system' }],
-  group: [{ name: 'admins', description: 'System Administrators', member: ['admin'], priv: ['page-all'], scope: 'system' }],
+  group: [{ name: 'admins', description: 'System Administrators', member: [0], priv: ['page-all'], scope: 'system' }],
   tunable: [{ tunable: 'net.inet.ip.random_id', value: '1', descr: 'Randomize the ID field in IP packets' }],
-  certificate: [{ descr: 'webConfigurator default', refid: 'demo-web', crt: '', type: 'server' }],
 };
-
-/** Names only the UI knows. Like the real API, the fake one ignores them next to its own. */
-const IGNORED = {
-  rule: ['action', 'enabled', 'address_family', 'source_type', 'source_address', 'destination_type', 'destination_address', 'description', 'schedule'],
-  hostOverride: ['ip_address', 'description'],
-  forwarderOverride: ['ip_address', 'description'],
-  user: ['username', 'full_name', 'privileges'],
-  group: ['members', 'privileges'],
-  tunable: ['name', 'description', 'type'],
-};
-
-const INTERFACES = [
-  { id: 'wan', if: 'em0', descr: 'WAN', enable: true, typev4: 'dhcp' },
-  { id: 'lan', if: 'em1', descr: 'LAN', enable: true, typev4: 'static', ipaddr: '192.168.1.1', subnet: 24 },
-  { id: 'opt1', if: 'em2', descr: 'DMZ', enable: true, typev4: 'static', ipaddr: '10.10.10.1', subnet: 24 },
-  { id: 'opt2', if: 'em3', descr: 'IOT', enable: true, typev4: 'static', ipaddr: '172.16.0.1', subnet: 24 },
-];
 
 export class DemoBackend {
-  #items = Object.fromEntries(Object.keys(ENTITIES).map((name) => [name, []]));
+  #store;
+  #items = Object.fromEntries(Object.keys(MODELS).map((name) => [name, structuredClone(SEED[name] ?? [])]));
+  #status;
   #tokens = new Set();
   #sequence = 0;
   #requests = 0;
 
-  constructor() {
-    for (const [name, items] of Object.entries(SEED)) for (const item of items) this.#insert(name, item);
+  /** The store and the sample data are the ones of the app's demo, compiled by Vite. */
+  static async create() {
+    const { runnerImport } = await import('vite');
+    const load = async (file) => (await runnerImport(`/src/mocks/${file}`, { root: ROOT, configFile: false, logLevel: 'error' })).module;
+    return new DemoBackend(await load('restStore.ts'), await load('restSeed.ts'));
+  }
+
+  constructor({ createRestStore }, seed) {
+    this.#store = createRestStore({ aliasNames: () => this.#items.alias.map((alias) => alias.name) });
+    for (const [path, rows] of Object.entries(seed.REST_SEED)) this.#store.seed(path, rows);
+    this.#items.alias = seed.SEED_ALIASES.map(({ id: _id, ...alias }) => structuredClone(alias));
+    this.#status = {
+      '/status/interfaces': seed.SEED_INTERFACE_STATUS,
+      '/status/gateways': seed.SEED_GATEWAY_STATUS,
+      '/status/dhcp_server/leases': seed.SEED_DHCP_LEASES,
+    };
   }
 
   close() {}
@@ -116,38 +138,43 @@ export class DemoBackend {
   }
 
   #answer(method, apiPath, input) {
-    if (apiPath === '/interfaces' && method === 'GET') return ok(INTERFACES);
-    if (apiPath === '/services/dhcp_servers' && method === 'GET') {
-      return ok([{ id: 'lan', interface: 'lan', enable: true, range_from: '192.168.1.100', range_to: '192.168.1.199' }]);
-    }
+    const stored = this.#store.handle(method, apiPath, input);
+    if (stored) return json(stored.status, stored.body);
+    if (method === 'GET' && this.#status[apiPath]) return ok(this.#status[apiPath]);
     if (apiPath === '/diagnostics/ping' && method === 'POST') {
       return ok({ output: '3 packets transmitted, 3 packets received, 0.0% packet loss' });
     }
-    for (const [name, entity] of Object.entries(ENTITIES)) {
-      if (apiPath === entity.list && method === 'GET') return ok(this.#items[name].map((item, id) => ({ id, ...item })));
-      if (apiPath === entity.single) return this.#write(name, method, input);
+    for (const name of Object.keys(MODELS)) {
+      if (apiPath === ENTITIES[name].list && method === 'GET') return ok(this.#rows(name));
+      if (apiPath === ENTITIES[name].single) return this.#write(name, method, input);
     }
     if (method === 'GET') return json(200, { useDemoData: true });
     return method === 'POST' && apiPath.endsWith('/apply') ? ok(null) : json(404, { message: 'Not found' });
   }
 
-  #write(name, method, { id, ...input }) {
-    const items = this.#items[name];
-    for (const key of IGNORED[name] ?? []) delete input[key];
-    if (method === 'POST') return ok({ id: items.length, ...this.#insert(name, input) });
-    const at = id === undefined ? items.findIndex((item) => item.refid !== undefined && item.refid === input.refid) : Number(id);
-    if (!items[at]) return json(404, { message: 'Object does not exist' });
-    if (method === 'PATCH') return ok(Object.assign(items[at], input));
-    return ok(items.splice(at, 1)[0]);
+  /** Like the API: the id is the position in the list, and secrets are left out. */
+  #rows(name) {
+    if (!MODELS[name]) return this.#store.handle('GET', ENTITIES[name].list).body.data;
+    return this.#items[name].map((item, id) => ({ id, ...Object.fromEntries(Object.entries(item).filter(([key]) => !HIDDEN.includes(key))) }));
   }
 
-  #insert(name, input) {
-    const item = { ...input };
-    if (name === 'wireguardTunnel') item.name ??= `tun_wg${this.#items[name].length}`;
-    if (name === 'certificate') item.refid ??= `demo${this.#items[name].length}`;
-    if (name === 'staticMapping') item.parent_id ??= item.interface;
-    this.#items[name].push(item);
-    return item;
+  #write(name, method, input) {
+    const items = this.#items[name];
+    if (method !== 'POST' && input.id === undefined) return json(400, { message: 'Field `id` is required.' });
+    const current = method === 'POST' ? {} : items[Number(input.id)];
+    if (!current) return json(404, { message: `Object with ID \`${input.id}\` does not exist.` });
+    if (method === 'DELETE') return ok(items.splice(Number(input.id), 1)[0]);
+
+    // Fields the API does not know are dropped without a word, as it does.
+    const known = Object.fromEntries(Object.keys(MODELS[name]).filter((key) => input[key] !== undefined).map((key) => [key, input[key]]));
+    const next = { ...current, ...known };
+    const problem = Object.entries(MODELS[name]).map(([key, field]) => problemWith(key, next[key], field)).find(Boolean);
+    if (problem) return json(400, { message: problem });
+    if (method === 'POST') {
+      if (name === 'wireguardTunnel') next.name = `tun_wg${items.length}`;
+      items.push(next);
+    } else Object.assign(current, next);
+    return ok(this.#rows(name)[method === 'POST' ? items.length - 1 : Number(input.id)]);
   }
 
   /** Same interface as LabBox. */
@@ -156,29 +183,29 @@ export class DemoBackend {
   }
 
   renderConfig() {
-    const all = (name, render) => this.#items[name].map(render);
-    const net = (kind, value, port) => ({ [value === 'any' ? 'any' : kind]: value === 'any' ? '' : value, port: port ?? undefined });
+    const all = (name, render) => this.#rows(name).map(render);
+    const net = (kind, value, port) => ({ [value === 'any' ? 'any' : kind]: value === 'any' ? '' : value, port });
     const flag = (value) => (value ? '' : undefined);
     const tree = {
       system: {
-        user: all('user', (u) => ({ name: u.name, descr: u.descr, scope: u.scope ?? 'user', 'bcrypt-hash': 'x', email: u.email })),
+        user: all('user', (u) => ({ name: u.name, descr: u.descr, scope: u.scope ?? 'user', 'bcrypt-hash': 'x' })),
         group: all('group', (g) => ({ name: g.name, description: g.description })),
       },
       sysctl: { item: all('tunable', (t) => ({ tunable: t.tunable, value: t.value, descr: t.descr })) },
       filter: {
         rule: all('rule', (r) => ({
-          type: r.type, interface: r.interface?.join(','), ipprotocol: r.ipprotocol, protocol: r.protocol ?? undefined, descr: r.descr,
-          disabled: flag(r.disabled), sched: r.sched ?? undefined,
+          type: r.type, interface: r.interface?.join(','), ipprotocol: r.ipprotocol, protocol: r.protocol, descr: r.descr, floating: r.floating ? 'yes' : undefined,
+          disabled: flag(r.disabled), sched: r.sched,
           source: net('address', r.source, r.source_port), destination: net('address', r.destination, r.destination_port),
         })),
       },
       nat: {
         rule: all('portForward', (r) => ({
           interface: r.interface, protocol: r.protocol, target: r.target, 'local-port': r.local_port, descr: r.descr, disabled: flag(r.disabled),
-          source: net('address', r.source ?? 'any'), destination: net('address', r.destination, r.destination_port),
+          source: net('address', r.source, r.source_port), destination: net('address', r.destination, r.destination_port),
         })),
         outbound: {
-          mode: 'automatic',
+          mode: this.#store.handle('GET', '/firewall/nat/outbound/mode').body.data.mode,
           rule: all('outboundNat', (r) => ({
             interface: r.interface, target: r.target, descr: r.descr, disabled: flag(r.disabled),
             source: { network: r.source }, destination: net('network', r.destination),
@@ -199,19 +226,18 @@ export class DemoBackend {
         })),
       },
       virtualip: { vip: all('virtualIp', (v) => ({ mode: v.mode, interface: v.interface, subnet: v.subnet, subnet_bits: v.subnet_bits, descr: v.descr })) },
-      vlans: { vlan: all('vlan', (v) => ({ if: v.if, tag: v.tag, pcp: v.pcp ?? undefined, descr: v.descr })) },
+      vlans: { vlan: all('vlan', (v) => ({ if: v.if, tag: v.tag, pcp: v.pcp, descr: v.descr })) },
       bridges: { bridged: all('bridge', (b) => ({ members: b.members?.join(','), descr: b.descr })) },
-      dhcpd: {
-        lan: {
-          staticmap: all('staticMapping', (m) => ({ mac: m.mac ?? m.mac_address, ipaddr: m.ipaddr ?? m.ip_address, hostname: m.hostname, descr: m.descr ?? m.description })),
-        },
-      },
+      dhcpd: Object.fromEntries(
+        [...new Set(all('staticMapping', (m) => m.parent_id))].map((server) => [
+          server,
+          { staticmap: all('staticMapping', (m) => (m.parent_id === server ? { mac: m.mac, ipaddr: m.ipaddr, hostname: m.hostname, descr: m.descr } : undefined)) },
+        ]),
+      ),
       unbound: { hosts: all('hostOverride', (h) => ({ host: h.host, domain: h.domain, ip: h.ip?.join(','), descr: h.descr })) },
-      dnsmasq: { hosts: all('forwarderOverride', (h) => ({ host: h.host, domain: h.domain, ip: h.ip?.join(','), descr: h.descr })) },
+      dnsmasq: { hosts: all('forwarderOverride', (h) => ({ host: h.host, domain: h.domain, ip: h.ip, descr: h.descr })) },
       cron: {
-        item: all('cronJob', (c) => ({
-          minute: c.minute, hour: c.hour, mday: c.mday ?? c.day_of_month, month: c.month, wday: c.wday ?? c.day_of_week, who: c.who ?? c.user, command: c.command,
-        })),
+        item: all('cronJob', (c) => ({ minute: c.minute, hour: c.hour, mday: c.mday, month: c.month, wday: c.wday, who: c.who, command: c.command })),
       },
       openvpn: {
         'openvpn-server': all('openvpnServer', (s) => ({ mode: s.mode, protocol: s.protocol, local_port: s.local_port, description: s.description, disable: flag(s.disable), maxclients: s.maxclients, interface: s.interface })),
@@ -233,12 +259,19 @@ export class DemoBackend {
   }
 }
 
+function problemWith(name, value, { type, required, nullable }) {
+  if (value === undefined) return required ? `Field \`${name}\` is required.` : undefined;
+  if (value === null) return nullable ? undefined : `Field \`${name}\` cannot be null.`;
+  if ((Array.isArray(value) ? 'array' : typeof value) !== type) return `Field \`${name}\` must be of type \`${type}\`.`;
+  return required && value.length === 0 ? `Field \`${name}\` cannot be empty.` : undefined;
+}
+
 const escapeXml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 function render(node) {
   return Object.entries(node)
     .flatMap(([tag, value]) => (Array.isArray(value) ? value : [value]).map((one) => [tag, one]))
-    .filter(([, value]) => value !== undefined)
+    .filter(([, value]) => value !== undefined && value !== null)
     .map(([tag, value]) => `<${tag}>${typeof value === 'object' ? render(value) : escapeXml(value)}</${tag}>`)
     .join('');
 }

@@ -4,7 +4,8 @@
  *
  *   single / list   REST API v2 endpoints (writes / reads)
  *   xml             where the object lives in config.xml
- *   marks           fields that carry the `uitest_` prefix
+ *   marks           fields that carry the `uitest_` prefix, by their name in the API: the UI may
+ *                   send others too, which pfSense ignores
  *   unsafe(o, ctx)  why the object, as it would be after the write, is not allowed (or undefined)
  *   apply           endpoint that activates a change, if the UI or the cleanup has to call one
  *   deleteInBody    the API answers 500 to `?id=` for this one; the id goes in the JSON body
@@ -24,7 +25,7 @@ export const ENTITIES = {
     single: '/firewall/rule',
     list: '/firewall/rules',
     xml: 'filter/rule',
-    marks: ['descr', 'description'],
+    marks: ['descr'],
     apply: '/firewall/apply',
     unsafe: (o) => {
       if (isOn(o.disabled)) return undefined;
@@ -137,15 +138,15 @@ export const ENTITIES = {
     single: '/services/dhcp_server/static_mapping',
     list: '/services/dhcp_server/static_mappings',
     xml: 'dhcpd/*/staticmap',
-    marks: ['descr', 'description'],
+    marks: ['descr'],
     apply: '/services/dhcp_server/apply',
-    unsafe: (o) => (/^02:00:5e:00:53:/i.test(o.mac ?? o.mac_address) ? undefined : 'the MAC address could be a real device'),
+    unsafe: (o) => (/^02:00:5e:00:53:/i.test(o.mac) ? undefined : 'the MAC address could be a real device'),
   },
   hostOverride: {
     single: '/services/dns_resolver/host_override',
     list: '/services/dns_resolver/host_overrides',
     xml: 'unbound/hosts',
-    marks: ['descr', 'description'],
+    marks: ['descr'],
     apply: '/services/dns_resolver/apply',
     unsafe: (o) => (String(o.domain).endsWith('.invalid') ? undefined : 'test names end in .invalid'),
   },
@@ -153,7 +154,7 @@ export const ENTITIES = {
     single: '/services/dns_forwarder/host_override',
     list: '/services/dns_forwarder/host_overrides',
     xml: 'dnsmasq/hosts',
-    marks: ['descr', 'description'],
+    marks: ['descr'],
     apply: '/services/dns_forwarder/apply',
     unsafe: (o) => (String(o.domain).endsWith('.invalid') ? undefined : 'test names end in .invalid'),
   },
@@ -170,8 +171,8 @@ export const ENTITIES = {
     single: '/user',
     list: '/users',
     xml: 'system/user',
-    marks: ['name', 'username'],
-    unsafe: (o) => (has(o.priv) || has(o.privileges) ? 'the test user would have privileges' : undefined),
+    marks: ['name'],
+    unsafe: (o) => (has(o.priv) ? 'the test user would have privileges' : undefined),
   },
   group: {
     single: '/user/group',
@@ -179,13 +180,13 @@ export const ENTITIES = {
     xml: 'system/group',
     marks: ['name'],
     unsafe: (o) =>
-      has(o.priv) || has(o.member) || has(o.members) ? 'the test group would have members or privileges' : undefined,
+      has(o.priv) || has(o.member) ? 'the test group would have members or privileges' : undefined,
   },
   tunable: {
     single: '/system/tunable',
     list: '/system/tunables',
     xml: 'sysctl/item',
-    marks: ['tunable', 'name'],
+    marks: ['tunable'],
   },
   certificate: {
     single: '/system/certificate',

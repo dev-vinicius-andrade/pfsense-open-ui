@@ -46,9 +46,9 @@ export async function run(t) {
       ['/services/dhcp_servers', '/interfaces', '/services/dhcp_server/static_mappings', '/status/dhcp_server/leases'].map((path) => t.session.list(path).catch(() => [])),
     );
     const server = servers[0];
-    const iface = interfaces.find((i) => i.id === (server?.interface ?? server?.id));
+    const iface = interfaces.find((i) => i.id === server?.id);
     if (!server || !iface?.ipaddr || iface.ipaddr === 'dhcp') t.skip('no interface with a static address has a DHCP server');
-    const taken = [...mappings, ...leases].map((entry) => entry.ipaddr ?? entry.ip_address ?? entry.ip);
+    const taken = [...mappings, ...leases].map((entry) => entry.ipaddr ?? entry.ip);
     return freeAddress({ address: iface.ipaddr, prefix: Number(iface.subnet), from: server.range_from, to: server.range_to, taken });
   };
 
@@ -80,7 +80,14 @@ export async function run(t) {
   });
 
   await crud(t, {
-    open,
+    open: async () => {
+      // The API has these endpoints in any case, but answers 424 (or 404) without the Cron package.
+      await t.session.list('/services/cron/jobs').catch((error) => {
+        if ([404, 424].includes(error.status)) t.skip('the Cron package is not installed on this box');
+        throw error;
+      });
+      await open();
+    },
     scope: () => ui.panel('cron-jobs'),
     name: 'cron job (never due)',
     entity: 'cronJob',

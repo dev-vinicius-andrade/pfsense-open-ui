@@ -70,6 +70,7 @@ export async function run(t) {
     mark: 'uitest_vip',
     add: 'Add Virtual IP',
     save: ['Create', 'Save'],
+    apply: true,
     fill: async (dialog) => {
       await ui.choose(dialog, 'Type', /other/i);
       await ui.fill(dialog, 'Address', '192.0.2.50');

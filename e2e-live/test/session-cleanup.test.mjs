@@ -122,17 +122,30 @@ test('leftovers are found anywhere in config.xml, except in the change log', () 
 });
 
 test('cleanup removes every test object and nothing else', async () => {
-  const backend = new DemoBackend();
+  const backend = await DemoBackend.create();
   const session = new Session({ backend, ...DEMO_CREDENTIALS, secrets: new Secrets() });
   const guard = new WriteGuard({ readOnly: false, fetchList: (path) => session.list(path) });
   const before = backend.renderConfig();
   for (const n of [1, 2]) await session.call('POST', '/firewall/alias', { body: { name: `uitest_${n}`, type: 'host', address: ['192.0.2.1'] } });
-  await session.call('POST', '/firewall/rule', { body: { type: 'pass', descr: 'uitest_r', disabled: true, interface: ['lan'], source: 'any', destination: 'any' } });
-  await session.call('POST', '/system/certificate', { body: { descr: 'uitest_c', crt: 'x' } });
+  await session.call('POST', '/firewall/rule', { body: { type: 'pass', descr: 'uitest_r', disabled: true, interface: ['lan'], ipprotocol: 'inet', source: 'any', destination: 'any' } });
+  await session.call('POST', '/system/certificate', { body: { descr: 'uitest_c', crt: 'x', prv: 'y' } });
   const result = await cleanup({ session, guard, box: backend });
   assert.deepEqual(result.problems, []);
   assert.equal(result.removed.length, 4);
   assert.equal(backend.renderConfig(), before);
+});
+
+test('the stand-in for the API ignores or refuses what the API does', async () => {
+  const session = new Session({ backend: await DemoBackend.create(), ...DEMO_CREDENTIALS, secrets: new Secrets() });
+  const refused = (method, path, body) => assert.rejects(session.call(method, path, { body }), { status: 400 });
+  await refused('POST', '/services/cron/job', { minute: '0', hour: '0', day_of_month: '1', month: '1', day_of_week: '1', user: 'nobody', command: 'uitest_' });
+  await refused('POST', '/interface/vlan', { if: 'em1', tag: '4090' });
+  await refused('PATCH', '/user', { name: 'uitest_user', descr: 'x' });
+  await refused('POST', '/firewall/nat/port_forward', { descr: 'uitest_f' });
+  const alias = await session.call('POST', '/firewall/alias', { body: { name: 'uitest_a', type: 'host', description: 'x' } });
+  assert.ok(!('description' in alias));
+  const user = await session.call('POST', '/user', { body: { name: 'uitest_u', password: 'made up here' } });
+  assert.ok(!('password' in user));
 });
 
 test('config.xml is read with entities, CDATA and repeated tags', () => {

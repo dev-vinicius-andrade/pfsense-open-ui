@@ -6,7 +6,8 @@ const APPLY = new Set([
   '/interface/apply',
 ]);
 
-const LOCATORS = ['id', 'refid', 'name', 'username'];
+/** An id is a list position, counted per parent where there is one. The API knows no other address. */
+const LOCATORS = ['id', 'parent_id'];
 const TIME_RANGE = '/firewall/schedule/time_range';
 
 /**
@@ -50,11 +51,9 @@ export class WriteGuard {
     if (method === 'POST') return this.#checkResult(entity, body ?? {});
     if (method !== 'PATCH' && method !== 'DELETE') return `${method} ${apiPath} is not allowed`;
 
+    // Also refused without a match: PHP may read an id such as "01" as another object's.
     const targets = await this.#targets(entity, { ...query, ...body });
-    if (targets.length === 0) {
-      // The firewall answers "not found" by itself; without any address the request must not go out.
-      return LOCATORS.some((key) => ({ ...query, ...body })[key] !== undefined) ? undefined : 'it does not say which object it means';
-    }
+    if (targets.length === 0) return 'it does not name an existing object';
     if (!targets.every((target) => isTestObject(entity, target))) {
       return `it would ${method === 'DELETE' ? 'delete' : 'change'} an object that is not a test object`;
     }
@@ -69,15 +68,10 @@ export class WriteGuard {
   async #targets(entity, request) {
     const list = await this.fetchList(entity.list);
     const same = (a, b) => a !== undefined && b !== undefined && String(a) === String(b);
-    if (request.id !== undefined) {
-      return list.filter(
-        (item, index) =>
-          same(item.id ?? index, request.id) && (request.parent_id === undefined || same(item.parent_id, request.parent_id)),
-      );
-    }
-    if (request.refid !== undefined) return list.filter((item) => same(item.refid, request.refid));
-    const name = request.name ?? request.username;
-    return name === undefined ? [] : list.filter((item) => same(item.name ?? item.username ?? item.tunable, name));
+    return list.filter(
+      (item, index) =>
+        same(item.id ?? index, request.id) && (request.parent_id === undefined || same(item.parent_id, request.parent_id)),
+    );
   }
 
   async #checkResult(entity, object) {

@@ -3,6 +3,8 @@ import { crud } from '../lib/crud.mjs';
 export const id = 'firewall';
 export const title = 'Firewall';
 
+const onLanAndWan = (interfaces) => interfaces?.split(',').sort().join(',') === 'lan,wan';
+
 export async function run(t) {
   const { ui } = t;
 
@@ -89,6 +91,36 @@ export async function run(t) {
       await ui.fill(dialog, 'Description', 'uitest_rule edited');
     },
     changed: { descr: 'uitest_rule edited', disabled: (value) => value !== undefined, 'destination/port': '9443' },
+    deleteButton: 'Delete rule',
+  });
+
+  await crud(t, {
+    ...rules,
+    open: () => ui.open('/firewall?iface=__floating__'),
+    id: 'floatingRule',
+    name: 'floating rule (disabled)',
+    entity: 'rule',
+    mark: 'uitest_floating',
+    add: 'Add Rule',
+    save: 'Save Rule',
+    apply: true,
+    fill: async (dialog) => {
+      await ui.toggle(dialog, 'Enabled', false);
+      await ui.control(dialog, 'Interface').getByRole('combobox').first().click();
+      const list = t.page.getByRole('listbox').last();
+      for (const name of ['lan', 'wan']) await list.locator(`[data-value="${name}"]`).click();
+      await t.page.keyboard.press('Escape');
+      await list.waitFor({ state: 'hidden' });
+      await ui.choose(dialog, 'Source Type', /host/i);
+      await ui.fill(dialog, 'Source Address', '192.0.2.40');
+      await ui.choose(dialog, 'Destination Type', /host/i);
+      await ui.fill(dialog, 'Destination Address', '192.0.2.41');
+      await ui.fill(dialog, 'Description', 'uitest_floating');
+    },
+    stored: { descr: 'uitest_floating', disabled: (value) => value !== undefined, floating: 'yes', interface: onLanAndWan },
+    editButton: 'Edit rule',
+    change: (dialog) => ui.fill(dialog, 'Description', 'uitest_floating edited'),
+    changed: { descr: 'uitest_floating edited', disabled: (value) => value !== undefined, floating: 'yes', interface: onLanAndWan },
     deleteButton: 'Delete rule',
   });
 

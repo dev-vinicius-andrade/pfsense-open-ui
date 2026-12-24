@@ -70,6 +70,8 @@ class Problems {
 const EXPECTED_FAILURES = [
   { method: 'GET', path: '/services/dns_forwarder/settings', status: [404] },
   { method: 'GET', path: '/system/update', status: [404, 405] },
+  // Without the Cron package; the cron job test says so.
+  { method: 'GET', path: '/services/cron/jobs', status: [404, 424] },
 ];
 const isExpectedFailure = (call) =>
   EXPECTED_FAILURES.some((e) => e.method === call.method && e.path === call.path && e.status.includes(call.status));

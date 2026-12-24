@@ -25,7 +25,7 @@ test('anything that is not a listed write is refused', async () => {
   await refused('PATCH', '/interface', { id: 'lan' }, { ipaddr: '10.0.0.1', descr: 'uitest_' });
   await refused('PATCH', '/services/ssh', {}, { port: 2222 });
   await refused('PATCH', '/system/hostname', {}, { hostname: 'uitest_' });
-  await refused('PATCH', '/firewall/nat/outbound/mode', {}, { mode: 'manual' });
+  await refused('PATCH', '/firewall/nat/outbound/mode', {}, { mode: 'advanced' });
   await refused('PUT', '/firewall/rules', {}, []);
   await refused('DELETE', '/firewall/rules', {}, { ids: [1] });
   await refused('POST', '/diagnostics/halt_system');
@@ -60,18 +60,26 @@ test('existing objects are only changed or deleted when they carry the prefix', 
   await allowed('DELETE', '/firewall/alias', {}, { id: 1 });
   await refused('DELETE', '/firewall/alias', { id: '1' }, { id: 0 });
   await refused('DELETE', '/firewall/alias');
+  await refused('DELETE', '/firewall/alias', { id: '01' });
   await refused('PATCH', '/user', {}, { id: 0, descr: 'x' });
   await refused('DELETE', '/user', { username: 'admin' });
-  await refused('DELETE', '/system/certificate', { refid: 'aaa' });
-  await allowed('DELETE', '/system/certificate', { refid: 'bbb' });
+  await refused('DELETE', '/system/certificate', { refid: 'bbb' });
+  await refused('DELETE', '/system/certificate', { id: 0 });
+  await allowed('DELETE', '/system/certificate', { id: 1 });
 });
 
 test('ids that repeat per parent need all matches to be test objects', async () => {
   await refused('DELETE', '/services/dhcp_server/static_mapping', { id: 0 });
   await refused('DELETE', '/services/dhcp_server/static_mapping', { id: 0, parent_id: 'lan' });
   await allowed('DELETE', '/services/dhcp_server/static_mapping', { id: 0, parent_id: 'opt1' });
+  await refused('DELETE', '/services/dhcp_server/static_mapping', { id: 0, parent_id: 'opt1' }, { parent_id: 'lan' });
   await refused('POST', '/firewall/schedule/time_range', {}, { parent_id: 0 });
   await allowed('POST', '/firewall/schedule/time_range', {}, { parent_id: 1 });
+});
+
+test('only the real field names count as the mark', async () => {
+  await refused('POST', '/firewall/rule', {}, { ...RULE, descr: 'x', description: 'uitest_x' });
+  await refused('POST', '/user', {}, { username: 'uitest_user', name: 'someone' });
 });
 
 test('objects that could affect the firewall are refused even with the prefix', async () => {
