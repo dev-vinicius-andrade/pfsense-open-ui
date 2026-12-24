@@ -51,7 +51,7 @@ export function FirmwareTab({ config }: FirmwareTabProps) {
   });
 
   const isLoading = versionQuery.isLoading || updateCheckQuery.isLoading;
-  const isError = versionQuery.isError || updateCheckQuery.isError;
+  const isError = versionQuery.isError;
 
   if (isLoading) {
     return (
@@ -122,7 +122,16 @@ export function FirmwareTab({ config }: FirmwareTabProps) {
           </Button>
         </Box>
 
-        {updateStatus?.update_available ? (
+        {updateCheckQuery.isError ? (
+          <Alert severity="error">
+            Could not check for updates. It is not known whether this system is up to date.
+          </Alert>
+        ) : updateStatus?.update_available === undefined ? (
+          <Alert severity="warning">
+            The pfSense REST API cannot check for updates, so it is not known whether this system is up to date.
+            Check in the pfSense web interface, under System &gt; Update.
+          </Alert>
+        ) : updateStatus.update_available ? (
           <Alert
             severity="info"
             icon={<SystemUpdateIcon fontSize="inherit" />}

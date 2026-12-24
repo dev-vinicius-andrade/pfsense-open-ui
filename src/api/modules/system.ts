@@ -95,7 +95,8 @@ export interface ArpEntry {
 
 
 export interface FirmwareUpdateStatus {
-  update_available: boolean;
+  /** Missing when the API cannot tell. */
+  update_available?: boolean;
   current_version: string;
   new_version?: string;
   release_date?: string;
@@ -329,10 +330,10 @@ export async function checkFirmwareUpdate(): Promise<ApiResponse<FirmwareUpdateS
     return await get<ApiResponse<FirmwareUpdateStatus>>('/system/update');
   } catch (error) {
     // The real REST API only exposes POST /system/update (apply); there is no
-    // "check" endpoint (GET answers 404/405). Report "no update info" instead of failing.
+    // "check" endpoint (GET answers 404/405). Say "unknown", never "no update".
     const status = (error as { response?: { status?: number } }).response?.status;
     if (status === 404 || status === 405) {
-      return { status: 'ok', data: { update_available: false, current_version: '' } } as ApiResponse<FirmwareUpdateStatus>;
+      return { status: 'ok', data: { current_version: '' } } as ApiResponse<FirmwareUpdateStatus>;
     }
     throw error;
   }
