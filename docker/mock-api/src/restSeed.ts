@@ -76,6 +76,19 @@ export const SEED_INTERFACES: Row[] = [
   iface({ id: 'opt2', if: 'em3', descr: 'IOT', typev4: 'static', ipaddr: '172.16.0.1', subnet: 24, blockpriv: true }),
 ];
 
+const link = (name: string, descr: string, hwif: string, over: Row): Row => ({
+  name, descr, hwif, status: 'up', macaddr: `52:54:00:12:34:0${hwif.slice(-1)}`, mtu: '1500', media: '1000baseT <full-duplex>',
+  ipaddr: '', subnet: '', ipaddrv6: '', subnetv6: '', inbytes: 0, outbytes: 0, inpkts: 0, outpkts: 0, inerrs: 0, outerrs: 0, ...over,
+});
+
+/** `/status/interfaces`: live state, keyed by `name` (the interface id), with the leased address and hardware MAC. */
+export const SEED_INTERFACE_STATUS: Row[] = [
+  link('wan', 'WAN', 'em0', { ipaddr: '203.0.113.42', subnet: '255.255.255.0', inbytes: 1_245_678_900, outbytes: 876_543_210, inpkts: 1_034_221, outpkts: 812_004 }),
+  link('lan', 'LAN', 'em1', { ipaddr: '192.168.1.1', subnet: '255.255.255.0', ipaddrv6: 'fd00:1::1', subnetv6: '64', inbytes: 987_654_321, outbytes: 1_123_456_789, inpkts: 802_113, outpkts: 990_451 }),
+  link('opt1', 'DMZ', 'em2', { ipaddr: '10.10.10.1', subnet: '255.255.255.0', inbytes: 45_678_900, outbytes: 34_567_890, inpkts: 40_112, outpkts: 31_870 }),
+  link('opt2', 'IOT', 'em3', { status: 'down', ipaddr: '172.16.0.1', subnet: '255.255.255.0', media: 'autoselect' }),
+];
+
 const dhcpServer = (id: string, range_from: string, range_to: string): Row => ({
   id, interface: id, enable: true, range_from, range_to, domain: '', dnsserver: [], gateway: '', defaultleasetime: 7200,
   maxleasetime: 86400, denyunknown: null,

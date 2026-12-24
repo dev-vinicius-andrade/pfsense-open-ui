@@ -337,6 +337,12 @@ export async function updateVirtualIp(id: number, v: VirtualIpInput): Promise<vo
   await patch('/firewall/virtual_ip', { id, ...wire });
 }
 
+/** True when saved virtual IPs are not active yet: the API never applies them by itself. */
+export async function fetchVirtualIpsPending(): Promise<boolean> {
+  const response = await get<ApiResponse<{ applied?: boolean }>>('/firewall/virtual_ip/apply');
+  return response.data?.applied === false;
+}
+
 export async function deleteVirtualIp(id: number): Promise<void> {
   await del('/firewall/virtual_ip', { params: { id } });
 }

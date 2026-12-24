@@ -1,10 +1,13 @@
 import { get, post, patch, del } from '../client';
 import type { ApiResponse } from '../types';
+import { changedFields } from '../wireDiff';
 
 // --- Types ---
 
-export type Ipv4ConfigType = 'none' | 'static' | 'dhcp' | 'pppoe' | 'pptp' | 'l2tp';
-export type Ipv6ConfigType = 'none' | 'static' | 'slaac' | 'dhcp6' | '6to4' | 'track6';
+/** `ppp`, `pppoe`, `pptp` and `l2tp` are read-only: the API reports them as `none` and cannot write them. */
+export type Ipv4ConfigType = 'none' | 'static' | 'dhcp' | PppType;
+export type PppType = 'ppp' | 'pppoe' | 'pptp' | 'l2tp';
+export type Ipv6ConfigType = 'none' | 'static' | 'slaac' | 'dhcp6' | '6rd' | '6to4' | 'track6';
 export type InterfaceStatus = 'up' | 'down' | 'no carrier' | 'unknown';
 
 export interface InterfaceConfig {
@@ -20,10 +23,15 @@ export interface InterfaceConfig {
   ipv6_address?: string;
   ipv6_subnet?: number;
   ipv6_gateway?: string;
+  track6_interface?: string;
+  track6_prefix_id_hex?: string;
   mtu?: number;
   mss?: number;
   speed_duplex?: string;
+  /** The address in use. */
   macaddr?: string;
+  /** The override from the config; empty when the hardware address is used. */
+  spoofmac?: string;
   blockpriv: boolean;
   blockbogons: boolean;
   status?: InterfaceStatus;
@@ -87,8 +95,13 @@ export interface InterfaceGroup {
 
 // --- Interfaces ---
 
-const IPV4_TYPES: Ipv4ConfigType[] = ['none', 'static', 'dhcp', 'pppoe', 'pptp', 'l2tp'];
-const IPV6_TYPES: Ipv6ConfigType[] = ['none', 'static', 'slaac', 'dhcp6', '6to4', 'track6'];
+const PPP_TYPE = /^(pppoe|pptp|l2tp|ppp)\d*$/;
+
+export function isPppInterface(iface: Pick<InterfaceConfig, 'ipv4_type'>): boolean {
+  return PPP_TYPE.test(iface.ipv4_type);
+}
+
+const IPV6_TYPES: Ipv6ConfigType[] = ['none', 'static', 'slaac', 'dhcp6', '6rd', '6to4', 'track6'];
 
 interface LiveInterface {
   status?: string;
@@ -107,35 +120,48 @@ function cidr(mask: unknown): number | undefined {
   return mask.includes('.') ? bits : undefined;
 }
 
+/** The API calls a static IPv6 address `staticv6`. */
+const ipv6TypeFromWire = (type: unknown) => (type === 'staticv6' ? 'static' : String(type ?? 'none')) as Ipv6ConfigType;
+const ipv6TypeToWire = (type: Ipv6ConfigType) => (type === 'static' ? 'staticv6' : type);
+
+function ipv4TypeFromWire(raw: Record<string, unknown>): Ipv4ConfigType {
+  if (raw.typev4 === 'static' || raw.typev4 === 'dhcp') return raw.typev4;
+  // PPP links are reported as `none`; the type is still in `ipaddr` or in the port name (`pppoe0`).
+  const ppp = PPP_TYPE.exec(String(raw.ipaddr ?? '')) ?? PPP_TYPE.exec(String(raw.if ?? ''));
+  return ppp ? (ppp[1] as PppType) : 'none';
+}
+
 /**
- * Real API (`GET /interfaces`): `typev4`, `ipaddr` (an address, or the literal "dhcp"), `subnet`,
- * `typev6`, `ipaddrv6`, `spoofmac`, nullable `mtu`/`mss`, no status. Mock API: `ipv4_type`, `ipv4_address`...
+ * `GET /interfaces`: `typev4`, `ipaddr` (an address, or the type name), `subnet`, `typev6`, `ipaddrv6`, `spoofmac`,
+ * nullable `mtu`/`mss`, no status.
  * `live` is the matching `/status/interfaces` row, used for the status and the leased address.
  */
 export function normalizeInterfaceConfig(raw: Record<string, unknown>, live?: LiveInterface): InterfaceConfig {
   const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v !== '' ? Number(v) : undefined);
-  const t4 = String(raw.ipv4_type ?? raw.typev4 ?? (raw.ipaddr === 'dhcp' ? 'dhcp' : raw.ipaddr ? 'static' : 'none'));
-  const t6 = String(raw.ipv6_type ?? raw.typev6 ?? 'none');
-  const staticAddr4 = typeof raw.ipaddr === 'string' && raw.ipaddr !== 'dhcp' ? raw.ipaddr : undefined;
-  const staticAddr6 = typeof raw.ipaddrv6 === 'string' && !['dhcp6', 'slaac', 'track6', '6to4'].includes(raw.ipaddrv6) ? raw.ipaddrv6 : undefined;
-  const status = String(raw.status ?? live?.status ?? 'unknown');
+  const text = (v: unknown) => (v ? String(v) : undefined);
+  const t4 = ipv4TypeFromWire(raw);
+  const t6 = ipv6TypeFromWire(raw.typev6);
+  const status = String(live?.status ?? 'unknown');
   return {
     id: String(raw.id ?? ''),
     if: String(raw.if ?? ''),
     descr: String(raw.descr ?? raw.id ?? ''),
     enable: Boolean(raw.enable),
-    ipv4_type: (IPV4_TYPES.includes(t4 as Ipv4ConfigType) ? t4 : 'none') as Ipv4ConfigType,
-    ipv4_address: (raw.ipv4_address as string | undefined) ?? staticAddr4 ?? (live?.ipaddr || undefined),
-    ipv4_subnet: num(raw.ipv4_subnet) ?? num(raw.subnet) ?? cidr(live?.subnet),
-    ipv4_gateway: (raw.ipv4_gateway ?? raw.gateway ?? undefined) as string | undefined,
-    ipv6_type: (IPV6_TYPES.includes(t6 as Ipv6ConfigType) ? t6 : 'none') as Ipv6ConfigType,
-    ipv6_address: (raw.ipv6_address as string | undefined) ?? staticAddr6 ?? (live?.ipaddrv6 || undefined),
-    ipv6_subnet: num(raw.ipv6_subnet) ?? num(raw.subnetv6) ?? cidr(live?.subnetv6),
-    ipv6_gateway: (raw.ipv6_gateway ?? raw.gatewayv6 ?? undefined) as string | undefined,
+    ipv4_type: t4,
+    ipv4_address: t4 === 'static' ? text(raw.ipaddr) : text(live?.ipaddr),
+    ipv4_subnet: (t4 === 'static' ? num(raw.subnet) : undefined) ?? cidr(live?.subnet),
+    ipv4_gateway: text(raw.gateway),
+    ipv6_type: IPV6_TYPES.includes(t6) ? t6 : 'none',
+    ipv6_address: t6 === 'static' ? text(raw.ipaddrv6) : text(live?.ipaddrv6),
+    ipv6_subnet: (t6 === 'static' ? num(raw.subnetv6) : undefined) ?? cidr(live?.subnetv6),
+    ipv6_gateway: text(raw.gatewayv6),
+    track6_interface: text(raw.track6_interface),
+    track6_prefix_id_hex: text(raw.track6_prefix_id_hex),
     mtu: num(raw.mtu),
     mss: num(raw.mss),
-    speed_duplex: (raw.speed_duplex as string | undefined) ?? (raw.media ? String(raw.media) : undefined),
-    macaddr: (raw.macaddr as string | undefined) ?? (raw.spoofmac ? String(raw.spoofmac) : live?.macaddr),
+    speed_duplex: text(raw.media),
+    macaddr: text(live?.macaddr) ?? text(raw.spoofmac),
+    spoofmac: text(raw.spoofmac),
     blockpriv: Boolean(raw.blockpriv),
     blockbogons: Boolean(raw.blockbogons),
     status: (['up', 'down', 'no carrier'].includes(status) ? status : 'unknown') as InterfaceStatus,
@@ -156,52 +182,44 @@ export async function fetchInterfaces(): Promise<InterfaceConfig[]> {
   return (response.data ?? []).map((raw) => normalizeInterfaceConfig(raw, live[String(raw.id)]));
 }
 
-export interface UpdateInterfacePayload {
-  descr: string;
-  enable: boolean;
-  ipv4_type: Ipv4ConfigType;
-  ipv4_address?: string;
-  ipv4_subnet?: number;
-  ipv4_gateway?: string;
-  pppoe_username?: string;
-  pppoe_password?: string;
-  pppoe_service?: string;
-  ipv6_type: Ipv6ConfigType;
-  ipv6_address?: string;
-  ipv6_subnet?: number;
-  ipv6_gateway?: string;
-  mtu?: number;
-  mss?: number;
-  speed_duplex?: string;
-  macaddr?: string;
-  blockpriv: boolean;
-  blockbogons: boolean;
-}
+export type UpdateInterfacePayload = Omit<InterfaceConfig, 'id' | 'if' | 'macaddr' | 'status'>;
 
-export function toWireInterface(id: string, p: UpdateInterfacePayload): Record<string, unknown> {
-  const isStatic4 = p.ipv4_type === 'static';
-  return {
-    ...p,
-    id,
+/**
+ * Wire form of everything the edit form shows. Fields that do not belong to the chosen address type are left out;
+ * the API wants the type name again in `ipaddr`/`ipaddrv6` when there is no address.
+ */
+export function toWireInterface(p: UpdateInterfacePayload): Record<string, unknown> {
+  const wire: Record<string, unknown> = {
+    descr: p.descr,
+    enable: p.enable,
+    spoofmac: p.spoofmac || '',
+    mtu: p.mtu ?? null,
+    mss: p.mss ?? null,
+    media: p.speed_duplex || '',
+    blockpriv: p.blockpriv,
+    blockbogons: p.blockbogons,
     typev4: p.ipv4_type,
-    ipaddr: isStatic4 ? p.ipv4_address : undefined,
-    subnet: isStatic4 ? p.ipv4_subnet : undefined,
-    gateway: isStatic4 ? p.ipv4_gateway : undefined,
-    typev6: p.ipv6_type,
-    ipaddrv6: p.ipv6_type === 'static' ? p.ipv6_address : undefined,
-    subnetv6: p.ipv6_type === 'static' ? p.ipv6_subnet : undefined,
-    gatewayv6: p.ipv6_type === 'static' ? p.ipv6_gateway : undefined,
-    spoofmac: p.macaddr,
+    typev6: ipv6TypeToWire(p.ipv6_type),
   };
+  if (p.ipv4_type === 'dhcp') wire.ipaddr = 'dhcp';
+  if (p.ipv4_type === 'static') {
+    Object.assign(wire, { ipaddr: p.ipv4_address, subnet: p.ipv4_subnet, gateway: p.ipv4_gateway || null });
+  }
+  if (p.ipv6_type === 'static') {
+    Object.assign(wire, { ipaddrv6: p.ipv6_address, subnetv6: p.ipv6_subnet, gatewayv6: p.ipv6_gateway || null });
+  } else if (p.ipv6_type !== 'none') {
+    wire.ipaddrv6 = p.ipv6_type;
+  }
+  if (p.ipv6_type === 'track6') {
+    Object.assign(wire, { track6_interface: p.track6_interface, track6_prefix_id_hex: p.track6_prefix_id_hex || '0' });
+  }
+  return wire;
 }
 
-export async function updateInterface(
-  id: string,
-  payload: UpdateInterfacePayload,
-): Promise<void> {
-  // Real API reads the target from the body `id` and uses typev4/ipaddr/...; the mock reads ?id= and ipv4_*.
-  // Send both spellings so either backend accepts the update.
-  await patch(`/interface?id=${encodeURIComponent(id)}`, toWireInterface(id, payload));
+/** Sends only what changed, so settings the form does not know (6rd, DHCP options...) are never part of the save. */
+export async function updateInterface(iface: InterfaceConfig, payload: UpdateInterfacePayload): Promise<void> {
+  if (isPppInterface(iface)) throw new Error('This pfSense REST API cannot edit PPP interfaces.');
+  await patch('/interface', { id: iface.id, ...changedFields(toWireInterface(iface), toWireInterface(payload)) });
 }
 
 export async function deleteInterface(id: string): Promise<void> {
@@ -338,6 +356,12 @@ export async function deleteInterfaceGroup(id: string): Promise<void> {
 }
 
 // --- Apply Changes ---
+
+/** True when saved interface changes are not active yet. */
+export async function fetchInterfacesPending(): Promise<boolean> {
+  const response = await get<ApiResponse<{ applied?: boolean }>>('/interface/apply');
+  return response.data?.applied === false;
+}
 
 export async function applyInterfaceChanges(): Promise<void> {
   await post('/interface/apply');

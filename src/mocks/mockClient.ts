@@ -11,7 +11,6 @@
 
 import {
   MOCK_SYSTEM_STATUS,
-  MOCK_INTERFACES,
   MOCK_SERVICES,
   MOCK_ARP_ENTRIES,
   MOCK_USERS,
@@ -21,7 +20,7 @@ import {
   MOCK_FIREWALL_ADVANCED_SETTINGS,
 } from './mockData';
 import { createRestStore } from './restStore';
-import { REST_SEED, SEED_ALIASES, SEED_DHCP_LEASES, SEED_GATEWAY_STATUS } from './restSeed';
+import { REST_SEED, SEED_ALIASES, SEED_DHCP_LEASES, SEED_GATEWAY_STATUS, SEED_INTERFACE_STATUS } from './restSeed';
 
 const delay = (ms = import.meta.env.MODE === 'test' ? 0 : 200) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -113,7 +112,7 @@ const ROUTES: Record<string, () => MockResponse> = {
   // Status endpoints
   'GET /api/v2/status/system': () => ok(MOCK_SYSTEM_STATUS),
   'GET /api/v2/status/gateways': () => ok(SEED_GATEWAY_STATUS),
-  'GET /api/v2/status/interfaces': () => ok(MOCK_INTERFACES),
+  'GET /api/v2/status/interfaces': () => ok(SEED_INTERFACE_STATUS),
   'GET /api/v2/status/services': () => ok(MOCK_SERVICES),
   'GET /api/v2/system/version': () => ok({ version: MOCK_SYSTEM_STATUS.version, platform: MOCK_SYSTEM_STATUS.platform, build_date: '2024-11-01', branch: 'RELENG_2_9_0' }),
   'GET /api/v2/firewall/states/size': () => ok(MOCK_STATE_TABLE_SIZE),

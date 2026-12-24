@@ -41,11 +41,11 @@ describe('real pfSense REST API v2 shapes', () => {
   });
 
   it('writes a static interface in the real shape', () => {
-    const wire = toWireInterface('lan', {
+    const wire = toWireInterface({
       descr: 'LAN', enable: true, ipv4_type: 'static', ipv4_address: '192.168.1.1', ipv4_subnet: 24,
       ipv6_type: 'none', blockpriv: false, blockbogons: false,
     });
-    expect(wire).toMatchObject({ id: 'lan', typev4: 'static', ipaddr: '192.168.1.1', subnet: 24, typev6: 'none' });
+    expect(wire).toMatchObject({ typev4: 'static', ipaddr: '192.168.1.1', subnet: 24, typev6: 'none' });
   });
 
   it('maps groups, version and state table size', () => {

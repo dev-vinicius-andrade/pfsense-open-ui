@@ -14,7 +14,9 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import { fetchVirtualIps, deleteVirtualIp } from '@/api/modules/nat';
+import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
+import { useApplyChanges } from '@/hooks/useApplyChanges';
+import { fetchVirtualIps, fetchVirtualIpsPending, deleteVirtualIp } from '@/api/modules/nat';
 import type { VirtualIp } from '@/api/modules/nat';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import type { PanelLayout } from '@/layout/types';
@@ -54,14 +56,24 @@ export function VirtualIpsPanel({ panelId, layout }: VirtualIpsPanelProps) {
   const [formTarget, setFormTarget] = useState<VirtualIp | null | undefined>(undefined);
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deleteVirtualIp(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['virtual-ips'] });
+    onSuccess: async () => {
+      // Ids are positions: keep the list out of reach until it is reloaded.
+      await queryClient.invalidateQueries({ queryKey: ['virtual-ips'] });
       setDeleteTarget(null);
     },
   });
   const { data: vips, isLoading, error, refetch } = useQuery({
     queryKey: ['virtual-ips'],
     queryFn: fetchVirtualIps,
+  });
+  // Under the `virtual-ips` key, so every change that reloads the list asks for this again.
+  const { data: hasPendingChanges = false } = useQuery({
+    queryKey: ['virtual-ips', 'pending'],
+    queryFn: fetchVirtualIpsPending,
+  });
+  const applyMutation = useApplyChanges({
+    endpoint: '/firewall/virtual_ip/apply',
+    invalidateKeys: [['virtual-ips']],
   });
 
   if (isLoading) {
@@ -131,6 +143,13 @@ export function VirtualIpsPanel({ panelId, layout }: VirtualIpsPanelProps) {
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
+      <PendingChangesBanner
+        hasChanges={hasPendingChanges}
+        onApply={() => applyMutation.mutate()}
+        isApplying={applyMutation.isPending}
+        message="Virtual IP changes are saved. Apply them to make them active."
+      />
+
       {config.showAddButton && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setFormTarget(null)}>
@@ -158,7 +177,7 @@ export function VirtualIpsPanel({ panelId, layout }: VirtualIpsPanelProps) {
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
-          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+          if (deleteTarget && !deleteMutation.isPending) deleteMutation.mutate(deleteTarget.id);
         }}
         onCancel={() => setDeleteTarget(null)}
       />
