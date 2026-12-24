@@ -299,6 +299,33 @@ VITE_DEMO_MODE=true npm run build
 | `VITE_DEMO_MODE` | Enable mock data mode (`true` for GitHub Pages) | `false` |
 | `VITE_APP_TITLE` | Application title | `pfSense UI` |
 
+### Live end-to-end tests
+
+`e2e-live/` drives the UI in a real browser against a lab pfSense: it opens every page, then creates,
+edits, applies and deletes one object of everything the UI supports, and looks in `config.xml` over
+SSH after each write. Use it on a lab box, not on a firewall you depend on.
+
+```bash
+npm run test:live                               # https://10.50.0.70/ui/, in a visible browser
+npm run test:live -- --only firewall --slow 400 # one area, slower
+npm run test:live -- --read-only --headless     # look at every page, change nothing
+npm run test:live -- --help                     # all options
+```
+
+- **Sign-in**: username and password are asked in the terminal, with hidden input. They stay in memory
+  and are never accepted as an option, an environment variable or a file. Recording starts after the
+  sign-in, and the recorded browser never holds the API token.
+- **SSH**: needs key access as `admin` (`--ssh-user`, `--ssh-key`), unless `--read-only`.
+- **Safety**: test objects are named `uitest_...`, and a filter refuses every other write. `config.xml` is
+  first copied to `/root/config.before-ui-tests-<time>.xml`. Test objects are removed at the end, also
+  after a failure or Ctrl+C (press it once and wait).
+- **Results**: `e2e-live/results/<time>/index.html` and `report.md`, with screenshots, videos and traces.
+- **Without a firewall**: start `VITE_DEMO_MODE=true npx vite --port 5199` and add
+  `--base-url http://localhost:5199/pfsense-open-ui/`. That tries out the suite, not pfSense.
+  `npm run test:live:unit` tests its safety rules.
+
+It uses Playwright's Chromium (`npx playwright install chromium`), or an installed Chrome or Edge.
+
 ## Architecture
 
 See the architecture decision record in the vault: [`architecture/decisions/2026-11-23-01-tech-stack-and-api-integration.md`](https://github.com/dev-vinicius-andrade/pfsense-open-ui/blob/main/docs/architecture.md)

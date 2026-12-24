@@ -12,6 +12,8 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "test:live": "node e2e-live/run.mjs",
+    "test:live:unit": "node --test \"e2e-live/test/*.test.mjs\"",
     "package": "bash scripts/package-release.sh"
   },
   "dependencies": {
