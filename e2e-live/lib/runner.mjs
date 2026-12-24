@@ -61,8 +61,7 @@ export async function testRun({ options, suites, target, session, secrets, demo 
     await signInThroughPage({ browser, loginUrl: urlFor(options.baseUrl, demo)('/login'), session });
     say('Signed in. Recording starts now.\n');
 
-    const interfaces = await session.list('/interfaces');
-    protectInterfaces(guard, interfaces, new URL(options.baseUrl).hostname);
+    await protectInterfaces(guard, session, new URL(options.baseUrl).hostname);
 
     if (!options.readOnly) {
       run.backup = await target.box.backup(stamp);
@@ -152,9 +151,13 @@ function urlFor(baseUrl, demo) {
 }
 
 /** WAN, LAN and whatever this computer talks to stay out of every test, by id and by port name. */
-function protectInterfaces(guard, interfaces, hostname) {
-  const own = interfaces.filter((i) => ['wan', 'lan'].includes(i.id) || i.ipaddr === hostname);
-  guard.context.protectedInterfaces = new Set(['wan', 'lan', ...own.flatMap((i) => [i.id, i.if])]);
+async function protectInterfaces(guard, session, hostname) {
+  const interfaces = await session.list('/interfaces');
+  // An address from DHCP is only in the status, not in the configuration.
+  const status = await session.list('/status/interfaces').catch(() => []);
+  const entry = status.filter((i) => String(i.ipaddr).split('/')[0] === hostname).map((i) => i.name);
+  const own = interfaces.filter((i) => ['wan', 'lan', ...entry].includes(i.id) || i.ipaddr === hostname);
+  guard.context.protectedInterfaces = new Set(['wan', 'lan', ...entry, ...own.flatMap((i) => [i.id, i.if])]);
 }
 
 /** Ctrl+C stops the tests, not the cleanup. Only a third press gives up on that too. */

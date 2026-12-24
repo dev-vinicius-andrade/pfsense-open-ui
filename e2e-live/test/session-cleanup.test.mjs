@@ -6,6 +6,7 @@ import { Secrets } from '../lib/secrets.mjs';
 import { LabBackend, Session, SignInRefused, readServerCertificate } from '../lib/session.mjs';
 import { WriteGuard } from '../lib/guard.mjs';
 import { cleanup } from '../lib/cleanup.mjs';
+import { LabBox, leftovers } from '../lib/box.mjs';
 import { DEMO_CREDENTIALS, DemoBackend } from '../lib/demo.mjs';
 import { selfSignedCertificate } from '../lib/pem.mjs';
 import { findAll, parseXml } from '../lib/xml.mjs';
@@ -101,6 +102,23 @@ test('the throwaway certificate is a valid one and fits its key', () => {
   const parsed = new X509Certificate(certificate);
   assert.equal(parsed.subject, 'CN=uitest_cert');
   assert.ok(parsed.verify(parsed.publicKey) && parsed.checkPrivateKey(createPrivateKey(privateKey)));
+});
+
+test('the box is recognised by the certificate in its config.xml', async () => {
+  const mine = selfSignedCertificate('lab').certificate;
+  const other = selfSignedCertificate('other').certificate;
+  const box = new LabBox({ host: '192.0.2.1', user: 'admin', key: 'none' });
+  const crt = Buffer.from(mine.replace(/\n/g, '\r\n')).toString('base64');
+  box.config = async () => parseXml(`<pfsense><cert><descr>GUI</descr><crt>${crt}</crt></cert></pfsense>`);
+  assert.equal(await box.hasCertificate(mine), true);
+  assert.equal(await box.hasCertificate(other), false);
+});
+
+test('leftovers are found anywhere in config.xml, except in the change log', () => {
+  const find = (xml) => leftovers(parseXml(`<pfsense>${xml}</pfsense>`));
+  assert.deepEqual(find('<revision><description>deleted uitest_rule</description></revision>'), []);
+  assert.deepEqual(find('<aliases><alias><name>uitest_a</name></alias></aliases>'), ['alias']);
+  assert.equal(find('<system><something>uitest_x</something></system>').length, 1);
 });
 
 test('cleanup removes every test object and nothing else', async () => {

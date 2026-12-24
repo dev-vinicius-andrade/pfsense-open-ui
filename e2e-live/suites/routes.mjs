@@ -13,7 +13,7 @@ export const ROUTES = [
   { path: '/firewall/schedules', shows: ['/firewall/schedules'] },
   { path: '/firewall/advanced' },
   { path: '/nat', pattern: '/nat/*', panels: ['port-forwards', 'outbound-nat', 'one-to-one-nat'] },
-  { path: '/interfaces', panels: ['interface-list'], shows: ['/interfaces', '/interface/vlans', '/interface/bridges', '/interface/groups', '/firewall/virtual_ips'] },
+  { path: '/interfaces', panels: ['interface-list'], shows: ['/interfaces'] },
   { path: '/interfaces/new', says: 'Interface not found', gap: 'the page only says "Interface not found"; a new interface cannot be assigned in the UI' },
   { path: '/interfaces/lan/edit', pattern: '/interfaces/:id/edit' },
   { path: '/interfaces/vlans', shows: ['/interface/vlans'] },

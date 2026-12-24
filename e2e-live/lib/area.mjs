@@ -50,15 +50,16 @@ export class Area {
     this.count += 1;
     const label = `${this.title} (${this.position}) · ${this.count}. ${name}`;
     const result = { area: this.id, name, status: 'pass', notes: [], ms: 0 };
+    let worked = false;
     const started = Date.now();
     this.recorded.problems.take();
     const missing = options.needs?.find((id) => this.failed.has(id));
-    if (missing) {
-      result.status = 'skip';
-      result.notes.push(`needs "${missing}", which did not work`);
-    } else if (options.writes && this.readOnly) {
+    if (options.writes && this.readOnly) {
       result.status = 'skip';
       result.notes.push('read-only run');
+    } else if (missing) {
+      result.status = 'skip';
+      result.notes.push(`needs "${missing}", which did not work`);
     } else {
       if (this.recorded.crashed) await this.recorded.newPage();
       await this.recorded.banner(label);
@@ -66,6 +67,7 @@ export class Area {
         const note = await run();
         if (note) result.notes.push(note);
         await this.ui.settle();
+        worked = true;
       } catch (error) {
         result.status = error instanceof Outcome ? error.status : 'fail';
         result.notes.push(this.#explain(error));
@@ -75,7 +77,8 @@ export class Area {
       await this.#picture(result);
       if (result.status === 'fail') await this.ui.reset().catch(() => undefined);
     }
-    if (options.id && !['pass', 'warn'].includes(result.status)) this.failed.add(options.id);
+    // A console error does not keep the next steps from using what this one made.
+    if (options.id && !worked) this.failed.add(options.id);
     result.ms = Date.now() - started;
     result.notes = result.notes.map((note) => this.secrets.redact(note));
     this.results.push(result);

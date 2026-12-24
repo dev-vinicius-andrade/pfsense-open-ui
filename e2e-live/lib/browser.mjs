@@ -226,13 +226,13 @@ export class RecordedPage {
   #watch() {
     this.page.on('crash', () => {
       this.crashed = true;
-      this.pending.clear();
       this.problems.add('crash', 'the browser tab crashed (out of memory?); the next test starts in a new one');
     });
     this.page.on('pageerror', (error) => this.problems.add('exception', error.message.split('\n')[0]));
     this.page.on('console', (message) => {
       if (message.type() !== 'error') return;
-      const text = message.text();
+      const values = message.args().slice(1).map(String);
+      const text = message.text().replace(/%[sdifoO]/g, (mark) => values.shift() ?? mark);
       // The browser's own line for a failed request; the request is already reported with its reason.
       if (/^Failed to load resource/.test(text)) return;
       this.problems.add('console', text.split('\n')[0].slice(0, 400));
@@ -282,6 +282,8 @@ export class RecordedPage {
     await this.context.tracing.stop({ path: trace }).catch(() => undefined);
     const video = this.page.video();
     await this.context.close().catch(() => undefined);
+    // A write may still be on its way to the firewall; the cleanup must not overtake it.
+    while (this.pending.size > 0) await new Promise((resolve) => setTimeout(resolve, 50));
     if (fs.existsSync(trace)) {
       files.trace = path.join(this.paths.traces, `${this.name}.zip`);
       fs.writeFileSync(files.trace, scrubTrace(fs.readFileSync(trace), this.secrets));
