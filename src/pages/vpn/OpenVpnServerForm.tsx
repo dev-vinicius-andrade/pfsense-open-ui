@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useForm, Controller } from 'react-hook-form';
+import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -14,24 +14,34 @@ import {
   Switch,
   TextField,
 } from '@mui/material';
+import { CertificateAuthoritySelector } from '@/components/shared/CertificateAuthoritySelector';
 import { CertificateSelector } from '@/components/shared/CertificateSelector';
-import type { OpenVpnServer } from '@/api/modules/vpn';
+import type { OpenVpnAuthDigest, OpenVpnCipher, OpenVpnServer } from '@/api/modules/vpn';
+
+/** The API has no interface for these: they listen on all of them. */
+const listensEverywhere = (protocol: string) => protocol === 'udp' || protocol === 'tcp';
 
 const openVpnServerSchema = z.object({
   mode: z.enum(['server_tls', 'server_tls_user', 'server_user', 'p2p_tls']),
-  protocol: z.enum(['udp4', 'tcp4', 'udp6', 'tcp6']),
-  interface: z.string().min(1, 'Interface is required'),
+  protocol: z.enum(['udp4', 'tcp4', 'udp6', 'tcp6', 'udp', 'tcp']),
+  interface: z.string(),
   local_port: z.number().int().min(1).max(65535),
   description: z.string().max(255).optional(),
   enabled: z.boolean(),
-  cipher: z.enum(['AES-256-GCM', 'AES-128-GCM', 'AES-256-CBC', 'AES-128-CBC', 'CHACHA20-POLY1305']),
-  auth_digest: z.enum(['SHA512', 'SHA384', 'SHA256', 'SHA1', 'MD5']),
+  cipher: z.custom<OpenVpnCipher>((v) => typeof v === 'string' && v !== ''),
+  auth_digest: z.custom<OpenVpnAuthDigest>((v) => typeof v === 'string' && v !== ''),
   tlsauth_enable: z.boolean(),
   certref: z.string().min(1, 'Certificate is required'),
-  caref: z.string().optional(),
-  maxclients: z.number().int().min(1).optional(),
+  caref: z.string().min(1, 'Certificate authority is required'),
+  maxclients: z.number().int().min(1).nullable().optional(),
   topology: z.enum(['subnet', 'net30']).optional(),
-  server: z.string().optional(),
+  server: z
+    .string()
+    .regex(/^(\d{1,3}(\.\d{1,3}){3}\/\d{1,2})?$/, 'Use an IPv4 network, e.g. 10.8.0.0/24')
+    .optional(),
+}).refine((d) => d.interface !== '' || listensEverywhere(d.protocol), {
+  path: ['interface'],
+  message: 'Interface is required',
 });
 
 export type OpenVpnServerFormData = z.infer<typeof openVpnServerSchema>;
@@ -55,6 +65,8 @@ const PROTOCOL_OPTIONS = [
   { value: 'tcp4', label: 'TCP on IPv4' },
   { value: 'udp6', label: 'UDP on IPv6' },
   { value: 'tcp6', label: 'TCP on IPv6' },
+  { value: 'udp', label: 'UDP on IPv4 and IPv6, all interfaces' },
+  { value: 'tcp', label: 'TCP on IPv4 and IPv6, all interfaces' },
 ];
 
 const CIPHER_OPTIONS = [
@@ -72,6 +84,10 @@ const AUTH_DIGEST_OPTIONS = [
   { value: 'SHA1', label: 'SHA-1' },
   { value: 'MD5', label: 'MD5' },
 ];
+
+/** The appliance knows more algorithms than the form offers; keep the stored one selectable. */
+const withCurrent = (options: { value: string; label: string }[], current: string) =>
+  options.some((o) => o.value === current) ? options : [{ value: current, label: current }, ...options];
 
 export function OpenVpnServerForm({
   initialData,
@@ -125,6 +141,8 @@ export function OpenVpnServerForm({
     }
   }, [initialData, reset]);
 
+  const protocol = useWatch({ control, name: 'protocol' });
+
   return (
     <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <FormControlLabel
@@ -177,7 +195,7 @@ export function OpenVpnServerForm({
         name="interface"
         control={control}
         render={({ field }) => (
-          <TextField {...field} label="Interface" fullWidth error={!!errors.interface} helperText={errors.interface?.message} placeholder="e.g., wan, lan" />
+          <TextField {...field} disabled={listensEverywhere(protocol)} label="Interface" fullWidth error={!!errors.interface} helperText={errors.interface?.message} placeholder="e.g., wan, lan" />
         )}
       />
 
@@ -185,7 +203,7 @@ export function OpenVpnServerForm({
         name="local_port"
         control={control}
         render={({ field }) => (
-          <TextField {...field} type="number" label="Local Port" fullWidth error={!!errors.local_port} helperText={errors.local_port?.message} />
+          <TextField {...field} onChange={(e) => field.onChange(Number(e.target.value))} type="number" label="Local Port" fullWidth error={!!errors.local_port} helperText={errors.local_port?.message} />
         )}
       />
 
@@ -196,7 +214,7 @@ export function OpenVpnServerForm({
           <FormControl fullWidth>
             <InputLabel>Cipher</InputLabel>
             <Select {...field} label="Cipher">
-              {CIPHER_OPTIONS.map((opt) => (
+              {withCurrent(CIPHER_OPTIONS, field.value).map((opt) => (
                 <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
               ))}
             </Select>
@@ -211,7 +229,7 @@ export function OpenVpnServerForm({
           <FormControl fullWidth>
             <InputLabel>Auth Digest</InputLabel>
             <Select {...field} label="Auth Digest">
-              {AUTH_DIGEST_OPTIONS.map((opt) => (
+              {withCurrent(AUTH_DIGEST_OPTIONS, field.value).map((opt) => (
                 <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
               ))}
             </Select>
@@ -224,6 +242,20 @@ export function OpenVpnServerForm({
           <Controller name="tlsauth_enable" control={control} render={({ field }) => <Switch checked={field.value} onChange={field.onChange} />} />
         }
         label="TLS Authentication"
+      />
+
+      <Controller
+        name="caref"
+        control={control}
+        render={({ field }) => (
+          <CertificateAuthoritySelector
+            value={field.value}
+            onChange={field.onChange}
+            label="Peer Certificate Authority"
+            error={!!errors.caref}
+            helperText={errors.caref?.message}
+          />
+        )}
       />
 
       <Controller
@@ -241,10 +273,34 @@ export function OpenVpnServerForm({
       />
 
       <Controller
+        name="server"
+        control={control}
+        render={({ field }) => (
+          <TextField
+            {...field}
+            label="IPv4 Tunnel Network"
+            fullWidth
+            placeholder="e.g., 10.8.0.0/24"
+            error={!!errors.server}
+            helperText={errors.server?.message}
+          />
+        )}
+      />
+
+      <Controller
         name="maxclients"
         control={control}
         render={({ field }) => (
-          <TextField {...field} type="number" label="Max Clients" fullWidth />
+          <TextField
+            {...field}
+            value={field.value ?? ''}
+            onChange={(e) => field.onChange(e.target.value === '' ? null : Number(e.target.value))}
+            type="number"
+            label="Max Clients"
+            fullWidth
+            error={!!errors.maxclients}
+            helperText={errors.maxclients?.message}
+          />
         )}
       />
 

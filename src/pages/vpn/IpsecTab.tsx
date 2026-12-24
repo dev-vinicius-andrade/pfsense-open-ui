@@ -112,8 +112,8 @@ export function IpsecTab({ config }: IpsecTabProps) {
   });
 
   const updatePhase1Mutation = useMutation({
-    mutationFn: ({ id, input }: { id: number; input: Partial<IpsecPhase1FormData> }) =>
-      updateIpsecPhase1(id, input),
+    mutationFn: ({ phase1, input }: { phase1: IpsecPhase1; input: Partial<IpsecPhase1FormData> }) =>
+      updateIpsecPhase1(phase1, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.ipsecPhase1s });
       setHasPendingChanges(true);
@@ -141,13 +141,9 @@ export function IpsecTab({ config }: IpsecTabProps) {
     const apiInput = {
       ...data,
       description: data.description ?? '',
-      pre_shared_key: data.pre_shared_key ?? undefined,
-      certref: data.certref ?? undefined,
-      caref: data.caref ?? undefined,
-      lifetime: data.lifetime ?? undefined,
     };
     if (editingPhase1) {
-      updatePhase1Mutation.mutate({ id: editingPhase1.ikeid, input: apiInput });
+      updatePhase1Mutation.mutate({ phase1: editingPhase1, input: apiInput });
     } else {
       createPhase1Mutation.mutate(apiInput);
     }
@@ -241,7 +237,7 @@ export function IpsecTab({ config }: IpsecTabProps) {
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Delete">
-                        <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'phase1', id: p1.ikeid, label: p1.description || `Phase 1 ${p1.ikeid}` })}>
+                        <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'phase1', id: p1.id, label: p1.description || `Phase 1 ${p1.ikeid}` })}>
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>

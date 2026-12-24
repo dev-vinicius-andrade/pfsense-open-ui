@@ -104,8 +104,8 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
   });
 
   const updateServerMutation = useMutation({
-    mutationFn: ({ id, input }: { id: number; input: Partial<OpenVpnServerFormData> }) =>
-      updateOpenVpnServer(id, input),
+    mutationFn: ({ server, input }: { server: OpenVpnServer; input: Partial<OpenVpnServerFormData> }) =>
+      updateOpenVpnServer(server, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.openvpnServers });
       setDialogOpen(false);
@@ -126,13 +126,9 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
     const apiInput = {
       ...data,
       description: data.description ?? '',
-      caref: data.caref ?? undefined,
-      maxclients: data.maxclients ?? undefined,
-      topology: data.topology ?? undefined,
-      server: data.server ?? undefined,
     };
     if (editingServer) {
-      updateServerMutation.mutate({ id: editingServer.vpnid, input: apiInput });
+      updateServerMutation.mutate({ server: editingServer, input: apiInput });
     } else {
       createServerMutation.mutate(apiInput);
     }
@@ -218,7 +214,7 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Delete">
-                        <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'server', id: server.vpnid, label: server.description || `Server ${server.vpnid}` })}>
+                        <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'server', id: server.id, label: server.description || `Server ${server.vpnid}` })}>
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
@@ -265,7 +261,7 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
                   <TableCell>{client.protocol.toUpperCase()}</TableCell>
                   <TableCell align="right">
                     <Tooltip title="Delete">
-                      <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'client', id: client.vpnid, label: client.description || `Client ${client.vpnid}` })}>
+                      <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'client', id: client.id, label: client.description || `Client ${client.vpnid}` })}>
                         <DeleteIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
