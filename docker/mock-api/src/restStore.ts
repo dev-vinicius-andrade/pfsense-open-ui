@@ -1,0 +1,651 @@
+/**
+ * In-memory stand-in for the pfSense REST API v2 write rules, shared by the browser demo
+ * (`src/mocks/mockClient.ts`) and `docker/mock-api`. The two copies of this file must stay identical
+ * (`src/mocks/__tests__/restStore.test.ts` checks it); it has no imports so it can be copied as is.
+ *
+ * It reproduces the rules that UI bugs hide behind when a mock accepts anything:
+ * - field names are the ones of the API package models; unknown fields are ignored, not stored
+ * - `id` is the 0-based position in the list, never `vpnid`, `ikeid` or `refid`
+ * - types are strict: a port is a string, and a range is written with `:`
+ * - required fields give a 400, including the ones that are only required in some cases
+ * - secrets are stored but never returned
+ * - `placement` on PATCH moves one object; PUT on a list replaces the whole list
+ * - DELETE on a list deletes every match, and unknown filters are skipped
+ */
+
+export type Row = Record<string, unknown>;
+
+export interface RestResult {
+  status: number;
+  body: { status: string; code?: number; message?: string; data?: unknown };
+}
+
+type Kind = 'string' | 'number' | 'boolean' | 'string[]' | 'number[]' | 'object[]';
+
+interface Field {
+  kind: Kind;
+  /** Value of a field that was not sent on create. Fields without one default to null. */
+  init?: unknown;
+  nullable?: boolean;
+  /** `''` is refused unless this is set. */
+  empty?: boolean;
+  required?: boolean;
+  choices?: readonly string[];
+  /** The field only exists while this holds; otherwise it is reset to null and never required. */
+  when?: (row: Row) => boolean;
+  /** Never returned by the API. */
+  secret?: boolean;
+  /** Set by the API; a sent value is ignored. */
+  readOnly?: boolean;
+  /** Cannot change after creation. */
+  fixed?: boolean;
+  check?: (value: string, row: Row) => string | null;
+}
+
+interface Collection {
+  one: string;
+  many: string;
+  fields: Record<string, Field>;
+  rows: Row[];
+  /** `string` when the id is a name (`wan`), otherwise it is the list position. */
+  key?: 'index' | 'string';
+  /** Rows live inside a parent object and are numbered per parent. */
+  parent?: boolean;
+  sortBy?: string;
+  /** Extra effect of deleting one row. */
+  onDelete?: (row: Row, rows: Row[]) => Row[];
+  onCreate?: (row: Row, rows: Row[]) => void;
+  validate?: (row: Row) => string | null;
+  /** Apply endpoint that has to be called before a change is live. */
+  applyPath?: string;
+}
+
+class ApiFailure extends Error {
+  readonly code: number;
+  constructor(code: number, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+// --- Value checks ---
+
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+const isIp = (v: string) => IPV4.test(v) || (v.includes(':') && /^[0-9a-fA-F:.]+$/.test(v));
+const isCidr = (v: string) => /\/\d{1,3}$/.test(v) && isIp(v.replace(/\/\d{1,3}$/, ''));
+const isInterface = (v: string) => /^(wan|lan|opt\d+|l2tp|pppoe|openvpn|enc0)$/.test(v);
+
+const portCheck = (opts: { range: boolean; alias?: boolean }, isAlias: (name: string) => boolean) => (v: string) => {
+  const ports = v.split(':');
+  const numeric = ports.every((p) => /^\d+$/.test(p) && Number(p) >= 1 && Number(p) <= 65535);
+  if (numeric && (ports.length === 1 || (opts.range && ports.length === 2))) return null;
+  if (opts.alias !== false && isAlias(v)) return null;
+  return `must be a valid port${opts.range ? ' or port range (from:to)' : ''}, received \`${v}\``;
+};
+
+const addressCheck = (isAlias: (name: string) => boolean) => (v: string) => {
+  const value = v.replace(/^!/, '');
+  const ok =
+    value === 'any' || value === '(self)' || isIp(value) || isCidr(value) || isInterface(value) ||
+    (value.endsWith(':ip') && isInterface(value.slice(0, -3))) || isAlias(value);
+  return ok ? null : `received an invalid value \`${v}\``;
+};
+
+const kindOk = (value: unknown, kind: Kind): boolean => {
+  if (kind.endsWith('[]')) {
+    const item = kind.slice(0, -2);
+    return Array.isArray(value) && value.every((v) => (item === 'object' ? typeof v === 'object' && v !== null : typeof v === item));
+  }
+  return typeof value === kind;
+};
+
+// --- Field shorthands ---
+
+const str = (init: unknown = '', extra: Partial<Field> = {}): Field => ({ kind: 'string', init, empty: true, ...extra });
+const optional = (extra: Partial<Field> = {}): Field => ({ kind: 'string', init: null, nullable: true, ...extra });
+const needed = (extra: Partial<Field> = {}): Field => ({ kind: 'string', required: true, ...extra });
+const bool = (init = false, extra: Partial<Field> = {}): Field => ({ kind: 'boolean', init, ...extra });
+const num = (init: unknown = null, extra: Partial<Field> = {}): Field => ({ kind: 'number', init, nullable: init === null, ...extra });
+const list = (init: unknown[] = [], extra: Partial<Field> = {}): Field => ({ kind: 'string[]', init, ...extra });
+
+const FILTER_PROTOCOLS = ['tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf', 'carp', 'pfsync'] as const;
+const FORWARD_PROTOCOLS = ['any', 'tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf'] as const;
+const hasPorts = (r: Row) => ['tcp', 'udp', 'tcp/udp'].includes(String(r.protocol));
+const OPENVPN_PROTOCOLS = ['UDP4', 'UDP6', 'UDP', 'TCP4', 'TCP6', 'TCP'] as const;
+const OPENVPN_MODES = ['p2p_tls', 'server_tls', 'server_user', 'server_tls_user'] as const;
+
+function collections(isAlias: (name: string) => boolean): Collection[] {
+  const address = addressCheck(isAlias);
+  const portRange = portCheck({ range: true }, isAlias);
+  const singlePort = portCheck({ range: false }, isAlias);
+  const plainPort = portCheck({ range: false, alias: false }, isAlias);
+
+  const openVpnCommon: Record<string, Field> = {
+    vpnid: num(null, { readOnly: true }),
+    description: str(),
+    disable: bool(),
+    dev_mode: needed({ choices: ['tun', 'tap'] }),
+    protocol: needed({ choices: OPENVPN_PROTOCOLS }),
+    interface: needed({ when: (r) => r.protocol !== 'UDP' && r.protocol !== 'TCP' }),
+    caref: needed(),
+    data_ciphers: { kind: 'string[]', required: true },
+    data_ciphers_fallback: needed(),
+    digest: needed(),
+    remote_network: list(),
+    use_tls: bool(),
+    tls: { kind: 'string', init: 'generated-key', when: (r) => r.use_tls === true, secret: true },
+    tls_type: needed({ choices: ['auth', 'crypt'], when: (r) => r.use_tls === true }),
+  };
+  const nextVpnId = (row: Row, rows: Row[]) => {
+    row.vpnid = Math.max(0, ...rows.map((r) => Number(r.vpnid ?? 0))) + 1;
+  };
+
+  return [
+    {
+      one: '/firewall/rule', many: '/firewall/rules', rows: [], applyPath: '/firewall/apply',
+      fields: {
+        type: needed({ choices: ['pass', 'block', 'reject'] }),
+        interface: { kind: 'string[]', required: true },
+        ipprotocol: needed({ choices: ['inet', 'inet6', 'inet46'] }),
+        protocol: optional({ choices: FILTER_PROTOCOLS }),
+        icmptype: list(['any'], { when: (r) => r.protocol === 'icmp' }),
+        source: needed({ check: address }),
+        source_port: optional({ when: hasPorts, check: portRange }),
+        destination: needed({ check: address }),
+        destination_port: optional({ when: hasPorts, check: portRange }),
+        descr: str(),
+        disabled: bool(),
+        log: bool(),
+        sched: optional(),
+        gateway: optional(),
+        floating: bool(false, { fixed: true }),
+        quick: bool(false, { when: (r) => r.floating === true }),
+        direction: str('any', { choices: ['any', 'in', 'out'], when: (r) => r.floating === true }),
+        tracker: num(null, { readOnly: true }),
+        associated_rule_id: optional({ readOnly: true }),
+      },
+      onCreate: (row, rows) => { row.tracker = 1_700_000_000 + rows.length; },
+      validate: (r) =>
+        !r.floating && (r.interface as string[]).length !== 1
+          ? 'Field `interface` must have exactly one interface unless `floating` is enabled.'
+          : null,
+    },
+    {
+      one: '/firewall/nat/port_forward', many: '/firewall/nat/port_forwards', rows: [], applyPath: '/firewall/apply',
+      fields: {
+        interface: needed(),
+        ipprotocol: str('inet', { choices: ['inet', 'inet6', 'inet46'] }),
+        protocol: needed({ choices: FORWARD_PROTOCOLS }),
+        source: needed({ check: address }),
+        source_port: optional({ when: hasPorts, check: portRange }),
+        destination: needed({ check: address }),
+        destination_port: optional({ when: hasPorts, check: portRange }),
+        target: needed({ check: address }),
+        local_port: needed({ when: hasPorts, check: singlePort }),
+        disabled: bool(),
+        nordr: bool(),
+        nosync: bool(),
+        descr: str(),
+        natreflection: optional({ choices: ['enable', 'disable', 'purenat'] }),
+        associated_rule_id: str(),
+      },
+    },
+    {
+      one: '/firewall/nat/outbound/mapping', many: '/firewall/nat/outbound/mappings', rows: [], applyPath: '/firewall/apply',
+      fields: {
+        interface: needed(),
+        protocol: optional({ choices: FORWARD_PROTOCOLS.slice(1) }),
+        disabled: bool(),
+        nonat: bool(),
+        nosync: bool(),
+        source: needed({ check: address }),
+        source_port: optional({ check: portRange }),
+        destination: needed({ check: address }),
+        destination_port: optional({ check: portRange }),
+        target: str('', { when: (r) => r.nonat !== true, check: address }),
+        target_subnet: num(128, { when: (r) => r.nonat !== true && typeof r.target === 'string' && (isIp(r.target) || isAlias(r.target)) }),
+        static_nat_port: bool(false, { when: (r) => r.nonat !== true }),
+        nat_port: str('', { when: (r) => r.nonat !== true && r.static_nat_port !== true, check: portCheck({ range: true, alias: false }, isAlias) }),
+        descr: str(),
+      },
+      validate: (r) =>
+        typeof r.target === 'string' && IPV4.test(r.target) && Number(r.target_subnet) > 32
+          ? 'Field `target_subnet` must be 32 or less when `target` is an IPv4 address.'
+          : null,
+    },
+    {
+      one: '/firewall/nat/one_to_one/mapping', many: '/firewall/nat/one_to_one/mappings', rows: [], applyPath: '/firewall/apply',
+      fields: {
+        interface: needed(),
+        ipprotocol: str('inet', { choices: ['inet', 'inet6'] }),
+        external: needed({ check: address }),
+        source: needed({ check: address }),
+        destination: needed({ check: address }),
+        disabled: bool(),
+        nobinat: bool(),
+        natreflection: optional({ choices: ['enable', 'disable'] }),
+        descr: str(),
+      },
+    },
+    {
+      one: '/firewall/virtual_ip', many: '/firewall/virtual_ips', rows: [], applyPath: '/firewall/virtual_ip/apply',
+      fields: {
+        mode: needed({ choices: ['ipalias', 'proxyarp', 'carp', 'other'] }),
+        interface: needed(),
+        type: str('single', { choices: ['single', 'network'] }),
+        subnet: needed({ check: (v) => (isIp(v) ? null : `must be an IP address, received \`${v}\``) }),
+        subnet_bits: num(undefined, { required: true, nullable: false }),
+        descr: str(),
+        noexpand: bool(),
+        vhid: num(1, { when: (r) => r.mode === 'carp' }),
+        advbase: num(1, { when: (r) => r.mode === 'carp' }),
+        advskew: num(0, { when: (r) => r.mode === 'carp' }),
+        password: needed({ when: (r) => r.mode === 'carp', secret: true }),
+      },
+    },
+    {
+      // Killing a state kills every state between its two addresses, whatever the ports.
+      one: '/firewall/state', many: '/firewall/states', rows: [],
+      fields: {
+        interface: str(), protocol: str(), direction: str(), source: str(), destination: str(), state: str(),
+        age: str(), expires_in: str(), packets_total: num(0), bytes_total: num(0),
+      },
+      onDelete: (row, rows) => {
+        const host = (v: unknown) => String(v).split(':')[0];
+        return rows.filter((r) => host(r.source) !== host(row.source) || host(r.destination) !== host(row.destination));
+      },
+    },
+    {
+      one: '/vpn/openvpn/server', many: '/vpn/openvpn/servers', rows: [], onCreate: nextVpnId,
+      fields: {
+        ...openVpnCommon,
+        mode: needed({ choices: OPENVPN_MODES }),
+        certref: needed(),
+        local_port: str('1194', { check: plainPort }),
+        dh_length: needed(),
+        ecdh_curve: needed(),
+        tunnel_network: str('', { check: (v) => (isCidr(v) ? null : `must be a subnet, received \`${v}\``) }),
+        maxclients: num(null),
+        topology: str('subnet', { choices: ['subnet', 'net30'] }),
+      },
+    },
+    {
+      one: '/vpn/openvpn/client', many: '/vpn/openvpn/clients', rows: [], onCreate: nextVpnId,
+      fields: {
+        ...openVpnCommon,
+        mode: str('p2p_tls', { choices: ['p2p_tls'] }),
+        certref: optional(),
+        server_addr: needed(),
+        server_port: needed({ check: plainPort }),
+      },
+    },
+    {
+      one: '/vpn/ipsec/phase1', many: '/vpn/ipsec/phase1s', rows: [], applyPath: '/vpn/ipsec/apply',
+      fields: {
+        ikeid: num(null, { readOnly: true }),
+        descr: str(),
+        disabled: bool(),
+        iketype: needed({ choices: ['ikev1', 'ikev2', 'auto'] }),
+        mode: needed({ choices: ['main', 'aggressive'], when: (r) => r.iketype === 'ikev1' || r.iketype === 'auto' }),
+        protocol: needed({ choices: ['inet', 'inet6', 'both'] }),
+        interface: needed(),
+        remote_gateway: needed(),
+        authentication_method: needed({ choices: ['pre_shared_key', 'cert'] }),
+        pre_shared_key: needed({ when: (r) => r.authentication_method === 'pre_shared_key', secret: true }),
+        certref: needed({ when: (r) => r.authentication_method === 'cert' }),
+        caref: needed({ when: (r) => r.authentication_method === 'cert' }),
+        myid_type: needed(),
+        peerid_type: needed(),
+        lifetime: num(28800),
+        nat_traversal: str('on', { choices: ['on', 'force'] }),
+        nattport: optional({ check: plainPort }),
+        encryption: { kind: 'object[]', required: true },
+      },
+      onCreate: (row, rows) => { row.ikeid = Math.max(0, ...rows.map((r) => Number(r.ikeid ?? 0))) + 1; },
+    },
+    {
+      one: '/vpn/ipsec/phase2', many: '/vpn/ipsec/phase2s', rows: [], applyPath: '/vpn/ipsec/apply',
+      fields: {
+        ikeid: num(undefined, { required: true, nullable: false }),
+        uniqid: optional({ readOnly: true }),
+        descr: str(),
+        disabled: bool(),
+        mode: needed({ choices: ['tunnel', 'tunnel6', 'transport', 'vti'] }),
+        protocol: str('esp', { choices: ['esp', 'ah'] }),
+        encryption_algorithm_option: { kind: 'object[]', required: true, when: (r) => r.protocol !== 'ah' },
+        hash_algorithm_option: { kind: 'string[]', required: true },
+        localid_type: str('network'),
+        localid_address: optional(),
+        localid_netbits: num(null),
+        remoteid_type: str('network'),
+        remoteid_address: optional(),
+        remoteid_netbits: num(null),
+        pfsgroup: num(0),
+        lifetime: num(3600),
+      },
+      onCreate: (row) => { row.uniqid = `p2-${String(row.ikeid)}-${Math.random().toString(16).slice(2, 8)}`; },
+    },
+    {
+      one: '/interface', many: '/interfaces', rows: [], key: 'string', applyPath: '/interface/apply',
+      fields: {
+        if: needed(),
+        enable: bool(),
+        descr: str(),
+        spoofmac: str(),
+        mtu: num(null),
+        mss: num(null),
+        media: str(),
+        mediaopt: str(),
+        blockpriv: bool(),
+        blockbogons: bool(),
+        typev4: needed({ choices: ['static', 'dhcp', 'none'] }),
+        ipaddr: needed({ when: (r) => r.typev4 !== 'none' }),
+        subnet: num(null, { when: (r) => r.typev4 === 'static' }),
+        gateway: optional({ when: (r) => r.typev4 === 'static' }),
+        typev6: str('none', { choices: ['staticv6', 'dhcp6', 'slaac', '6rd', 'track6', '6to4', 'none'] }),
+        ipaddrv6: needed({ when: (r) => r.typev6 !== 'none' }),
+        subnetv6: num(null, { when: (r) => r.typev6 === 'staticv6' }),
+        gatewayv6: optional({ when: (r) => r.typev6 === 'staticv6' }),
+        track6_interface: needed({ when: (r) => r.typev6 === 'track6' }),
+        track6_prefix_id_hex: str('0', { when: (r) => r.typev6 === 'track6' }),
+        prefix_6rd: needed({ when: (r) => r.typev6 === '6rd' }),
+        gateway_6rd: needed({ when: (r) => r.typev6 === '6rd' }),
+        prefix_6rd_v4plen: num(0, { when: (r) => r.typev6 === '6rd' }),
+      },
+    },
+    {
+      one: '/services/dhcp_server', many: '/services/dhcp_servers', rows: [], key: 'string', applyPath: '/services/dhcp_server/apply',
+      fields: {
+        interface: optional({ readOnly: true }),
+        enable: bool(),
+        range_from: str(),
+        range_to: str(),
+        domain: str(),
+        dnsserver: list(),
+        gateway: str(),
+        defaultleasetime: num(7200),
+        maxleasetime: num(86400),
+        denyunknown: optional({ choices: ['enabled', 'class'] }),
+      },
+    },
+    {
+      one: '/services/dhcp_server/static_mapping', many: '/services/dhcp_server/static_mappings', rows: [], parent: true,
+      sortBy: 'ipaddr', applyPath: '/services/dhcp_server/apply',
+      fields: {
+        mac: needed({ check: (v) => (/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(v) ? null : `must be a MAC address, received \`${v}\``) }),
+        ipaddr: optional({ check: (v) => (isIp(v) ? null : `must be an IP address, received \`${v}\``) }),
+        cid: optional(),
+        hostname: optional(),
+        descr: str(),
+      },
+    },
+    {
+      one: '/services/dns_resolver/host_override', many: '/services/dns_resolver/host_overrides', rows: [],
+      applyPath: '/services/dns_resolver/apply',
+      fields: { host: str(), domain: needed(), ip: { kind: 'string[]', required: true }, descr: str(), aliases: { kind: 'object[]', init: null, nullable: true } },
+    },
+    {
+      one: '/services/dns_forwarder/host_override', many: '/services/dns_forwarder/host_overrides', rows: [],
+      applyPath: '/services/dns_forwarder/apply',
+      fields: { host: str(), domain: needed(), ip: needed(), descr: str(), aliases: { kind: 'object[]', init: null, nullable: true } },
+    },
+    {
+      one: '/system/certificate', many: '/system/certificates', rows: [],
+      fields: { refid: optional({ readOnly: true }), descr: needed(), type: str('server'), caref: optional(), crt: needed(), prv: needed({ secret: true }) },
+      onCreate: (row, rows) => { row.refid = `cert${rows.length}`; },
+    },
+    {
+      one: '/system/certificate_authority', many: '/system/certificate_authorities', rows: [],
+      fields: { refid: optional({ readOnly: true }), descr: needed(), crt: needed(), prv: str('', { secret: true }) },
+      onCreate: (row, rows) => { row.refid = `ca${rows.length}`; },
+    },
+  ];
+}
+
+interface Singleton {
+  fields: Record<string, Field>;
+  row: Row;
+}
+
+const singletons = (): Record<string, Singleton> => ({
+  '/firewall/nat/outbound/mode': {
+    fields: { mode: needed({ choices: ['automatic', 'hybrid', 'advanced', 'disabled'] }) },
+    row: { mode: 'automatic' },
+  },
+  '/services/ssh': {
+    fields: {
+      enable: bool(),
+      port: str('22', { check: portCheck({ range: false, alias: false }, () => false) }),
+      sshdkeyonly: optional({ choices: ['enabled', 'both'] }),
+      sshdagentforwarding: bool(),
+    },
+    row: { enable: true, port: '22', sshdkeyonly: null, sshdagentforwarding: false },
+  },
+  '/services/dns_resolver/settings': {
+    fields: {
+      enable: bool(true),
+      port: str('53', { check: portCheck({ range: false, alias: false }, () => false) }),
+      active_interface: list(['all']),
+      outgoing_interface: list(['all']),
+      strictout: bool(),
+      dnssec: bool(true),
+      forwarding: bool(),
+      regdhcp: bool(),
+      regdhcpstatic: bool(),
+    },
+    row: {
+      enable: true, port: '53', active_interface: ['all'], outgoing_interface: ['all'], strictout: false, dnssec: true,
+      forwarding: false, regdhcp: false, regdhcpstatic: false,
+    },
+  },
+  '/system/dns': {
+    fields: {
+      dnsserver: list(),
+      dnsallowoverride: bool(true),
+      dnslocalhost: optional({ choices: ['local', 'remote'] }),
+    },
+    row: { dnsserver: ['1.1.1.1', '8.8.8.8'], dnsallowoverride: true, dnslocalhost: null },
+  },
+});
+
+/** Checks the sent fields and returns the new row, or throws a 400. `current` is null on create. */
+function buildRow(fields: Record<string, Field>, input: Row, current: Row | null): Row {
+  const row: Row = {};
+  for (const [name, field] of Object.entries(fields)) {
+    const sent = !field.readOnly && input[name] !== undefined;
+    const value = sent ? input[name] : current ? current[name] : field.init;
+    if (sent) {
+      if (current && field.fixed && JSON.stringify(value) !== JSON.stringify(current[name])) {
+        throw new ApiFailure(400, `Field \`${name}\` cannot be changed after creation.`);
+      }
+      if (value === null) {
+        if (!field.nullable) throw new ApiFailure(400, `Field \`${name}\` cannot be null.`);
+      } else if (!kindOk(value, field.kind)) {
+        throw new ApiFailure(400, `Field \`${name}\` must be of type \`${field.kind}\`, received \`${Array.isArray(value) ? 'array' : typeof value}\`.`);
+      } else if (value === '' && !field.empty) {
+        throw new ApiFailure(400, `Field \`${name}\` cannot be empty.`);
+      } else if (field.choices && value !== '' && !field.choices.includes(String(value))) {
+        throw new ApiFailure(400, `Field \`${name}\` must be one of [${field.choices.join(', ')}], received \`${String(value)}\`.`);
+      }
+    }
+    row[name] = value ?? null;
+  }
+  for (const [name, field] of Object.entries(fields)) {
+    if (field.when && !field.when(row)) {
+      row[name] = null;
+      continue;
+    }
+    if (row[name] === null) {
+      if (field.required) throw new ApiFailure(400, `Field \`${name}\` is required.`);
+      if (!field.nullable) row[name] = field.init ?? null;
+      continue;
+    }
+    const value = row[name];
+    if (field.check && input[name] !== undefined && typeof value === 'string' && value !== '') {
+      const problem = field.check(value, row);
+      if (problem) throw new ApiFailure(400, `Field \`${name}\` ${problem}.`);
+    }
+  }
+  return row;
+}
+
+export interface RestStoreOptions {
+  /** Names a rule may use as an address or a port. */
+  aliasNames?: () => string[];
+}
+
+export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}) {
+  const all = collections((name) => aliasNames().includes(name));
+  const single = singletons();
+  const pending = new Set<string>();
+  const applyPaths = new Set(all.map((c) => c.applyPath).filter((p): p is string => p !== undefined));
+
+  const reindex = (c: Collection) => {
+    if (c.sortBy) c.rows.sort((a, b) => String(a[c.sortBy!] ?? '').localeCompare(String(b[c.sortBy!] ?? ''), undefined, { numeric: true }));
+    if (c.key === 'string') return;
+    if (c.parent) {
+      const next: Record<string, number> = {};
+      for (const row of c.rows) {
+        const parent = String(row.parent_id);
+        row.id = next[parent] ?? 0;
+        next[parent] = Number(row.id) + 1;
+      }
+    } else {
+      c.rows.forEach((row, i) => { row.id = i; });
+    }
+  };
+
+  const visible = (c: Collection, row: Row): Row =>
+    Object.fromEntries(Object.entries(row).filter(([name]) => !c.fields[name]?.secret));
+
+  const find = (c: Collection, params: Row): Row => {
+    if (params.id === undefined || params.id === null || params.id === '') throw new ApiFailure(400, 'Field `id` is required.');
+    if (c.parent && params.parent_id === undefined) throw new ApiFailure(400, 'Field `parent_id` is required.');
+    const row = c.rows.find(
+      (r) => String(r.id) === String(params.id) && (!c.parent || String(r.parent_id) === String(params.parent_id)),
+    );
+    if (!row) throw new ApiFailure(404, `Object with ID \`${String(params.id)}\` does not exist.`);
+    return row;
+  };
+
+  const changed = (c: Collection) => {
+    reindex(c);
+    if (c.applyPath) pending.add(c.applyPath);
+  };
+
+  const create = (c: Collection, input: Row): Row => {
+    if (c.parent && input.parent_id === undefined) throw new ApiFailure(400, 'Field `parent_id` is required.');
+    const row = buildRow(c.fields, input, null);
+    const problem = c.validate?.(row);
+    if (problem) throw new ApiFailure(400, problem);
+    if (c.parent) row.parent_id = input.parent_id;
+    if (c.key === 'string') row.id = input.id ?? `opt${c.rows.length}`;
+    c.onCreate?.(row, c.rows);
+    c.rows.push(row);
+    return row;
+  };
+
+  const update = (c: Collection, input: Row): Row => {
+    const row = find(c, input);
+    const next = buildRow(c.fields, input, row);
+    const problem = c.validate?.(next);
+    if (problem) throw new ApiFailure(400, problem);
+    // Keep what the model does not know about (`id`, `parent_id`, live values such as `status`).
+    Object.assign(row, next);
+    if (typeof input.placement === 'number') {
+      c.rows.splice(c.rows.indexOf(row), 1);
+      c.rows.splice(input.placement, 0, row);
+    }
+    return row;
+  };
+
+  const remove = (c: Collection, row: Row) => {
+    c.rows = c.onDelete ? c.onDelete(row, c.rows) : c.rows.filter((r) => r !== row);
+  };
+
+  const matches = (row: Row, filters: Row) =>
+    Object.entries(filters).every(([key, value]) => {
+      const [name, op] = key.split('__');
+      if (!(name in row)) return true;
+      const actual = String(row[name]);
+      return op === 'contains' ? actual.includes(String(value)) : actual === String(value);
+    });
+
+  const run = (method: string, path: string, input: unknown): { status: number; data: unknown } | null => {
+    const params = (input ?? {}) as Row;
+
+    if (applyPaths.has(path)) {
+      if (method === 'POST') pending.delete(path);
+      return { status: 200, data: { applied: !pending.has(path) } };
+    }
+
+    const settings = single[path];
+    if (settings) {
+      if (method === 'PATCH') settings.row = buildRow(settings.fields, params, settings.row);
+      else if (method !== 'GET') return null;
+      return { status: 200, data: { ...settings.row } };
+    }
+
+    const one = all.find((c) => c.one === path);
+    if (one) {
+      if (method === 'GET') return { status: 200, data: visible(one, find(one, params)) };
+      let row: Row;
+      if (method === 'POST') row = create(one, params);
+      else if (method === 'PATCH') row = update(one, params);
+      else if (method === 'DELETE') {
+        row = find(one, params);
+        remove(one, row);
+      } else return null;
+      changed(one);
+      return { status: 200, data: visible(one, row) };
+    }
+
+    const many = all.find((c) => c.many === path);
+    if (!many) return null;
+    if (method === 'GET') return { status: 200, data: many.rows.map((r) => visible(many, r)) };
+    if (method === 'DELETE') {
+      if (Object.keys(params).length === 0) throw new ApiFailure(400, 'At least one query parameter is required.');
+      const { limit: _limit, offset: _offset, ...filters } = params;
+      const matched = many.rows.filter((r) => matches(r, filters));
+      matched.forEach((r) => remove(many, r));
+      changed(many);
+      return { status: 200, data: matched.map((r) => visible(many, r)) };
+    }
+    if (method === 'PUT') {
+      if (!Array.isArray(input)) throw new ApiFailure(400, 'A list of objects is required.');
+      const before = many.rows;
+      many.rows = [];
+      try {
+        input.forEach((item) => create(many, (typeof item === 'object' && item !== null ? item : {}) as Row));
+      } catch (error) {
+        many.rows = before;
+        throw error;
+      }
+      changed(many);
+      return { status: 200, data: many.rows.map((r) => visible(many, r)) };
+    }
+    return null;
+  };
+
+  return {
+    /** Answers a request, or returns null when the path is not one of the endpoints kept here. */
+    handle(method: string, path: string, params?: unknown): RestResult | null {
+      try {
+        const result = run(method.toUpperCase(), path, params);
+        return result && { status: result.status, body: { status: 'ok', code: result.status, data: structuredClone(result.data) } };
+      } catch (error) {
+        if (!(error instanceof ApiFailure)) throw error;
+        return { status: error.code, body: { status: error.code === 404 ? 'not found' : 'bad request', code: error.code, message: error.message } };
+      }
+    },
+    /** Replaces the rows of a list, unvalidated; `id` is assigned unless it is a name. */
+    seed(manyPath: string, rows: Row[]) {
+      const target = all.find((c) => c.many === manyPath);
+      if (!target) throw new Error(`No collection for ${manyPath}`);
+      target.rows = structuredClone(rows);
+      reindex(target);
+    },
+  };
+}
+
+export type RestStore = ReturnType<typeof createRestStore>;

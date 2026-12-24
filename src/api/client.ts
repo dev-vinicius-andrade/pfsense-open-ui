@@ -78,7 +78,7 @@ apiClient.interceptors.response.use(
  */
 
 export async function get<T>(url: string, _config?: AxiosRequestConfig): Promise<T> {
-  if (IS_DEMO) return mockFetch('GET', url) as T;
+  if (IS_DEMO) return mockFetch('GET', url, _config?.params) as T;
   const response = await apiClient.get<T>(url, _config);
   return response.data;
 }

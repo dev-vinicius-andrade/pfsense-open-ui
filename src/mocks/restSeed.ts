@@ -1,0 +1,143 @@
+/**
+ * Sample data in the shapes the real pfSense REST API v2 returns, shared by the browser demo and
+ * `docker/mock-api`. Like `restStore.ts`, both copies of this file must stay identical.
+ */
+
+type Row = Record<string, unknown>;
+
+const rule = (over: Row): Row => ({
+  type: 'pass', interface: ['lan'], ipprotocol: 'inet', protocol: 'tcp', icmptype: null, source: 'any', source_port: null,
+  destination: 'any', destination_port: null, descr: '', disabled: false, log: false, sched: null, gateway: null,
+  floating: false, quick: null, direction: null, associated_rule_id: null, ...over,
+});
+
+export const SEED_FIREWALL_RULES: Row[] = [
+  // Floating rules come first in the config but keep their own tab; WAN and LAN rules are interleaved on purpose,
+  // so a rule's position in its tab is not its API id.
+  rule({ interface: ['wan', 'lan'], floating: true, quick: false, direction: 'any', protocol: null, descr: 'Allow established/related' }),
+  rule({ type: 'block', interface: ['wan'], floating: true, quick: true, direction: 'in', protocol: null, source: 'BlockList', descr: 'Block known bad IPs globally' }),
+  rule({ type: 'block', interface: ['wan'], protocol: null, descr: 'Default deny all' }),
+  rule({ destination_port: '443', descr: 'Allow HTTPS outbound' }),
+  rule({ interface: ['wan'], destination: '203.0.113.42', destination_port: '443', descr: 'Allow HTTPS inbound to WAN IP' }),
+  rule({ destination_port: '80', descr: 'Allow HTTP outbound' }),
+  rule({ protocol: 'udp', destination_port: '53', descr: 'Allow DNS outbound' }),
+  rule({ type: 'block', protocol: null, source: '192.168.1.100', disabled: true, descr: 'Block guest device' }),
+  rule({ interface: ['wan'], protocol: 'icmp', icmptype: ['any'], descr: 'Allow ICMP echo reply' }),
+  rule({ destination: '192.168.1.10', destination_port: '22', descr: 'SSH to management server' }),
+  rule({ interface: ['opt1'], destination: '10.10.10.10', destination_port: '80', descr: 'Allow HTTP to web server' }),
+  rule({ interface: ['opt1'], destination: '10.10.10.10', destination_port: '443', descr: 'Allow HTTPS to web server' }),
+  rule({ type: 'block', interface: ['opt1'], protocol: null, destination: '192.168.1.0/24', descr: 'Block DMZ to LAN access' }),
+  rule({ interface: ['opt2'], protocol: 'udp', destination_port: '53', descr: 'Allow DNS for IoT devices' }),
+  rule({ type: 'block', interface: ['opt2'], protocol: null, destination: '192.168.1.0/24', descr: 'Block IoT to LAN' }),
+  rule({ interface: ['opt2'], destination_port: '8883', disabled: true, descr: 'MQTT TLS (disabled)' }),
+].map((r, i) => ({ ...r, tracker: 1_700_000_000 + i }));
+
+const portForward = (over: Row): Row => ({
+  interface: 'wan', ipprotocol: 'inet', protocol: 'tcp', source: 'any', source_port: null, destination: 'wan:ip', destination_port: null,
+  target: '', local_port: null, disabled: false, nordr: false, nosync: false, descr: '', natreflection: null, associated_rule_id: '', ...over,
+});
+
+export const SEED_PORT_FORWARDS: Row[] = [
+  portForward({ destination_port: '443', target: '192.168.1.10', local_port: '443', descr: 'HTTPS to web server' }),
+  portForward({ destination_port: '2222', target: '192.168.1.10', local_port: '22', descr: 'SSH to management (alt port)' }),
+];
+
+const outbound = (over: Row): Row => ({
+  interface: 'wan', protocol: null, disabled: false, nonat: false, nosync: false, source: 'any', source_port: null, destination: 'any',
+  destination_port: null, target: '', target_subnet: null, static_nat_port: false, nat_port: '', descr: '', ...over,
+});
+
+export const SEED_OUTBOUND_MAPPINGS: Row[] = [
+  outbound({ source: '192.168.1.0/24', target: 'wan:ip', descr: 'LAN to WAN' }),
+  outbound({ source: '10.10.10.0/24', target: 'wan:ip', static_nat_port: true, nat_port: null, descr: 'DMZ to WAN (static port)' }),
+];
+
+export const SEED_ONE_TO_ONE_MAPPINGS: Row[] = [
+  { interface: 'wan', ipprotocol: 'inet', external: '198.51.100.20', source: '192.168.1.20', destination: 'any', disabled: false, nobinat: false, natreflection: null, descr: 'Mail server' },
+];
+
+export const SEED_VIRTUAL_IPS: Row[] = [
+  { mode: 'carp', interface: 'wan', type: 'single', subnet: '198.51.100.10', subnet_bits: 32, descr: 'WAN CARP VIP', noexpand: false, vhid: 1, advbase: 1, advskew: 0, password: 'sample' },
+  { mode: 'ipalias', interface: 'lan', type: 'single', subnet: '192.168.1.100', subnet_bits: 32, descr: 'LAN IP Alias', noexpand: false, vhid: null, advbase: null, advskew: null },
+  { mode: 'proxyarp', interface: 'opt1', type: 'network', subnet: '10.10.10.0', subnet_bits: 24, descr: 'DMZ Proxy ARP Range', noexpand: true, vhid: null, advbase: null, advskew: null },
+];
+
+const iface = (over: Row): Row => ({
+  enable: true, descr: '', spoofmac: '', mtu: null, mss: null, media: '', mediaopt: '', blockpriv: false, blockbogons: false,
+  typev4: 'none', ipaddr: null, subnet: null, gateway: null, typev6: 'none', ipaddrv6: null, subnetv6: null, gatewayv6: null,
+  track6_interface: null, track6_prefix_id_hex: null, prefix_6rd: null, gateway_6rd: null, prefix_6rd_v4plen: null, ...over,
+});
+
+/** `/interfaces` has no link state: the UI takes it from `/status/interfaces`. */
+export const SEED_INTERFACES: Row[] = [
+  iface({ id: 'wan', if: 'em0', descr: 'WAN', typev4: 'dhcp', ipaddr: 'dhcp', blockbogons: true }),
+  iface({ id: 'lan', if: 'em1', descr: 'LAN', typev4: 'static', ipaddr: '192.168.1.1', subnet: 24, typev6: 'staticv6', ipaddrv6: 'fd00:1::1', subnetv6: 64, blockpriv: true }),
+  iface({ id: 'opt1', if: 'em2', descr: 'DMZ', typev4: 'static', ipaddr: '10.10.10.1', subnet: 24 }),
+  iface({ id: 'opt2', if: 'em3', descr: 'IOT', typev4: 'static', ipaddr: '172.16.0.1', subnet: 24, blockpriv: true }),
+];
+
+const dhcpServer = (id: string, range_from: string, range_to: string): Row => ({
+  id, interface: id, enable: true, range_from, range_to, domain: '', dnsserver: [], gateway: '', defaultleasetime: 7200,
+  maxleasetime: 86400, denyunknown: null,
+});
+
+export const SEED_DHCP_SERVERS: Row[] = [
+  dhcpServer('lan', '192.168.1.100', '192.168.1.200'),
+  dhcpServer('opt1', '10.10.10.100', '10.10.10.200'),
+  dhcpServer('opt2', '172.16.0.100', '172.16.0.200'),
+];
+
+const staticMap = (parent_id: string, mac: string, ipaddr: string, hostname: string, descr: string): Row => ({
+  parent_id, mac, ipaddr, hostname, descr, cid: null,
+});
+
+/** Numbered per DHCP server: `lan` 0 and `opt1` 0 are different mappings. */
+export const SEED_STATIC_MAPPINGS: Row[] = [
+  staticMap('lan', '00:1A:2B:3C:4D:5E', '192.168.1.10', 'gateway-printer', 'Office printer'),
+  staticMap('lan', 'AA:BB:CC:DD:EE:01', '192.168.1.20', 'nas-server', 'NAS storage'),
+  staticMap('lan', 'AA:BB:CC:DD:EE:02', '192.168.1.30', 'dev-workstation', 'Developer workstation'),
+  staticMap('opt1', '11:22:33:44:55:66', '10.10.10.10', 'web-server', 'Public web server'),
+  staticMap('opt1', '11:22:33:44:55:77', '10.10.10.20', 'mail-server', 'Mail relay'),
+  staticMap('opt2', 'DE:AD:BE:EF:00:01', '172.16.0.10', 'smart-thermostat', 'IoT thermostat'),
+  staticMap('opt2', 'DE:AD:BE:EF:00:02', '172.16.0.20', 'security-camera', 'Front door camera'),
+  staticMap('opt2', 'DE:AD:BE:EF:00:03', '172.16.0.30', 'smart-lock', 'Main entrance lock'),
+];
+
+const lease = (ip: string, mac: string, hostname: string | null, iface: string, starts: string | null, ends: string | null, active_status = 'active'): Row => ({
+  ip, mac, hostname, if: iface, starts, ends, active_status, online_status: active_status === 'active' ? 'active/online' : 'idle/offline', descr: null,
+});
+
+/** Times are written like the appliance writes them (no zone); a static lease has none. */
+export const SEED_DHCP_LEASES: Row[] = [
+  lease('192.168.1.100', 'aa:bb:cc:dd:ee:01', 'desktop-pc', 'lan', '2026/11/23 08:00:00', '2026/11/24 08:00:00'),
+  lease('192.168.1.101', 'aa:bb:cc:dd:ee:02', 'laptop', 'lan', '2026/11/23 10:30:00', '2026/11/24 10:30:00'),
+  lease('192.168.1.102', 'aa:bb:cc:dd:ee:03', 'phone', 'lan', '2026/11/23 12:00:00', '2026/11/24 12:00:00'),
+  lease('192.168.1.150', 'aa:bb:cc:dd:ee:10', 'printer', 'lan', null, null, 'static'),
+  lease('192.168.1.103', 'aa:bb:cc:dd:ee:04', 'tablet', 'lan', '2026/11/22 06:00:00', '2026/11/23 06:00:00', 'expired'),
+  lease('192.168.1.104', 'aa:bb:cc:dd:ee:05', null, 'opt1', '2026/11/23 14:00:00', '2026/11/23 14:30:00', 'expired'),
+  lease('10.10.10.50', 'aa:bb:cc:dd:ee:06', 'dmz-server', 'opt1', '2026/11/23 09:00:00', '2026/11/24 09:00:00'),
+];
+
+/** `status` is only ever `online` or `down`; trouble below that level is in `substatus`. */
+export const SEED_GATEWAY_STATUS: Row[] = [
+  { name: 'WAN_GW', srcip: '203.0.113.42', monitorip: '203.0.113.1', delay: 12.4, stddev: 0.8, loss: 0, status: 'online', substatus: 'none' },
+  { name: 'WAN_GWv6', srcip: '2001:db8::42', monitorip: '2001:db8::1', delay: 18.7, stddev: 1.1, loss: 0, status: 'online', substatus: 'none' },
+];
+
+export const SEED_ALIASES: Row[] = [
+  { id: 0, name: 'RFC1918', type: 'network', descr: 'Private RFC1918 networks', address: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'], detail: ['', '', ''] },
+  { id: 1, name: 'WebServers', type: 'host', descr: 'Production web servers', address: ['192.168.1.10', '192.168.1.11'], detail: ['web1', 'web2'] },
+  { id: 2, name: 'AllowedPorts', type: 'port', descr: 'Commonly allowed outbound ports', address: ['80', '443', '53', '22'], detail: ['', '', '', ''] },
+  { id: 3, name: 'BlockList', type: 'network', descr: 'Known bad networks', address: ['192.0.2.0/24'], detail: [''] },
+];
+
+export const REST_SEED: Record<string, Row[]> = {
+  '/firewall/rules': SEED_FIREWALL_RULES,
+  '/firewall/nat/port_forwards': SEED_PORT_FORWARDS,
+  '/firewall/nat/outbound/mappings': SEED_OUTBOUND_MAPPINGS,
+  '/firewall/nat/one_to_one/mappings': SEED_ONE_TO_ONE_MAPPINGS,
+  '/firewall/virtual_ips': SEED_VIRTUAL_IPS,
+  '/interfaces': SEED_INTERFACES,
+  '/services/dhcp_servers': SEED_DHCP_SERVERS,
+  '/services/dhcp_server/static_mappings': SEED_STATIC_MAPPINGS,
+};
