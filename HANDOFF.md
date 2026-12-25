@@ -450,6 +450,26 @@ npm run lint         # oxlint
 
 UI Preferences > Gallery shows the built-in starters (`StartersTab`, works offline) above the community packs; a failed download only affects the community part. The Starters section is gone; `?tab=starters` still opens Gallery (`LEGACY_SETTINGS_SECTIONS`). Older notes that mention a Starters tab mean this.
 
+## Gateways and static routes (2026-12-25)
+
+`/system/routing` (System > Routing, page id `routing`) creates, edits and deletes gateways and static routes and offers
+to apply them. Code: `src/api/modules/routing.ts`, `src/pages/system/routing/`, `src/pages/system/panels/RoutingGatewaysPanel.tsx`
+and `StaticRoutesPanel.tsx`. Field names, limits and refusals come from the package source (2.11.1: `RoutingGateway`,
+`StaticRoute`, `RoutingApply`). Tested against the demo store only; not run on the appliance yet.
+
+- `/routing/gateways` lists only gateways saved in the configuration. The dynamic ones (`WAN_DHCP`) are in `/status/gateways`
+  only, cannot be edited, and the API refuses them for a static route.
+- A gateway needs an interface that has an address of its family, and its name cannot change. It cannot be disabled while an
+  enabled route or a group uses it, and not be deleted (409) while a route or firewall rule names it. A route through a
+  disabled gateway has to be disabled too.
+- `POST /routing/apply` answers before the work is done, and the background job then clears the pending mark, also for a
+  change saved meanwhile. `applyRoutingChanges` therefore waits until `GET /routing/apply` says `applied: true`.
+- The API accepts two routes to the same network; so does the UI.
+- Not done: gateway groups (only offered as the gateway of a route) and choosing the default gateway
+  (`/routing/gateway/default`).
+- Live test: `e2e-live/suites/routing.mjs` makes a disabled gateway `uitest_gw` (192.0.2.1) and a disabled route
+  `uitest_route` (198.51.100.0/24). The box needs a build with this page.
+
 ## Live test sweep (2026-12-25) — state at hand-off
 
 Status: `main` (at or after `698ff33`) holds everything below and is pushed. A full `npm run test:live` on that code against the lab box (pfSense CE 2.9.2, WAN only, no LAN) gave 114 passed, 0 failed, 9 not in the UI, 12 skipped, and the box was clean afterwards (0 `uitest_` entries in `config.xml`). The slowest step was 17.3 s. An earlier full run (before the fixes) gave 105 passed, 5 failed, with steps up to 75 s.

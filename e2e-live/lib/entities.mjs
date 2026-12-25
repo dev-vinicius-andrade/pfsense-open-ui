@@ -16,6 +16,9 @@ export const PREFIX = 'uitest_';
 /** RFC 5737 documentation network: never routed, so a rule for it cannot affect anybody. */
 const TEST_NET = /^192\.0\.2\.\d{1,3}(\/(2[4-9]|3[0-2]))?$/;
 
+/** Same purpose, for what routing accepts: 192.0.2.0/24 and 198.51.100.0/24 are both documentation networks. */
+const TEST_ROUTE = /^(192\.0\.2|198\.51\.100)\.\d{1,3}(\/(2[4-9]|3[0-2]))?$/;
+
 const isOn = (value) => value === true || value === 'yes' || value === 'enabled';
 const has = (list) => Array.isArray(list) && list.length > 0;
 const mustBeDisabled = (o) => (isOn(o.disabled) ? undefined : 'it would be enabled');
@@ -82,6 +85,34 @@ export const ENTITIES = {
     apply: '/firewall/virtual_ip/apply',
     // "Other" only reserves the address in the configuration; nothing is added to an interface.
     unsafe: (o) => (o.mode === 'other' ? undefined : 'only the type "Other" leaves the interfaces alone'),
+  },
+  staticRoute: {
+    single: '/routing/static_route',
+    list: '/routing/static_routes',
+    xml: 'staticroutes/route',
+    marks: ['descr'],
+    apply: '/routing/apply',
+    deleteInBody: true,
+    unsafe: async (o, { fetchList }) => {
+      if (!isOn(o.disabled)) return 'it would be enabled';
+      if (!TEST_ROUTE.test(o.network)) return 'the network could be a real one';
+      const gateway = (await fetchList('/routing/gateways')).find((g) => g.name === o.gateway);
+      return isTestObject(ENTITIES.gateway, gateway) ? undefined : 'the route would use a gateway that is not a test gateway';
+    },
+  },
+  gateway: {
+    single: '/routing/gateway',
+    list: '/routing/gateways',
+    xml: 'gateways/gateway_item',
+    marks: ['name'],
+    apply: '/routing/apply',
+    deleteInBody: true,
+    // A disabled gateway is never chosen as the default one, not even by "Automatic".
+    unsafe: (o) => {
+      if (!isOn(o.disabled)) return 'it would be enabled';
+      if (!TEST_ROUTE.test(o.gateway)) return 'the address could be a real gateway';
+      return o.monitor && !TEST_ROUTE.test(o.monitor) ? 'the monitor address could be a real one' : undefined;
+    },
   },
   bridge: {
     single: '/interface/bridge',

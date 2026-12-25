@@ -129,9 +129,12 @@ test('cleanup removes every test object and nothing else', async () => {
   for (const n of [1, 2]) await session.call('POST', '/firewall/alias', { body: { name: `uitest_${n}`, type: 'host', address: ['192.0.2.1'] } });
   await session.call('POST', '/firewall/rule', { body: { type: 'pass', descr: 'uitest_r', disabled: true, interface: ['lan'], ipprotocol: 'inet', source: 'any', destination: 'any' } });
   await session.call('POST', '/system/certificate', { body: { descr: 'uitest_c', crt: 'x', prv: 'y' } });
+  // The route uses the gateway, so it has to go first.
+  await session.call('POST', '/routing/gateway', { body: { name: 'uitest_gw', disabled: true, ipprotocol: 'inet', interface: 'wan', gateway: '192.0.2.1' } });
+  await session.call('POST', '/routing/static_route', { body: { network: '198.51.100.0/24', gateway: 'uitest_gw', descr: 'uitest_route', disabled: true } });
   const result = await cleanup({ session, guard, box: backend });
   assert.deepEqual(result.problems, []);
-  assert.equal(result.removed.length, 4);
+  assert.equal(result.removed.length, 6);
   assert.equal(backend.renderConfig(), before);
 });
 

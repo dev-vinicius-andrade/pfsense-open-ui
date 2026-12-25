@@ -18,6 +18,7 @@
  * @param {object} spec.changed  expected in config.xml after editing it
  * @param {string} spec.deleteButton
  * @param {boolean} [spec.apply]  the page asks to apply the change afterwards
+ * @param {boolean} [spec.applyWaits]  the page shows that applying goes on until the firewall is done; wait for that
  * @param {boolean} [spec.applyOnDelete]  false when a delete takes effect by itself
  * @param {string[]} [spec.needs]
  * @param {[string, string, string][]} [spec.numbers]  number fields to change one by one, each as its
@@ -32,6 +33,8 @@ export async function crud(t, spec) {
   const applied = async () => {
     if (!spec.apply) return '';
     if (!(await ui.apply(spec.scope()))) throw new Error('The page does not offer to apply the change');
+    // A change saved while the firewall is still at it would be taken for applied.
+    if (spec.applyWaits) await t.hidden(ui.button(spec.scope(), /^apply(ing\.\.\.| changes)$/i).first(), 'that changes are being applied', 90_000);
     return ', applied';
   };
 

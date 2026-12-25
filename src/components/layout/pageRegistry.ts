@@ -61,6 +61,7 @@ export const PAGE_REGISTRY: PageEntry[] = [
   { id: 'settings-general', label: 'General Setup', path: '/system/general', icon: 'Tune', category: 'settings', isTopLevel: false },
   { id: 'settings-packages', label: 'Packages', path: '/system/packages', icon: 'Inventory', category: 'settings', isTopLevel: false },
   { id: 'settings-tunables', label: 'Tunables', path: '/system/tunables', icon: 'Build', category: 'settings', isTopLevel: false },
+  { id: 'routing', label: 'Routing', path: '/system/routing', icon: 'AccountTree', category: 'settings', isTopLevel: false },
   { id: 'arp-table', label: 'ARP Table', path: '/system/arp-table', icon: 'Router', category: 'settings', isTopLevel: false },
 
   // Monitoring sub-pages

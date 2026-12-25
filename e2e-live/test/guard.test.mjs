@@ -11,6 +11,8 @@ const LISTS = {
   ],
   '/firewall/aliases': [{ id: 0, name: 'web_servers' }, { id: 1, name: 'uitest_alias' }],
   '/firewall/schedules': [{ id: 0, name: 'office' }, { id: 1, name: 'uitest_sched' }],
+  '/routing/gateways': [{ id: 0, name: 'WAN_GW', gateway: '203.0.113.1' }, { id: 1, name: 'uitest_gw', gateway: '192.0.2.1', disabled: true }],
+  '/routing/static_routes': [{ id: 0, network: '10.0.0.0/8', gateway: 'WAN_GW', descr: 'office' }, { id: 1, network: '198.51.100.0/24', gateway: 'uitest_gw', descr: 'uitest_route', disabled: true }],
   '/users': [{ id: 0, name: 'admin' }, { id: 1, name: 'uitest_user' }],
   '/vpn/wireguard/tunnels': [{ id: 0, name: 'tun_wg0', descr: 'Office' }, { id: 1, name: 'tun_wg1', descr: 'uitest_wg', enabled: false }],
   '/services/dhcp_server/static_mappings': [{ id: 0, parent_id: 'lan', descr: 'printer' }, { id: 0, parent_id: 'opt1', descr: 'uitest_mapping' }],
@@ -94,6 +96,30 @@ test('objects that could affect the firewall are refused even with the prefix', 
   await allowed('POST', '/vpn/wireguard/peer', {}, { descr: 'uitest_p', tun: 'tun_wg1' });
   await refused('POST', '/services/dns_resolver/host_override', {}, { descr: 'uitest_h', domain: 'example.com' });
   await refused('POST', '/firewall/nat/port_forward', {}, { descr: 'uitest_f' });
+});
+
+test('gateways and static routes stay disabled and inside the documentation networks', async () => {
+  const gateway = { name: 'uitest_gw2', disabled: true, gateway: '192.0.2.9' };
+  await allowed('POST', '/routing/gateway', {}, gateway);
+  await refused('POST', '/routing/gateway', {}, { ...gateway, disabled: false });
+  await refused('POST', '/routing/gateway', {}, { ...gateway, gateway: '10.0.0.1' });
+  await refused('POST', '/routing/gateway', {}, { ...gateway, gateway: 'dynamic' });
+  await refused('POST', '/routing/gateway', {}, { ...gateway, monitor: '1.1.1.1' });
+  await refused('PATCH', '/routing/gateway', {}, { id: 1, disabled: false });
+  await refused('PATCH', '/routing/gateway', {}, { id: 0, descr: 'x' });
+  await refused('DELETE', '/routing/gateway', {}, { id: 0 });
+  await allowed('DELETE', '/routing/gateway', {}, { id: 1 });
+  await refused('PATCH', '/routing/gateway/default', {}, { defaultgw4: 'uitest_gw' });
+
+  const route = { descr: 'uitest_r', disabled: true, network: '198.51.100.0/24', gateway: 'uitest_gw' };
+  await allowed('POST', '/routing/static_route', {}, route);
+  await refused('POST', '/routing/static_route', {}, { ...route, disabled: undefined });
+  await refused('POST', '/routing/static_route', {}, { ...route, network: '198.51.100.0/8' });
+  await refused('POST', '/routing/static_route', {}, { ...route, network: '0.0.0.0/0' });
+  await refused('POST', '/routing/static_route', {}, { ...route, gateway: 'WAN_GW' });
+  await refused('DELETE', '/routing/static_route', {}, { id: 0 });
+  await allowed('PATCH', '/routing/static_route', {}, { id: 1, descr: 'uitest_route edited' });
+  await allowed('POST', '/routing/apply');
 });
 
 test('a read-only run lets nothing but reads through', async () => {

@@ -31,6 +31,9 @@ interface Field {
   empty?: boolean;
   required?: boolean;
   choices?: readonly string[];
+  /** Limits of a number. */
+  min?: number;
+  max?: number;
   /** The field only exists while this holds; otherwise it is reset to null and never required. */
   when?: (row: Row) => boolean;
   /** Never returned by the API. */
@@ -55,7 +58,13 @@ interface Collection {
   /** Extra effect of deleting one row. */
   onDelete?: (row: Row, rows: Row[]) => Row[];
   onCreate?: (row: Row, rows: Row[]) => void;
-  validate?: (row: Row) => string | null;
+  /**
+   * Rules across fields and objects. Returns the reason for a 400, or throws another failure. `current` is
+   * the stored row on update (null on create); `rowsOf` gives the rows of any list. May normalise `row`.
+   */
+  validate?: (row: Row, current: Row | null, rowsOf: (manyPath: string) => Row[]) => string | null;
+  /** Reason why a row cannot be deleted (409). */
+  inUse?: (row: Row, rowsOf: (manyPath: string) => Row[]) => string | null;
   /** Apply endpoint that has to be called before a change is live. */
   applyPath?: string;
 }
@@ -74,6 +83,41 @@ const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const isIp = (v: string) => IPV4.test(v) || (v.includes(':') && /^[0-9a-fA-F:.]+$/.test(v));
 const isCidr = (v: string) => /\/\d{1,3}$/.test(v) && isIp(v.replace(/\/\d{1,3}$/, ''));
 const isInterface = (v: string) => /^(wan|lan|opt\d+|l2tp|pppoe|openvpn|enc0)$/.test(v);
+
+type Family = 'inet' | 'inet6';
+const FAMILY_NAME: Record<Family, string> = { inet: 'IPv4', inet6: 'IPv6' };
+
+/** Stricter than `isIp`: the routing models tell the families apart and refuse impossible values. */
+const familyOf = (v: string): Family | null => {
+  if (IPV4.test(v)) return v.split('.').every((part) => Number(part) <= 255) ? 'inet' : null;
+  return v.includes(':') && /^[0-9a-fA-F:.]+(%[\w.]+)?$/.test(v) ? 'inet6' : null;
+};
+const subnetFamilyOf = (v: string): Family | null => {
+  const [address, bits, ...rest] = v.split('/');
+  if (rest.length > 0 || bits === undefined || !/^\d{1,3}$/.test(bits)) return null;
+  const family = familyOf(address);
+  return family && Number(bits) <= (family === 'inet' ? 32 : 128) ? family : null;
+};
+
+/** `192.0.2.77/24` -> `192.0.2.0`. */
+const ipv4Network = (address: string, bits: number): string => {
+  const value = address.split('.').reduce((sum, part) => sum * 256 + Number(part), 0);
+  const size = 2 ** (32 - bits);
+  const network = Math.floor(value / size) * size;
+  return [24, 16, 8, 0].map((shift) => Math.floor(network / 2 ** shift) % 256).join('.');
+};
+
+/** Names pf can use: gateways, gateway groups. */
+const filterNameCheck = (v: string) => {
+  if (v.length > 31) return 'must be 31 characters or less';
+  if (!/^\w+$/.test(v)) return `cannot be \`${v}\` because it contains invalid characters. Only A-Z, a-z, 0-9, and _ are allowed`;
+  if (/^\d+$/.test(v)) return `cannot be \`${v}\` because it is entirely numerical`;
+  return v.startsWith('pkg_') ? `cannot be \`${v}\` because it starts with 'pkg_'` : null;
+};
+
+/** The first other row where all these fields are the same. */
+const sameAs = (row: Row, current: Row | null, rows: Row[], fields: string[]) =>
+  rows.find((other) => other !== current && fields.every((name) => other[name] === row[name]));
 
 const portCheck = (opts: { range: boolean; alias?: boolean }, isAlias: (name: string) => boolean) => (v: string) => {
   const ports = v.split(':');
@@ -107,6 +151,78 @@ const needed = (extra: Partial<Field> = {}): Field => ({ kind: 'string', require
 const bool = (init = false, extra: Partial<Field> = {}): Field => ({ kind: 'boolean', init, ...extra });
 const num = (init: unknown = null, extra: Partial<Field> = {}): Field => ({ kind: 'number', init, nullable: init === null, ...extra });
 const list = (init: unknown[] = [], extra: Partial<Field> = {}): Field => ({ kind: 'string[]', init, ...extra });
+
+// --- Rules of the routing models ---
+
+type RowsOf = (manyPath: string) => Row[];
+
+function validateGateway(row: Row, current: Row | null, rowsOf: RowsOf): string | null {
+  const family = row.ipprotocol as Family;
+  const taken = sameAs(row, current, rowsOf('/routing/gateways'), ['name']);
+  if (taken) return `Field 'name' must be unique. Value is in use by object with ID '${String(taken.id)}'.`;
+  const iface = rowsOf('/interfaces').find((i) => i.id === row.interface);
+  if (!iface) return `Field \`interface\` must be one of [${rowsOf('/interfaces').map((i) => i.id).join(', ')}], received \`${String(row.interface)}\`.`;
+  if (row.disabled === true) {
+    const uses = (group: Row) => (group.priorities as Row[]).some((p) => p.gateway === row.name);
+    const group = rowsOf('/routing/gateway/groups').find(uses);
+    if (group) return `Gateway cannot be disabled because it is in use by gateway group with ID \`${String(group.id)}\``;
+    const route = rowsOf('/routing/static_routes').find((r) => r.gateway === row.name && r.disabled !== true);
+    if (route) return `Gateway cannot be disabled because it is in use by gateway route with ID \`${String(route.id)}\``;
+  }
+  if ((family === 'inet' ? iface.typev4 : iface.typev6) === 'none') {
+    return `Field \`interface\` must be an interface with an existing ${FAMILY_NAME[family]} address when \`ipprotocol\` is set to \`${family}\``;
+  }
+  if (row.gateway !== 'dynamic' && familyOf(String(row.gateway)) !== family) {
+    return `Field \`gateway\` must be an ${FAMILY_NAME[family]} address when \`ipprotocol\` is set to \`${family}\``;
+  }
+  const n = (name: string) => Number(row[name]);
+  if (n('latencylow') > n('latencyhigh')) return 'Routing gateway `latencyhigh` must be greater than `latencylow`.';
+  if (n('losslow') > n('losshigh')) return 'Routing gateway `losshigh` must be greater than `losslow`.';
+  if (n('latencyhigh') > n('loss_interval')) return 'Routing gateway `loss_interval` must be greater than or equal to `latencyhigh`.';
+  if (n('time_period') <= 2 * n('interval') + n('loss_interval')) {
+    return 'Routing gateway `time_period` must be greater than twice the `interval` value plus the `loss_interval` value.';
+  }
+  if (n('alert_interval') <= n('interval')) return 'Routing gateway `alert_interval` must be greater than or equal to the `interval`.';
+  const twin = sameAs(row, current, rowsOf('/routing/gateways'), ['interface', 'ipprotocol', 'gateway']);
+  return twin
+    ? `Fields [interface, ipprotocol, gateway] together must be unique from all other objects of its kind. Values in use by object with ID \`${String(twin.id)}\`.`
+    : null;
+}
+
+function gatewayInUse(row: Row, rowsOf: RowsOf): string | null {
+  const used = [...rowsOf('/routing/static_routes'), ...rowsOf('/firewall/rules')].some((other) => other.gateway === row.name);
+  return used ? 'Object cannot be deleted because it is referenced by another existing object.' : null;
+}
+
+function validateStaticRoute(row: Row, rowsOf: RowsOf, isAlias: (name: string) => boolean): string | null {
+  const gateway = rowsOf('/routing/gateways').find((g) => g.name === row.gateway);
+  const target = gateway ?? rowsOf('/routing/gateway/groups').find((g) => g.name === row.gateway);
+  if (!target) {
+    throw new ApiFailure(
+      404,
+      `Field \`gateway\` could not locate \`Routing Gateway or Routing Gateway Group\` object with \`name\` set to \`${String(row.gateway)}\``,
+    );
+  }
+  const network = String(row.network);
+  if (!isAlias(network)) {
+    const family = subnetFamilyOf(network);
+    if (family === 'inet') {
+      const [address, bits] = network.split('/');
+      // Stored as the network address, whatever host address was sent (IPv6 too on the appliance).
+      const base = ipv4Network(address, Number(bits));
+      row.network = `${base}/${bits}`;
+      const own = rowsOf('/interfaces').find((i) => i.typev4 === 'static' && ipv4Network(String(i.ipaddr), Number(i.subnet)) === base);
+      if (own) return `Destination network \`${row.network}\` conflicts with the IP address of interface with ID \`${String(own.id)}\``;
+    }
+    const wanted = target.ipprotocol as Family | 'unknown';
+    if (wanted !== 'unknown' && family !== wanted) {
+      return `Cannot assign non-${FAMILY_NAME[wanted]} \`network\` to ${FAMILY_NAME[wanted]} \`gateway\`.`;
+    }
+  }
+  return gateway?.disabled === true && row.disabled !== true
+    ? 'Static route must also be `disabled` when the parent gateway is `disabled`.'
+    : null;
+}
 
 const FILTER_PROTOCOLS = ['tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf', 'carp', 'pfsync'] as const;
 const FORWARD_PROTOCOLS = ['any', 'tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf'] as const;
@@ -354,6 +470,69 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       },
     },
     {
+      one: '/routing/gateway', many: '/routing/gateways', rows: [], applyPath: '/routing/apply',
+      fields: {
+        name: needed({ fixed: true, check: filterNameCheck }),
+        descr: str(),
+        disabled: bool(),
+        ipprotocol: needed({ choices: ['inet', 'inet6'] }),
+        interface: needed(),
+        gateway: needed({ check: (v) => (v === 'dynamic' || familyOf(v) ? null : `must be a valid IPv4 address, received \`${v}\``) }),
+        monitor_disable: bool(),
+        monitor: optional({
+          when: (r) => r.monitor_disable !== true,
+          check: (v) => (familyOf(v) ? null : `must be a valid IPv4 address, received \`${v}\``),
+        }),
+        action_disable: bool(),
+        force_down: bool(),
+        dpinger_dont_add_static_route: bool(),
+        gw_down_kill_states: str('', { choices: ['none', 'down'] }),
+        nonlocalgateway: bool(true),
+        weight: num(1, { min: 1, max: 30 }),
+        data_payload: num(1, { min: 1 }),
+        latencylow: num(200, { min: 1 }),
+        latencyhigh: num(500, { min: 2 }),
+        losslow: num(10, { min: 1, max: 99 }),
+        losshigh: num(20, { min: 2, max: 100 }),
+        interval: num(500, { min: 1, max: 3600000 }),
+        loss_interval: num(2000, { min: 1 }),
+        time_period: num(60000, { min: 1 }),
+        alert_interval: num(1000, { min: 1 }),
+      },
+      validate: validateGateway,
+      inUse: gatewayInUse,
+    },
+    {
+      // Kept for the gateway list of a static route; the UI does not edit groups.
+      one: '/routing/gateway/group', many: '/routing/gateway/groups', rows: [], applyPath: '/routing/apply',
+      fields: {
+        name: needed({ fixed: true, check: filterNameCheck }),
+        trigger: str('down', { choices: ['down', 'downloss', 'downlatency', 'downlosslatency'] }),
+        descr: str(),
+        ipprotocol: str('unknown', { readOnly: true }),
+        priorities: { kind: 'object[]', required: true },
+      },
+      validate: (row, current, rowsOf) => {
+        if (sameAs(row, current, rowsOf('/routing/gateway/groups'), ['name'])) return 'Field `name` must be unique.';
+        const gateways = (row.priorities as Row[]).map((p) => rowsOf('/routing/gateways').find((g) => g.name === p.gateway));
+        if (gateways.includes(undefined)) throw new ApiFailure(404, 'Field `gateway` could not locate `Routing Gateway` object.');
+        row.ipprotocol = gateways[0]?.ipprotocol ?? 'unknown';
+        return null;
+      },
+      inUse: gatewayInUse,
+    },
+    {
+      // The API does not refuse a second route to the same network.
+      one: '/routing/static_route', many: '/routing/static_routes', rows: [], applyPath: '/routing/apply',
+      fields: {
+        network: needed({ check: (v) => (isAlias(v) || subnetFamilyOf(v) ? null : `must be a valid subnet CIDR, received \`${v}\``) }),
+        gateway: needed(),
+        descr: str(),
+        disabled: bool(),
+      },
+      validate: (row, _current, rowsOf) => validateStaticRoute(row, rowsOf, isAlias),
+    },
+    {
       one: '/services/dhcp_server', many: '/services/dhcp_servers', rows: [], key: 'string', applyPath: '/services/dhcp_server/apply',
       fields: {
         interface: optional({ readOnly: true }),
@@ -466,6 +645,10 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
         throw new ApiFailure(400, `Field \`${name}\` cannot be empty.`);
       } else if (field.choices && value !== '' && !field.choices.includes(String(value))) {
         throw new ApiFailure(400, `Field \`${name}\` must be one of [${field.choices.join(', ')}], received \`${String(value)}\`.`);
+      } else if (field.min !== undefined && Number(value) < field.min) {
+        throw new ApiFailure(400, `Field \`${name}\` must be greater than or equal to \`${field.min}\`.`);
+      } else if (field.max !== undefined && Number(value) > field.max) {
+        throw new ApiFailure(400, `Field \`${name}\` must be less than or equal to \`${field.max}\`.`);
       }
     }
     row[name] = value ?? null;
@@ -499,6 +682,8 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
   const single = singletons();
   const pending = new Set<string>();
   const applyPaths = new Set(all.map((c) => c.applyPath).filter((p): p is string => p !== undefined));
+
+  const rowsOf = (manyPath: string): Row[] => all.find((c) => c.many === manyPath)?.rows ?? [];
 
   const reindex = (c: Collection) => {
     if (c.sortBy) c.rows.sort((a, b) => String(a[c.sortBy!] ?? '').localeCompare(String(b[c.sortBy!] ?? ''), undefined, { numeric: true }));
@@ -536,7 +721,7 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
   const create = (c: Collection, input: Row): Row => {
     if (c.parent && input.parent_id === undefined) throw new ApiFailure(400, 'Field `parent_id` is required.');
     const row = buildRow(c.fields, input, null);
-    const problem = c.validate?.(row);
+    const problem = c.validate?.(row, null, rowsOf);
     if (problem) throw new ApiFailure(400, problem);
     if (c.parent) row.parent_id = input.parent_id;
     if (c.key === 'string') row.id = input.id ?? `opt${c.rows.length}`;
@@ -548,7 +733,7 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
   const update = (c: Collection, input: Row): Row => {
     const row = find(c, input);
     const next = buildRow(c.fields, input, row);
-    const problem = c.validate?.(next);
+    const problem = c.validate?.(next, row, rowsOf);
     if (problem) throw new ApiFailure(400, problem);
     // Keep what the model does not know about (`id`, `parent_id`, live values such as `status`).
     Object.assign(row, next);
@@ -560,6 +745,8 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
   };
 
   const remove = (c: Collection, row: Row) => {
+    const problem = c.inUse?.(row, rowsOf);
+    if (problem) throw new ApiFailure(409, problem);
     c.rows = c.onDelete ? c.onDelete(row, c.rows) : c.rows.filter((r) => r !== row);
   };
 

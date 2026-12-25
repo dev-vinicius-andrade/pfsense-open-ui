@@ -54,3 +54,78 @@ describe('rest store', () => {
     expect(s.handle('GET', '/firewall/virtual_ip/apply')!.body.data).toEqual({ applied: true });
   });
 });
+
+describe('rest store: routing', () => {
+  const gateway = { name: 'LAB_GW', ipprotocol: 'inet', interface: 'lan', gateway: '192.0.2.1' };
+  const route = { network: '198.51.100.0/24', gateway: 'DMZ_CORE' };
+  const refusal = (s: ReturnType<typeof store>, method: string, path: string, body: Record<string, unknown>) => {
+    const { status, body: answer } = s.handle(method, path, body)!;
+    return `${status} ${answer.message ?? ''}`;
+  };
+
+  it('fills in the defaults of a gateway and numbers it by position', () => {
+    const s = store();
+    expect(s.handle('POST', '/routing/gateway', gateway)!.body.data).toMatchObject({
+      id: 2, disabled: false, monitor: null, nonlocalgateway: true, weight: 1, interval: 500, time_period: 60000, gw_down_kill_states: '',
+    });
+    expect(s.handle('GET', '/routing/apply')!.body.data).toEqual({ applied: false });
+  });
+
+  it.each([
+    [{ name: undefined }, /400 .*`name` is required/],
+    [{ interface: undefined }, /400 .*`interface` is required/],
+    [{ interface: 'opt9' }, /400 .*`interface` must be one of \[wan, lan, opt1, opt2\]/],
+    [{ gateway: '2001:db8::1' }, /400 .*must be an IPv4 address when `ipprotocol` is set to `inet`/],
+    [{ ipprotocol: 'inet6' }, /400 .*must be an IPv6 address/],
+    [{ ipprotocol: 'inet6', interface: 'opt1', gateway: '2001:db8::1' }, /400 .*existing IPv6 address/],
+    [{ gateway: '192.0.2.256' }, /400 /],
+    [{ monitor: 'example.com' }, /400 .*`monitor`/],
+    [{ name: 'WAN_GW' }, /400 .*must be unique/],
+    [{ interface: 'opt1', gateway: '10.10.10.254' }, /400 .*together must be unique/],
+    [{ name: 'lab-gw' }, /400 .*invalid characters/],
+    [{ weight: 31 }, /400 .*`weight` must be less than or equal to `30`/],
+    [{ weight: '1' }, /400 .*type/],
+    [{ latencylow: 600 }, /400 .*latencyhigh/],
+    [{ interval: 1000 }, /400 .*alert_interval/],
+  ])('refuses a gateway with %j', (change, reason) => {
+    expect(refusal(store(), 'POST', '/routing/gateway', { ...gateway, ...change })).toMatch(reason);
+  });
+
+  it('keeps a gateway that is in use, and its name', () => {
+    const s = store();
+    expect(refusal(s, 'DELETE', '/routing/gateway', { id: 1 })).toMatch(/409 .*referenced/);
+    expect(refusal(s, 'PATCH', '/routing/gateway', { id: 1, disabled: true })).toMatch(/400 .*in use by gateway route/);
+    expect(refusal(s, 'PATCH', '/routing/gateway', { id: 0, name: 'NEW' })).toMatch(/400 .*cannot be changed/);
+    expect(s.handle('PATCH', '/routing/gateway', { id: 0, name: 'WAN_GW', descr: 'x' })).toMatchObject({ status: 200 });
+    s.handle('DELETE', '/routing/static_route', { id: 0 });
+    expect(s.handle('DELETE', '/routing/gateway', { id: 1 })).toMatchObject({ status: 200 });
+  });
+
+  it.each([
+    [{ network: undefined }, /400 .*`network` is required/],
+    [{ network: '198.51.100.0' }, /400 .*subnet CIDR/],
+    [{ network: '198.51.100.0/33' }, /400 .*subnet CIDR/],
+    [{ network: '2001:db8::/32' }, /400 Cannot assign non-IPv4/],
+    [{ network: '192.168.1.5/24' }, /400 .*`192.168.1.0\/24` conflicts .*`lan`/],
+    [{ gateway: 'NOPE' }, /404 .*could not locate/],
+  ])('refuses a static route with %j', (change, reason) => {
+    expect(refusal(store(), 'POST', '/routing/static_route', { ...route, ...change })).toMatch(reason);
+  });
+
+  it('accepts an alias, stores the network address, and wants the route disabled with its gateway', () => {
+    const s = store();
+    expect(s.handle('POST', '/routing/static_route', { ...route, network: 'RFC1918' })).toMatchObject({ status: 200 });
+    expect(s.handle('POST', '/routing/static_route', { ...route, network: '198.51.100.77/25' })!.body.data).toMatchObject({ network: '198.51.100.0/25' });
+    s.handle('POST', '/routing/gateway', { ...gateway, disabled: true });
+    expect(refusal(s, 'POST', '/routing/static_route', { ...route, gateway: 'LAB_GW' })).toMatch(/400 .*must also be `disabled`/);
+    expect(s.handle('POST', '/routing/static_route', { ...route, gateway: 'LAB_GW', disabled: true })).toMatchObject({ status: 200 });
+  });
+
+  it('lets a route use a gateway group, whose gateways cannot be disabled then', () => {
+    const s = store();
+    const group = { name: 'FAILOVER', priorities: [{ gateway: 'WAN_GW', tier: 1, virtual_ip: 'address' }] };
+    expect(s.handle('POST', '/routing/gateway/group', group)!.body.data).toMatchObject({ ipprotocol: 'inet' });
+    expect(s.handle('POST', '/routing/static_route', { ...route, gateway: 'FAILOVER' })).toMatchObject({ status: 200 });
+    expect(refusal(s, 'PATCH', '/routing/gateway', { id: 0, disabled: true })).toMatch(/400 .*gateway group/);
+  });
+});

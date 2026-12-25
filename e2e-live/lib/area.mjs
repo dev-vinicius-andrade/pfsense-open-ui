@@ -145,8 +145,8 @@ export class Area {
     });
   }
 
-  async hidden(locator, what) {
-    await locator.waitFor({ state: 'hidden', timeout: 15_000 }).catch(() => {
+  async hidden(locator, what, timeout = 15_000) {
+    await locator.waitFor({ state: 'hidden', timeout }).catch(() => {
       throw new Error(`The page still shows ${what}`);
     });
   }

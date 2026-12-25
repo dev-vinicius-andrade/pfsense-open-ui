@@ -162,6 +162,56 @@ export const ARP_TABLE_PANELS: PanelDefinition[] = [
   },
 ];
 
+// Routing page panels
+const RoutingGatewaysPanel = lazy(() =>
+  import('./panels/RoutingGatewaysPanel').then((m) => ({ default: m.RoutingGatewaysPanel })),
+);
+const StaticRoutesPanel = lazy(() =>
+  import('./panels/StaticRoutesPanel').then((m) => ({ default: m.StaticRoutesPanel })),
+);
+
+export const ROUTING_PANELS: PanelDefinition[] = [
+  {
+    id: 'routing-gateways',
+    title: 'Gateway Settings',
+    description: 'Create, edit and delete gateways',
+    component: RoutingGatewaysPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'primary',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showInterface', label: 'Show Interface', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showGateway', label: 'Show Gateway Address', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showMonitor', label: 'Show Monitor IP', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showStatus', label: 'Show Enabled/Disabled', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showEditAction', label: 'Show Edit Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
+  },
+  {
+    id: 'static-routes',
+    title: 'Static Routes',
+    description: 'Create, edit and delete static routes',
+    component: StaticRoutesPanel,
+    defaultLayout: { x: 0, y: ROW_HEIGHT, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'primary',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showGateway', label: 'Show Gateway', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showStatus', label: 'Show Enabled/Disabled', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showEditAction', label: 'Show Edit Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
+  },
+];
+
 // Auto-register on module load
 registerPanels('system', SYSTEM_PANELS);
 registerPanels('arp-table', ARP_TABLE_PANELS);
+registerPanels('routing', ROUTING_PANELS);

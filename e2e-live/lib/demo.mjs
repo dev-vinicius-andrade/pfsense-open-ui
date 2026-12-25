@@ -226,6 +226,13 @@ export class DemoBackend {
         })),
       },
       virtualip: { vip: all('virtualIp', (v) => ({ mode: v.mode, interface: v.interface, subnet: v.subnet, subnet_bits: v.subnet_bits, descr: v.descr })) },
+      gateways: {
+        gateway_item: all('gateway', (g) => ({
+          interface: g.interface, gateway: g.gateway, name: g.name, weight: g.weight, ipprotocol: g.ipprotocol, descr: g.descr,
+          monitor: g.monitor, disabled: flag(g.disabled),
+        })),
+      },
+      staticroutes: { route: all('staticRoute', (r) => ({ network: r.network, gateway: r.gateway, descr: r.descr, disabled: flag(r.disabled) })) },
       vlans: { vlan: all('vlan', (v) => ({ if: v.if, tag: v.tag, pcp: v.pcp, descr: v.descr })) },
       bridges: { bridged: all('bridge', (b) => ({ members: b.members?.join(','), descr: b.descr })) },
       dhcpd: Object.fromEntries(

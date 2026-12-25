@@ -137,6 +137,23 @@ export const SEED_GATEWAY_STATUS: Row[] = [
   { name: 'WAN_GWv6', srcip: '2001:db8::42', monitorip: '2001:db8::1', delay: 18.7, stddev: 1.1, loss: 0, status: 'online', substatus: 'none' },
 ];
 
+const gateway = (over: Row): Row => ({
+  descr: '', disabled: false, ipprotocol: 'inet', monitor_disable: false, monitor: null, action_disable: false, force_down: false,
+  dpinger_dont_add_static_route: false, gw_down_kill_states: '', nonlocalgateway: false, weight: 1, data_payload: 1,
+  latencylow: 200, latencyhigh: 500, losslow: 10, losshigh: 20, interval: 500, loss_interval: 2000, time_period: 60000,
+  alert_interval: 1000, ...over,
+});
+
+/** `/routing/gateways` only has the gateways of the configuration; WAN_GWv6 is dynamic and only shows in the status. */
+export const SEED_GATEWAYS: Row[] = [
+  gateway({ name: 'WAN_GW', interface: 'wan', gateway: '203.0.113.1', descr: 'Internet uplink' }),
+  gateway({ name: 'DMZ_CORE', interface: 'opt1', gateway: '10.10.10.254', descr: 'Core switch in the DMZ', monitor_disable: true }),
+];
+
+export const SEED_STATIC_ROUTES: Row[] = [
+  { network: '10.20.0.0/16', gateway: 'DMZ_CORE', descr: 'Lab networks', disabled: false },
+];
+
 export const SEED_ALIASES: Row[] = [
   { id: 0, name: 'RFC1918', type: 'network', descr: 'Private RFC1918 networks', address: ['10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'], detail: ['', '', ''] },
   { id: 1, name: 'WebServers', type: 'host', descr: 'Production web servers', address: ['192.168.1.10', '192.168.1.11'], detail: ['web1', 'web2'] },
@@ -177,6 +194,8 @@ export const REST_SEED: Record<string, Row[]> = {
   '/system/certificates': SEED_CERTIFICATES,
   '/system/certificate_authorities': SEED_CERTIFICATE_AUTHORITIES,
   '/interfaces': SEED_INTERFACES,
+  '/routing/gateways': SEED_GATEWAYS,
+  '/routing/static_routes': SEED_STATIC_ROUTES,
   '/services/dhcp_servers': SEED_DHCP_SERVERS,
   '/services/dhcp_server/static_mappings': SEED_STATIC_MAPPINGS,
 };
