@@ -14,7 +14,7 @@ import {
   Divider,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
-import * as MuiIcons from '@mui/icons-material';
+import { ICON_REGISTRY } from '@/components/layout/iconRegistry';
 import { PAGE_REGISTRY, getCategoryLabel, type PageEntry } from '@/components/layout/pageRegistry';
 import { useConfigStore } from '@/stores/configStore';
 import { customPageId } from '@/layout/contracts';
@@ -115,7 +115,7 @@ function filterItems(query: string, index: readonly SearchItem[]): SearchItem[] 
 }
 
 function resolveIcon(iconName: string): React.ReactNode {
-  const IconComponent = (MuiIcons as Record<string, React.ComponentType<{ fontSize?: string }>>)[iconName];
+  const IconComponent = ICON_REGISTRY[iconName];
   if (IconComponent) {
     return <IconComponent fontSize="small" />;
   }

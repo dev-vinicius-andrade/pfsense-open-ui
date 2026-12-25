@@ -36,6 +36,10 @@ function markdown(run, counts, facts, link) {
     lines.push('', `## ${LABELS[status]}`, '');
     for (const r of some) lines.push(`- **${r.area}: ${r.name}**. ${r.notes.join('; ')}${r.screenshot ? ` ([screenshot](${link(r.screenshot)}))` : ''}`);
   }
+  if (run.timings?.length) {
+    lines.push('', '## Slowest API calls', '', '| Request | Calls | Median | Worst |', '| --- | --- | --- | --- |');
+    for (const t of run.timings.slice(0, 20)) lines.push(`| ${cell(t.request)} | ${t.count} | ${t.median} ms | ${t.max} ms |`);
+  }
   for (const area of run.areas) {
     lines.push('', `## ${area.title}`, '');
     const files = [area.video && `[video](${link(area.video)})`, area.trace && `[trace](${link(area.trace)})`].filter(Boolean);

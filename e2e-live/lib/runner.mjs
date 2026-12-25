@@ -7,6 +7,7 @@ import { Ui } from './ui.mjs';
 import { Area } from './area.mjs';
 import { cleanup } from './cleanup.mjs';
 import { writeReport } from './report.mjs';
+import { summarizeTimings } from './timings.mjs';
 
 const RESULTS = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'results');
 const MARKS = { pass: 'ok  ', warn: 'warn', fail: 'FAIL', skip: 'skip', gap: 'gap ' };
@@ -31,6 +32,7 @@ export async function testRun({ options, suites, target, session, secrets, demo 
     results: [],
     areas: [],
     notes: [...target.notes],
+    calls: [],
   };
   const guard = new WriteGuard({ readOnly: options.readOnly, fetchList: (listPath) => session.list(listPath) });
   const stop = new AbortController();
@@ -97,6 +99,7 @@ export async function testRun({ options, suites, target, session, secrets, demo 
 
   run.ms = Date.now() - started;
   run.renewals = session.renewals;
+  run.timings = summarizeTimings(run.calls);
   const purged = secrets.purge(dir);
   if (purged.length > 0) run.notes.push(`Deleted because a secret was found inside: ${purged.join(', ')}`);
   dropMissingFiles(run);
@@ -141,6 +144,7 @@ async function runSuite({ suite, position, options, target, session, secrets, de
     }
   }
   const files = await recorded.close();
+  run.calls.push(...recorded.calls);
   state.recorded = undefined;
   run.areas.push({ id: suite.id, title: suite.title, ...files });
 }
