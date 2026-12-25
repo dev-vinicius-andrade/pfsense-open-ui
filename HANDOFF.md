@@ -513,3 +513,14 @@ Status: `main` (at or after `698ff33`) holds everything below and is pushed. A f
 - The form edits the first cipher and hash of each list and keeps the others. Not in the form, and left as stored: NAT/BINAT, ping host, keepalive, key lengths, rekey and random time.
 - Not run against the appliance. `e2e-live` creates, edits and deletes a disabled phase 2 under its disabled test phase 1; the guard refuses any other parent.
 - The API has no reference check from phase 1 to phase 2, so deleting a phase 1 leaves its phase 2 entries behind (the UI does not warn).
+
+## OpenVPN clients: create and edit (2026-12-25)
+
+`OpenVpnClientForm` next to the server form (choices shared in `openVpnOptions.ts`). Rules from the package source (`Models/OpenVPNClient.inc`, 2.11.1), not run against the appliance:
+- Every write takes effect at once (`always_apply`); there is no apply endpoint. `mode` can only be `p2p_tls`, so the form does not ask. There is no shared key mode.
+- The API does not hide a client's `tls` key (it does hide `auth_pass` and `proxy_passwd`). `normalizeOpenVpnClient` drops it, also from the answers to POST and PATCH. Clients have no `use_tls`: a key means on, `tls: null` means off, and the API makes no key itself.
+- A PATCH checks the whole stored object again. pfSense stores `''` for "not set" (and the API does for a missing `tls`), which the API then refuses with "cannot be empty". `updateOpenVpnClient` sends null for those fields (`blank_fields`). An empty stored password with a user name set is hidden, so that case would still be refused.
+- Not in the form, and left alone by an edit: proxy, remote networks, IPv6 tunnel network, local port, compression, topology, custom options, tap mode.
+- The demo store now has the client's real fields and refuses unknown CAs, certificates and interfaces, for clients only.
+
+Live test: the OpenVPN server steps were skipped because their first step found no certificate authority (or certificate) to choose; with nothing failed, that is the only way the suite gets there. A new box has no authority, and the UI cannot make one. The VPN suite now creates `uitest_ca` through the API (no private key, not trusted by the box, past the write guard) and deletes it after the server and client steps. Not run against the box yet.

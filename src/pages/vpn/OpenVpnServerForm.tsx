@@ -18,9 +18,15 @@ import {
 import { CertificateAuthoritySelector } from '@/components/shared/CertificateAuthoritySelector';
 import { CertificateSelector } from '@/components/shared/CertificateSelector';
 import type { OpenVpnAuthDigest, OpenVpnCipher, OpenVpnServer } from '@/api/modules/vpn';
-
-/** The API has no interface for these: they listen on all of them. */
-const listensEverywhere = (protocol: string) => protocol === 'udp' || protocol === 'tcp';
+import {
+  AUTH_DIGEST_OPTIONS,
+  CIPHER_OPTIONS,
+  PROTOCOL_OPTIONS,
+  TUNNEL_NETWORK_HINT,
+  TUNNEL_NETWORK_PATTERN,
+  usesEveryInterface,
+  withCurrent,
+} from './openVpnOptions';
 
 const openVpnServerSchema = z.object({
   mode: z.enum(['server_tls', 'server_tls_user', 'server_user', 'p2p_tls']),
@@ -38,9 +44,9 @@ const openVpnServerSchema = z.object({
   topology: z.enum(['subnet', 'net30']).optional(),
   server: z
     .string()
-    .regex(/^(\d{1,3}(\.\d{1,3}){3}\/\d{1,2})?$/, 'Use an IPv4 network, e.g. 10.8.0.0/24')
+    .regex(TUNNEL_NETWORK_PATTERN, TUNNEL_NETWORK_HINT)
     .optional(),
-}).refine((d) => d.interface !== '' || listensEverywhere(d.protocol), {
+}).refine((d) => d.interface !== '' || usesEveryInterface(d.protocol), {
   path: ['interface'],
   message: 'Interface is required',
 });
@@ -60,35 +66,6 @@ const MODE_OPTIONS = [
   { value: 'server_user', label: 'Remote Access (User Auth)' },
   { value: 'p2p_tls', label: 'Peer to Peer (SSL/TLS)' },
 ];
-
-const PROTOCOL_OPTIONS = [
-  { value: 'udp4', label: 'UDP on IPv4' },
-  { value: 'tcp4', label: 'TCP on IPv4' },
-  { value: 'udp6', label: 'UDP on IPv6' },
-  { value: 'tcp6', label: 'TCP on IPv6' },
-  { value: 'udp', label: 'UDP on IPv4 and IPv6, all interfaces' },
-  { value: 'tcp', label: 'TCP on IPv4 and IPv6, all interfaces' },
-];
-
-const CIPHER_OPTIONS = [
-  { value: 'AES-256-GCM', label: 'AES-256-GCM' },
-  { value: 'AES-128-GCM', label: 'AES-128-GCM' },
-  { value: 'AES-256-CBC', label: 'AES-256-CBC' },
-  { value: 'AES-128-CBC', label: 'AES-128-CBC' },
-  { value: 'CHACHA20-POLY1305', label: 'ChaCha20-Poly1305' },
-];
-
-const AUTH_DIGEST_OPTIONS = [
-  { value: 'SHA512', label: 'SHA-512' },
-  { value: 'SHA384', label: 'SHA-384' },
-  { value: 'SHA256', label: 'SHA-256' },
-  { value: 'SHA1', label: 'SHA-1' },
-  { value: 'MD5', label: 'MD5' },
-];
-
-/** The appliance knows more algorithms than the form offers; keep the stored one selectable. */
-const withCurrent = (options: { value: string; label: string }[], current: string) =>
-  options.some((o) => o.value === current) ? options : [{ value: current, label: current }, ...options];
 
 export function OpenVpnServerForm({
   initialData,
@@ -196,7 +173,7 @@ export function OpenVpnServerForm({
         name="interface"
         control={control}
         render={({ field }) => (
-          <TextField {...field} disabled={listensEverywhere(protocol)} label="Interface" fullWidth error={!!errors.interface} helperText={errors.interface?.message} placeholder="e.g., wan, lan" />
+          <TextField {...field} disabled={usesEveryInterface(protocol)} label="Interface" fullWidth error={!!errors.interface} helperText={errors.interface?.message} placeholder="e.g., wan, lan" />
         )}
       />
 

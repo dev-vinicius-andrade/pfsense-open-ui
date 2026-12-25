@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { IpsecPhase1CreateInput, IpsecPhase2CreateInput, OpenVpnServerCreateInput } from '../modules/vpn';
+import type { IpsecPhase1CreateInput, IpsecPhase2CreateInput, OpenVpnClientCreateInput, OpenVpnServerCreateInput } from '../modules/vpn';
 
 /** Runs the API module against the demo store, which validates like the real REST API (see `src/mocks/restStore.ts`). */
 async function load() {
@@ -86,6 +86,108 @@ describe('OpenVPN', () => {
     expect(first.tlsauth_enable).toBe(true);
     await vpn.updateOpenVpnServer(first, { ...first, tlsauth_enable: false, maxclients: null });
     expect(rows('/vpn/openvpn/servers')[0]).toMatchObject({ use_tls: false, maxclients: null });
+  });
+});
+
+describe('OpenVPN client', () => {
+  const CLIENTS = '/vpn/openvpn/clients';
+  const KEY = '-----BEGIN OpenVPN Static key V1-----\n0123456789abcdef0123456789abcdef\n-----END OpenVPN Static key V1-----';
+  const input: OpenVpnClientCreateInput = {
+    protocol: 'udp4', interface: 'wan', remote_addr: '192.0.2.10', remote_port: 1194, description: 'site', enabled: false,
+    cipher: 'AES-256-GCM', auth_digest: 'SHA256', tlsauth_enable: false, certref: '', caref: 'ca', auth_user: '', auth_pass: '', tunnel_network: '',
+  };
+  const setup = async () => {
+    const api = await load();
+    api.demoStore.seed('/system/certificate_authorities', [{ refid: 'ca', descr: 'CA' }]);
+    api.demoStore.seed('/system/certificates', [{ refid: 'crt', descr: 'Cert' }]);
+    const only = async () => (await api.vpn.fetchOpenVpnClients()).data[0];
+    return { ...api, only };
+  };
+  const refusal = (reason: string, status = 400) => ({ response: { status, data: { message: expect.stringContaining(reason) } } });
+
+  it('creates a client the API accepts, with only what is required', async () => {
+    const { vpn, rows } = await setup();
+    await vpn.createOpenVpnClient(input);
+    expect(rows(CLIENTS)[0]).toMatchObject({
+      id: 0, vpnid: 1, mode: 'p2p_tls', dev_mode: 'tun', disable: true, protocol: 'UDP4', interface: 'wan', server_addr: '192.0.2.10', server_port: '1194',
+      caref: 'ca', certref: null, auth_user: null, tls_type: null, data_ciphers: ['AES-256-GCM'], data_ciphers_fallback: 'AES-256-GCM', digest: 'SHA256',
+    });
+  });
+
+  it('has no interface when it uses all of them', async () => {
+    const { vpn, rows } = await setup();
+    await vpn.createOpenVpnClient({ ...input, protocol: 'tcp', interface: '' });
+    expect(rows(CLIENTS)[0]).toMatchObject({ protocol: 'TCP', interface: null });
+  });
+
+  it.each([
+    ['no CA', { caref: '' }, 'caref', 400],
+    ['a CA that does not exist', { caref: 'gone' }, 'caref', 404],
+    ['a certificate that does not exist', { certref: 'gone' }, 'certref', 404],
+    ['no interface', { interface: '' }, 'interface', 400],
+    ['an unknown interface', { interface: 'opt99' }, 'interface', 400],
+    ['a server that is no address or full name', { remote_addr: 'vpn' }, 'server_addr', 400],
+    ['a key that is not one', { tlsauth_enable: true, tls_key: 'nonsense' }, 'tls', 400],
+    ['a tunnel network without a prefix', { tunnel_network: '10.8.0.0' }, 'tunnel_network', 400],
+  ] as const)('is refused with %s', async (_name, over, field, status) => {
+    const { vpn, rows } = await setup();
+    await expect(vpn.createOpenVpnClient({ ...input, ...over })).rejects.toMatchObject(refusal(`\`${field}\``, status));
+    expect(rows(CLIENTS)).toEqual([]);
+  });
+
+  it('never hands the TLS key or the password to the UI, though the API returns the key', async () => {
+    const { vpn, rows, only } = await setup();
+    const secret = { ...input, tlsauth_enable: true, tls_key: KEY, tls_type: 'crypt', auth_user: 'site', auth_pass: 'hush-hush' } as const;
+    const created = await vpn.createOpenVpnClient(secret);
+    expect(rows(CLIENTS)[0].tls).toBe(KEY);
+    const updated = await vpn.updateOpenVpnClient(await only(), { ...secret, description: 'renamed' });
+    for (const shown of [created.data, updated.data, await only(), (await vpn.fetchOpenVpnClient(0)).data]) {
+      expect(shown).toMatchObject({ tlsauth_enable: true, tls_type: 'crypt', auth_user: 'site' });
+      expect(JSON.stringify(shown)).not.toMatch(/Static key|hush/);
+    }
+  });
+
+  it('edits the chosen client and leaves everything else, including its secrets, as it was', async () => {
+    const { vpn, demoStore, rows, only } = await setup();
+    await vpn.createOpenVpnClient({ ...input, tlsauth_enable: true, tls_key: KEY, tls_type: 'crypt', auth_user: 'site', auth_pass: 'hush' });
+    await vpn.createOpenVpnClient({ ...input, description: 'other' });
+    demoStore.handle('PATCH', '/vpn/openvpn/client', { id: 0, data_ciphers: ['AES-256-GCM', 'AES-128-GCM'], local_port: '1200' });
+    const before = rows(CLIENTS);
+    const client = await only();
+    await vpn.updateOpenVpnClient(client, { ...client, tls_key: '', auth_pass: '', description: 'renamed' });
+    expect(rows(CLIENTS)).toEqual([{ ...before[0], description: 'renamed' }, before[1]]);
+  });
+
+  it('adds, replaces and removes the TLS key', async () => {
+    const { vpn, rows, only } = await setup();
+    await vpn.createOpenVpnClient(input);
+    await vpn.updateOpenVpnClient(await only(), { ...input, tlsauth_enable: true, tls_key: KEY, tls_type: 'auth' });
+    expect(rows(CLIENTS)[0]).toMatchObject({ tls: KEY, tls_type: 'auth' });
+    const other = KEY.replace('0123', 'ffff');
+    await vpn.updateOpenVpnClient(await only(), { ...input, tlsauth_enable: true, tls_key: other, tls_type: 'crypt' });
+    expect(rows(CLIENTS)[0]).toMatchObject({ tls: other, tls_type: 'crypt' });
+    await vpn.updateOpenVpnClient(await only(), { ...input, tlsauth_enable: false });
+    expect(rows(CLIENTS)[0]).toMatchObject({ tls: '', tls_type: null });
+  });
+
+  it('clears the user name and the certificate with null', async () => {
+    const { vpn, rows, only } = await setup();
+    await vpn.createOpenVpnClient({ ...input, certref: 'crt', auth_user: 'site', auth_pass: 'x' });
+    await vpn.updateOpenVpnClient(await only(), input);
+    expect(rows(CLIENTS)[0]).toMatchObject({ certref: null, auth_user: null });
+  });
+
+  it('can edit a client made in the pfSense GUI, which stores blanks the API refuses to save again', async () => {
+    const { vpn, demoStore, rows, only } = await setup();
+    demoStore.seed(CLIENTS, [{
+      vpnid: 1, description: 'gui', disable: true, mode: 'p2p_tls', dev_mode: 'tun', protocol: 'UDP4', interface: 'wan', server_addr: '192.0.2.10',
+      server_port: '1194', local_port: '', proxy_addr: '', proxy_port: '', proxy_authtype: 'none', auth_user: '', tls: '', caref: 'ca', certref: '',
+      data_ciphers: ['AES-256-GCM'], data_ciphers_fallback: 'AES-256-CBC', digest: 'SHA256', remote_network: [], tunnel_network: '',
+    }]);
+    expect(demoStore.handle('PATCH', '/vpn/openvpn/client', { id: 0, description: 'x' })).toMatchObject({ status: 400 });
+    const client = await only();
+    await vpn.updateOpenVpnClient(client, { ...client, description: 'renamed' });
+    expect(rows(CLIENTS)[0]).toMatchObject({ description: 'renamed', auth_user: null, proxy_addr: null, server_addr: '192.0.2.10' });
   });
 });
 

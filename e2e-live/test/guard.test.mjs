@@ -102,6 +102,12 @@ test('objects that could affect the firewall are refused even with the prefix', 
   await allowed('POST', '/vpn/wireguard/peer', {}, { descr: 'uitest_p', tun: 'tun_wg1' });
   await refused('POST', '/services/dns_resolver/host_override', {}, { descr: 'uitest_h', domain: 'example.com' });
   await refused('POST', '/firewall/nat/port_forward', {}, { descr: 'uitest_f' });
+  const client = { description: 'uitest_c', disable: true, server_addr: '192.0.2.80' };
+  await allowed('POST', '/vpn/openvpn/client', {}, client);
+  await refused('POST', '/vpn/openvpn/client', {}, { ...client, disable: false });
+  await refused('POST', '/vpn/openvpn/client', {}, { ...client, server_addr: 'vpn.example.com' });
+  await allowed('POST', '/system/certificate_authority', {}, { descr: 'uitest_ca', crt: 'x' });
+  await refused('POST', '/system/certificate_authority', {}, { descr: 'uitest_ca', crt: 'x', trust: true });
 });
 
 test('gateways and static routes stay disabled and inside the documentation networks', async () => {

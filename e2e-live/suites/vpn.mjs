@@ -1,10 +1,12 @@
 import { generateKeyPairSync, randomBytes } from 'node:crypto';
 import { crud } from '../lib/crud.mjs';
+import { selfSignedCertificate } from '../lib/pem.mjs';
 
 export const id = 'vpn';
 export const title = 'VPN';
 
 const isDisabled = (value) => value !== undefined;
+const TEST_CA = 'uitest_ca';
 const wireguardKey = () => generateKeyPairSync('x25519').publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('base64');
 
 export async function run(t) {
@@ -46,9 +48,17 @@ export async function run(t) {
     deleteButton: 'Delete',
   });
 
+  // Both OpenVPN forms require an authority. A new box has none and the UI cannot make one.
+  await t.write('prepare a certificate authority for OpenVPN (through the API)', { id: 'openvpnCa' }, async () => {
+    const { certificate } = selfSignedCertificate(TEST_CA, { authority: true });
+    await t.prepare('certificateAuthority', { descr: TEST_CA, crt: certificate });
+    return `throwaway authority without its private key, valid two days, not trusted by the box; ${await t.inConfig('certificateAuthority', { descr: TEST_CA })}`;
+  });
+
+  const openvpn = { open: () => ui.open('/vpn/openvpn'), scope: () => ui.panel('openvpn') };
   await crud(t, {
-    open: () => ui.open('/vpn/openvpn'),
-    scope: () => ui.panel('openvpn'),
+    ...openvpn,
+    needs: ['openvpnCa'],
     name: 'OpenVPN server (disabled)',
     entity: 'openvpnServer',
     mark: 'uitest_openvpn',
@@ -59,11 +69,10 @@ export async function run(t) {
       await ui.fill(dialog, 'Description', 'uitest_openvpn');
       await ui.fill(dialog, 'Interface', 'wan');
       const note = await choosePort(dialog, 'Local Port', 1194, '/vpn/openvpn/servers', 'local_port');
-      for (const [label, kind] of [['Peer Certificate Authority', 'certificate authority'], ['Server Certificate', 'certificate']]) {
-        const choices = (await ui.options(dialog, label)).filter((name) => !/none|select/i.test(name));
-        if (choices.length === 0) t.skip(`the box has no ${kind} to choose, and the UI cannot make one`);
-        await ui.choose(dialog, label, choices[0]);
-      }
+      await ui.choose(dialog, 'Peer Certificate Authority', TEST_CA);
+      const certificates = (await ui.options(dialog, 'Server Certificate')).filter((name) => !/^-- select/i.test(name));
+      if (certificates.length === 0) t.skip('the box has no certificate to choose');
+      await ui.choose(dialog, 'Server Certificate', certificates[0]);
       return note;
     },
     stored: { description: 'uitest_openvpn', disable: isDisabled },
@@ -72,6 +81,42 @@ export async function run(t) {
     changed: { description: 'uitest_openvpn edited', disable: isDisabled },
     numbers: [['Local Port', '51995', 'local_port'], ['Max Clients', '5', 'maxclients']],
     deleteButton: 'Delete',
+  });
+
+  await crud(t, {
+    ...openvpn,
+    needs: ['openvpnCa'],
+    name: 'OpenVPN client (disabled)',
+    entity: 'openvpnClient',
+    mark: 'uitest_ovpnc',
+    add: 'Add Client',
+    save: 'Save Client',
+    fill: async (dialog) => {
+      const password = randomBytes(18).toString('base64url');
+      t.secrets.add(password);
+      await ui.toggle(dialog, 'Enabled', false);
+      await ui.fill(dialog, 'Description', 'uitest_ovpnc');
+      await ui.fill(dialog, 'Interface', 'wan');
+      await ui.fill(dialog, 'Server Host or Address', '192.0.2.80');
+      await ui.fill(dialog, 'Username', 'uitest_site');
+      await ui.fill(dialog, 'Password', password);
+      await ui.choose(dialog, 'Peer Certificate Authority', TEST_CA);
+    },
+    stored: { description: 'uitest_ovpnc', disable: isDisabled, server_addr: '192.0.2.80', server_port: '1194', auth_user: 'uitest_site' },
+    editButton: 'Edit',
+    change: async (dialog) => {
+      await ui.fill(dialog, 'Description', 'uitest_ovpnc edited');
+      await ui.fill(dialog, 'Server Host or Address', '192.0.2.81');
+    },
+    changed: { description: 'uitest_ovpnc edited', disable: isDisabled, server_addr: '192.0.2.81', auth_user: 'uitest_site' },
+    numbers: [['Server Port', '51994', 'server_port']],
+    before: () => openvpnClientKey(t, openvpn),
+    deleteButton: 'Delete',
+  });
+
+  await t.write('remove the certificate authority', { needs: ['openvpnCa'] }, async () => {
+    await t.discard('certificateAuthority');
+    return t.notInConfig('certificateAuthority');
   });
 
   await crud(t, {
@@ -102,16 +147,6 @@ export async function run(t) {
     before: () => phase2(t),
     deleteButton: 'Delete',
   });
-
-  for (const [name, route, panel, button] of [
-    ['OpenVPN client', '/vpn/openvpn', 'openvpn', /add client/i],
-  ]) {
-    await t.step(`create ${name}`, {}, async () => {
-      await ui.open(route);
-      if ((await ui.panel(panel).getByRole('button', { name: button }).count()) > 0) throw new Error('The UI can do this now; write a test for it');
-      t.gap('the UI lists these and can delete them, but cannot create or edit them');
-    });
-  }
 }
 
 /** Networks behind the disabled test phase 1, from the documentation ranges; the guard refuses any other phase 1. */
@@ -152,6 +187,37 @@ async function phase2(t) {
     // Below the rekey time the API gave it (3240 s), which has to be lowered in the same request.
     numbers: [['Lifetime (seconds)', '1800', 'lifetime']],
     deleteButton: 'Delete',
+  });
+}
+
+/** Sets a TLS key on the test client, then checks that an edit which does not show the key keeps it. */
+async function openvpnClientKey(t, openvpn) {
+  const { ui } = t;
+  const lines = randomBytes(256).toString('hex').match(/.{32}/g);
+  const key = ['-----BEGIN OpenVPN Static key V1-----', ...lines, '-----END OpenVPN Static key V1-----'].join('\n');
+  for (const secret of [key, Buffer.from(key).toString('base64'), ...lines]) t.secrets.add(secret);
+  const stored = { tls: (value) => Buffer.from(value ?? '', 'base64').toString() === key, tls_type: 'auth' };
+  const edit = async () => {
+    await openvpn.open();
+    await ui.button(ui.row(openvpn.scope(), 'uitest_ovpnc'), 'Edit').click();
+    return ui.dialog();
+  };
+
+  await t.write('add a TLS key to the OpenVPN client', { id: 'openvpnClientKey', needs: ['openvpnClient'] }, async () => {
+    const dialog = await edit();
+    // Covered before it can be recorded.
+    await t.page.addStyleTag({ content: '[role=dialog] textarea { filter: brightness(0) !important; }' });
+    await ui.toggle(dialog, 'TLS Authentication', true);
+    await ui.fill(dialog, 'TLS Key', key);
+    await ui.submit(dialog, 'Save Client');
+    return t.inConfig('openvpnClient', stored);
+  });
+  await t.write('edit the OpenVPN client without retyping its TLS key', { needs: ['openvpnClientKey'] }, async () => {
+    const dialog = await edit();
+    if ((await ui.control(dialog, 'TLS Key').locator('textarea').first().inputValue()) !== '') throw new Error('The form shows the stored TLS key');
+    await ui.fill(dialog, 'Description', 'uitest_ovpnc kept its key');
+    await ui.submit(dialog, 'Save Client');
+    return t.inConfig('openvpnClient', { ...stored, description: 'uitest_ovpnc kept its key' });
   });
 }
 

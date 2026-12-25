@@ -33,12 +33,16 @@ import {
   deleteOpenVpnServer,
   deleteOpenVpnClient,
   vpnQueryKeys,
+  type OpenVpnClient,
   type OpenVpnServer,
   type OpenVpnServerStatus,
 } from '@/api/modules/vpn';
+import { OpenVpnClientForm, type OpenVpnClientFormData } from './OpenVpnClientForm';
 import { OpenVpnServerForm, type OpenVpnServerFormData } from './OpenVpnServerForm';
 import {
+  createOpenVpnClient,
   createOpenVpnServer,
+  updateOpenVpnClient,
   updateOpenVpnServer,
 } from '@/api/modules/vpn';
 
@@ -55,6 +59,8 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
   const denseCellSx = compactMode ? { '& .MuiTableCell-root': { py: 0.5 } } : undefined;
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingServer, setEditingServer] = useState<OpenVpnServer | null>(null);
+  const [clientDialogOpen, setClientDialogOpen] = useState(false);
+  const [editingClient, setEditingClient] = useState<OpenVpnClient | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'server' | 'client'; id: number; label: string } | null>(null);
 
   const { data: serversData, isLoading: serversLoading, isError: serversError, refetch: refetchServers } = useQuery({
@@ -115,7 +121,30 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
     },
   });
 
+  const closeClientDialog = () => {
+    setClientDialogOpen(false);
+    setEditingClient(null);
+  };
+
+  const createClientMutation = useMutation({
+    mutationFn: createOpenVpnClient,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.openvpnClients });
+      closeClientDialog();
+    },
+  });
+
+  const updateClientMutation = useMutation({
+    mutationFn: ({ client, input }: { client: OpenVpnClient; input: OpenVpnClientFormData }) =>
+      updateOpenVpnClient(client, input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.openvpnClients });
+      closeClientDialog();
+    },
+  });
+
   useResetMutationsOnOpen(dialogOpen, createServerMutation, updateServerMutation);
+  useResetMutationsOnOpen(clientDialogOpen, createClientMutation, updateClientMutation);
 
   const handleDelete = () => {
     if (!deleteTarget) return;
@@ -135,6 +164,14 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
       updateServerMutation.mutate({ server: editingServer, input: apiInput });
     } else {
       createServerMutation.mutate(apiInput);
+    }
+  };
+
+  const handleClientFormSubmit = (data: OpenVpnClientFormData) => {
+    if (editingClient) {
+      updateClientMutation.mutate({ client: editingClient, input: { ...data, description: data.description ?? '' } });
+    } else {
+      createClientMutation.mutate({ ...data, description: data.description ?? '' });
     }
   };
 
@@ -233,7 +270,17 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
 
       {/* Clients Section */}
       {showClients && (
-        <Typography variant="h6" sx={{ mb: 2 }}>OpenVPN Clients</Typography>
+        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+          <Typography variant="h6">OpenVPN Clients</Typography>
+          <Button
+            variant="contained"
+            startIcon={<AddIcon />}
+            onClick={() => { setEditingClient(null); setClientDialogOpen(true); }}
+            size="small"
+          >
+            Add Client
+          </Button>
+        </Box>
       )}
 
       {showClients && !isLoading && !serversError && clients.length === 0 && (
@@ -264,6 +311,11 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
                   <TableCell>{client.remote_addr}:{client.remote_port}</TableCell>
                   <TableCell>{client.protocol.toUpperCase()}</TableCell>
                   <TableCell align="right">
+                    <Tooltip title="Edit">
+                      <IconButton size="small" onClick={() => { setEditingClient(client); setClientDialogOpen(true); }}>
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                     <Tooltip title="Delete">
                       <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'client', id: client.id, label: client.description || `Client ${client.vpnid}` })}>
                         <DeleteIcon fontSize="small" />
@@ -296,6 +348,19 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
             onSubmit={handleFormSubmit}
             onCancel={() => setDialogOpen(false)}
             isSubmitting={createServerMutation.isPending || updateServerMutation.isPending}
+          />
+        </Box>
+      </Dialog>
+
+      <Dialog open={clientDialogOpen} onClose={() => setClientDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>{editingClient ? 'Edit OpenVPN Client' : 'Create OpenVPN Client'}</DialogTitle>
+        <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createClientMutation.error ?? updateClientMutation.error} sx={{ mb: 2 }} />
+          <OpenVpnClientForm
+            initialData={editingClient}
+            onSubmit={handleClientFormSubmit}
+            onCancel={() => setClientDialogOpen(false)}
+            isSubmitting={createClientMutation.isPending || updateClientMutation.isPending}
           />
         </Box>
       </Dialog>

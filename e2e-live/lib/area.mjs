@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
-import { ENTITIES } from './entities.mjs';
+import { ENTITIES, isTestObject } from './entities.mjs';
 import { testNodes } from './box.mjs';
 import { findAll } from './xml.mjs';
 
@@ -17,8 +17,8 @@ const WARN_ONLY = new Set(['external']);
 
 /** One area of the app: runs its steps one after another and notes what happened. */
 export class Area {
-  constructor({ id, title, position, recorded, ui, box, session, readOnly, paths, secrets, signal, log, results }) {
-    Object.assign(this, { id, title, position, recorded, ui, box, session, readOnly, paths, secrets, signal, log, results });
+  constructor({ id, title, position, recorded, ui, box, session, readOnly, paths, secrets, signal, log, results, guard }) {
+    Object.assign(this, { id, title, position, recorded, ui, box, session, readOnly, paths, secrets, signal, log, results, guard });
     this.count = 0;
     this.failed = new Set();
   }
@@ -131,6 +131,26 @@ export class Area {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
     }
     throw new Error(`Not in config.xml as entered: ${reason}`);
+  }
+
+  /** Makes something a form needs and the UI cannot make, straight through the API and past the same guard. */
+  async prepare(entityName, body) {
+    const { single } = ENTITIES[entityName];
+    const refusal = await this.guard.refusal('POST', single, {}, body);
+    if (refusal) throw new Error(`Refused by the suite: ${refusal}`);
+    await this.session.call('POST', single, { body });
+  }
+
+  /** Removes what `prepare` made. */
+  async discard(entityName) {
+    const { single, list } = ENTITIES[entityName];
+    const items = (await this.session.list(list)).map((item, index) => ({ ...item, id: item.id ?? index }));
+    // Ids are list positions, so the last one goes first.
+    for (const { id } of items.filter((item) => isTestObject(ENTITIES[entityName], item)).reverse()) {
+      const refusal = await this.guard.refusal('DELETE', single, { id });
+      if (refusal) throw new Error(`Refused by the suite: ${refusal}`);
+      await this.session.call('DELETE', single, { query: { id } });
+    }
   }
 
   async notInConfig(entityName) {
