@@ -56,6 +56,19 @@ export async function sparePorts(fetchList) {
 }
 
 export const ENTITIES = {
+  // First, so that the cleanup unassigns a port before it removes what the port belongs to.
+  interface: {
+    single: '/interface',
+    list: '/interfaces',
+    xml: 'interfaces/*',
+    marks: ['descr'],
+    apply: '/interface/apply',
+    // Switched off and without an address it is only a name for a spare port.
+    unsafe: (o) =>
+      !isOn(o.enable) && (o.typev4 ?? 'none') === 'none' && (o.typev6 ?? 'none') === 'none'
+        ? undefined
+        : 'a test interface stays switched off and without an address',
+  },
   rule: {
     single: '/firewall/rule',
     list: '/firewall/rules',
