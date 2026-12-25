@@ -450,24 +450,37 @@ npm run lint         # oxlint
 
 UI Preferences > Gallery shows the built-in starters (`StartersTab`, works offline) above the community packs; a failed download only affects the community part. The Starters section is gone; `?tab=starters` still opens Gallery (`LEGACY_SETTINGS_SECTIONS`). Older notes that mention a Starters tab mean this.
 
-## Live test sweep (2026-12-25, branch `fix/live-test-sweep-3`)
+## Live test sweep (2026-12-25) — state at hand-off
 
-`npm run test:live` was run against the lab box (pfSense CE 2.9.2, WAN only, no LAN). Run 1 (full): 105 passed, 5 failed. Run 3 (firewall, interfaces, services and VPN only): 41 passed, 3 failed, all three caused by the box's `/ui/` build being replaced during the run (see below). Run 2 was killed by a restart of the tool driving it. No `uitest_` objects were left on the box after any run.
+Status: `main` (at or after `698ff33`) holds everything below and is pushed. A full `npm run test:live` on that code against the lab box (pfSense CE 2.9.2, WAN only, no LAN) gave 114 passed, 0 failed, 9 not in the UI, 12 skipped, and the box was clean afterwards (0 `uitest_` entries in `config.xml`). The slowest step was 17.3 s. An earlier full run (before the fixes) gave 105 passed, 5 failed, with steps up to 75 s.
 
-Fixed (one commit each):
+### What was fixed (all on `main`)
 
-- `01b2a03` The rule form and rule table took `?iface=` from the URL without checking it, so `?iface=lan` on a WAN-only box posted an interface the API refuses (400). `resolveActiveInterfaceTab` (`src/pages/firewall/activeInterfaceTab.ts`) now falls back to the first real interface.
-- `9dc4c20` Create/edit dialogs stayed open and said nothing when the API refused a save; the only error path was a toast outside the dialog. `MutationErrorAlert` and `describeMutationError` (`src/components/shared/`) now show the API's reason inside the dialog, with a plain "Package not installed" notice for `requires the '<pkg>' package` answers. Wired into cron, IPsec, firewall rule, OpenVPN, WireGuard, tunables, users/groups and certificate import. A failed save now shows both the toast and the inline alert; dropping the toast for dialogs is an open UX choice.
-- `8c49d54` `usePolling` used `setInterval` with no first call, so monitoring panels showed "Loading..." for the whole first interval, and slow answers let polls pile up (about 10 requests in flight after one stall). It now calls on mount and schedules the next call only after the previous one finishes. The state table also asks for its size in parallel with the page.
-- `4be761f` Services queries no longer retry 4xx answers (`retryUnlessClientError`), and the DHCP, DNS resolver and DNS forwarder tabs do not fetch tables that are hidden.
-- `6151a04` and `e708245` are test-side fixes in `e2e-live/`: the floating and plain rule steps use interfaces the box has (any number of real options, with the stored check built from what was chosen); the IPsec lifetime step sets 86400 (the form never sends `rekey_time`, so the API keeps the one chosen at create time, which is above 3600). Two more test-side fixes of the same night, skipping cron steps without `pfSense-pkg-Cron` and not expecting an apply prompt after a virtual IP delete, were made independently on `main` in #50 and were dropped from this branch when it was rebased. The virtual IP case was read from the API source (`VirtualIP::_delete` stages nothing), to be confirmed on a box.
+- `01b2a03` The rule form and rule table took `?iface=` from the URL unchecked, so `?iface=lan` on a WAN-only box posted an interface the API refuses (400). `resolveActiveInterfaceTab` (`src/pages/firewall/activeInterfaceTab.ts`) now falls back to the first real interface. #50 (`3abcb40`) fixed the same thing in the dialog only; the resolver also covers the table.
+- `9dc4c20` Create/edit dialogs stayed open and said nothing when the API refused a save, because the only error path was a toast outside the dialog. `MutationErrorAlert` and `describeMutationError` (`src/components/shared/`) now show the API's reason inside the dialog, and a "Package not installed" notice for `requires the '<pkg>' package` answers. Wired into cron, IPsec, firewall rule, OpenVPN, WireGuard, tunables, users/groups and certificate import. A failed save now shows the toast and the inline alert; dropping the toast for dialogs is an open UX choice.
+- `8c49d54` `usePolling` used `setInterval` with no first call, so monitoring panels showed "Loading..." for the whole first interval, and slow answers let polls pile up (about 10 requests in flight after one stall). It now calls on mount and schedules the next call only after the previous one finishes. The state table asks for its size in parallel with the page.
+- `4be761f` Services queries no longer retry 4xx answers (`retryUnlessClientError`), and the DHCP, DNS resolver and DNS forwarder tabs skip fetching hidden tables.
+- `6151a04` (floating and plain rule steps use the interfaces the box has; the stored check is built from what was chosen) and `e708245` (IPsec lifetime step sets 86400, because the form never sends `rekey_time` and the API keeps the one chosen at create time, which is above 3600) are test-side fixes in `e2e-live/`.
+- Also fixed independently on `main` by #50 and not duplicated here: skipping cron steps when `pfSense-pkg-Cron` is missing, and not expecting an apply prompt after a virtual IP delete (the REST API brings the VIP down at once; read from the API source, now confirmed by the passing run).
 
-Things to know:
+### Not verified, and why
 
-- `test:live` drives the UI deployed on the box (`https://<box>/ui/`), not the working tree. `src/` fixes are covered by unit tests only until a build of the branch is deployed there.
-- The lab box stops answering API requests for about 10 s roughly once a minute (seen at 60 to 75 s intervals). It explains the slow GRE page, certificate delete and DNS forwarder host override delete steps. The cause on the box is not known.
-- During run 3 the box's served chunk names changed (`DhcpServerPanel-BSE7AadI.js` requested, `DhcpServerPanel-DvtC7NNu.js` served), so lazy chunks returned 404 and asset requests failed. Treat failures with `Failed to fetch dynamically imported module` as a redeploy during the run, not an app bug.
-- The 52 to 75 s DHCP, NTP and SSH "form reacts to a change" steps in run 1 were not traced to a cause.
-- Not re-run after the fixes: pages, NAT, system, preferences, routes and routing areas. No fully clean run exists yet.
-- The demo mock (`src/mocks/restStore.ts`) and `docker/mock-api` still mark a virtual IP delete as pending apply, which does not match the real box.
-- Tooling: vitest needs Node 22 (it crashes on Node 20), the live test needs Node 20 or newer, and `oxlint` crashes on this CPU ("Illegal instruction"). `npm run test:live:unit` needs Node 22 because the `node --test` glob is not expanded on Node 20. The test needs an interactive terminal; under automation it ran through `script -qec`.
+- `test:live` drives the UI deployed on the box (`https://<box>/ui/`), not the working tree. The `src/` changes above (`01b2a03`, `9dc4c20`, `8c49d54`, `4be761f`) are covered by unit tests only. To test them live, build this branch and deploy it to the box (see "On-box install"), then rerun. Deploying changes the firewall's `/ui/`, so it needs the owner's OK.
+- Run 4 only exercised the build that was on the box at the time, so a clean result there says nothing about the new `src/` code.
+
+### Things to know when running the live test
+
+- The lab box stops answering API requests for about 10 s roughly once a minute (60 to 75 s apart). It made GRE page, certificate delete and DNS host override steps look slow in the first run. The cause on the box is unknown; `top` on the box during a stall would show it.
+- If the box's `/ui/` build is replaced while a run is going, lazy chunks return 404 (`Failed to fetch dynamically imported module ...`) and steps fail. That is a redeploy, not an app bug; rerun.
+- Tooling on this machine: the live test needs Node 20 or newer; vitest and `npm run test:live:unit` need Node 22 (vitest crashes on Node 20, and the `node --test` glob is not expanded there); `oxlint` crashes on this CPU ("Illegal instruction"), so lint was not run. Run tools through `npx --yes -p node@22 -- <cmd>`.
+- The live test needs an interactive terminal. Under automation it ran as `(sleep 5; echo y; sleep 5400) | script -qec "npx --yes -p node@20 -- npm run test:live -- --headless" /dev/null`. Sign-in comes from `e2e-live/.env.local`; SSH access as `admin` must already trust the box's host key.
+- A full run takes about 30 minutes. `--only firewall,interfaces,services,vpn` runs a subset.
+
+### Open items
+
+- Deploy this `main` to the lab box and rerun `test:live` to cover the `src/` changes.
+- The demo mock (`src/mocks/restStore.ts`) and `docker/mock-api` still mark a virtual IP delete as pending apply, which does not match the real box (tests in `src/mocks/__tests__/restStore.test.ts` and `src/pages/interfaces/__tests__/pendingChanges.test.tsx` assert that behaviour).
+- Decide whether dialogs should drop the global error toast now that they show the reason inline.
+- Run lint on a machine where `oxlint` works; `npm audit` reported 3 vulnerabilities (1 critical) after `npm install` that nobody has looked at.
+- Two old agent branches, `worktree-agent-a008c53dede0296be` (panel catalog) and `worktree-agent-a993c8b83c6e48f41` (Tab Container), are unmerged and conflict with `main`; most of the Tab Container work is already there. Their worktree folders are gone, so `git worktree prune` clears the stale entries.
+- The 3 vitest timeouts seen under load in an earlier full run (`customPageWidgets`, `scenesTab`, and one new test since fixed) were not investigated; the last full run passed (1446 tests).
