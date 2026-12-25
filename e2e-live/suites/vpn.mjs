@@ -96,7 +96,9 @@ export async function run(t) {
     editButton: 'Edit',
     change: (dialog) => ui.fill(dialog, 'Remote Gateway', '192.0.2.71'),
     changed: { descr: 'uitest_ipsec', disabled: isDisabled, 'remote-gateway': '192.0.2.71' },
-    numbers: [['Lifetime (seconds)', '3600', 'lifetime']],
+    // The form sends no rekey_time, so the API keeps the one it gave the phase 1 when it was
+    // created (with the form's 28800 s lifetime); a lifetime must stay above it, so go up, not down.
+    numbers: [['Lifetime (seconds)', '86400', 'lifetime']],
     deleteButton: 'Delete',
   });
 
