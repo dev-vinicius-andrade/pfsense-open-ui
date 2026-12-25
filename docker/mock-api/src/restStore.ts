@@ -386,6 +386,7 @@ function interfaceInUse(row: Row, rowsOf: RowsOf): null {
 
 const FILTER_PROTOCOLS = ['tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf', 'carp', 'pfsync'] as const;
 const FORWARD_PROTOCOLS = ['any', 'tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf'] as const;
+const POOL_OPTIONS = ['round-robin', 'round-robin sticky-address', 'random', 'random sticky-address', 'source-hash', 'bitmask'] as const;
 const hasPorts = (r: Row) => ['tcp', 'udp', 'tcp/udp'].includes(String(r.protocol));
 /** Phase 2 ciphers with the key lengths the API takes; 0 is "auto", and none means the cipher has no `keylen`. */
 const PHASE2_CIPHERS: Record<string, readonly number[]> = {
@@ -597,12 +598,19 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
         target_subnet: num(128, { when: (r) => r.nonat !== true && typeof r.target === 'string' && (isIp(r.target) || isAlias(r.target)) }),
         static_nat_port: bool(false, { when: (r) => r.nonat !== true }),
         nat_port: str('', { when: (r) => r.nonat !== true && r.static_nat_port !== true, check: portCheck({ range: true, alias: false }, isAlias) }),
+        poolopts: optional({ choices: POOL_OPTIONS, when: (r) => r.nonat !== true }),
+        source_hash_key: str(`0x${'0'.repeat(32)}`, { empty: false, when: (r) => r.nonat !== true && r.poolopts === 'source-hash' }),
         descr: str(),
       },
-      validate: (r) =>
-        typeof r.target === 'string' && IPV4.test(r.target) && Number(r.target_subnet) > 32
-          ? 'Field `target_subnet` must be 32 or less when `target` is an IPv4 address.'
-          : null,
+      validate: (r) => {
+        const target = String(r.target ?? '');
+        if (IPV4.test(target) && Number(r.target_subnet) > 32) {
+          return 'Field `target_subnet` must be 32 or less when `target` is an IPv4 address.';
+        }
+        return r.poolopts !== null && !isIp(target) && !isAlias(target)
+          ? 'Field `poolopts` cannot be set if `target` is not an IP address or alias.'
+          : null;
+      },
     },
     {
       one: '/firewall/nat/one_to_one/mapping', many: '/firewall/nat/one_to_one/mappings', rows: [], applyPath: '/firewall/apply',

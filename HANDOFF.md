@@ -526,11 +526,18 @@ Status: `main` (at or after `698ff33`) holds everything below and is pushed. A f
 `OpenVpnClientForm` next to the server form (choices shared in `openVpnOptions.ts`). Rules from the package source (`Models/OpenVPNClient.inc`, 2.11.1), not run against the appliance:
 - Every write takes effect at once (`always_apply`); there is no apply endpoint. `mode` can only be `p2p_tls`, so the form does not ask. There is no shared key mode.
 - The API does not hide a client's `tls` key (it does hide `auth_pass` and `proxy_passwd`). `normalizeOpenVpnClient` drops it, also from the answers to POST and PATCH. Clients have no `use_tls`: a key means on, `tls: null` means off, and the API makes no key itself.
-- A PATCH checks the whole stored object again. pfSense stores `''` for "not set" (and the API does for a missing `tls`), which the API then refuses with "cannot be empty". `updateOpenVpnClient` sends null for those fields (`blank_fields`). An empty stored password with a user name set is hidden, so that case would still be refused.
+- A PATCH checks the whole stored object again. pfSense stores `''` for "not set" (and the API does for a missing `tls`), which the API then refuses with "cannot be empty". `updateOpenVpnClient` sends null for those fields (`blank_fields`). An empty stored password with a user name set is hidden, so null is never sent for it (it could erase a real one): when the API refuses, the dialog asks for the password.
 - Not in the form, and left alone by an edit: proxy, remote networks, IPv6 tunnel network, local port, compression, topology, custom options, tap mode.
 - The demo store now has the client's real fields and refuses unknown CAs, certificates and interfaces, for clients only.
 
 Live test: the OpenVPN server steps were skipped because their first step found no certificate authority (or certificate) to choose; with nothing failed, that is the only way the suite gets there. A new box has no authority, and the UI cannot make one. The VPN suite now creates `uitest_ca` through the API (no private key, not trusted by the box, past the write guard) and deletes it after the server and client steps. Not run against the box yet.
+
+## Objects saved by the pfSense web interface (2026-12-25)
+
+A PATCH checks the whole stored object, and the stock GUI stores `''` where the API wants null. `api/blankStored.ts` has the two answers; read from the package and pfSense sources, not run against the appliance.
+- Correct it (`clearBlanks`), for fields that take null: outbound NAT `source_port`, `poolopts`, `destination_port`, and the OpenVPN client fields above.
+- Say what to do (`adviseOnBlank`), for fields that need a value the UI does not have: OpenVPN client `auth_pass`, OpenVPN server `serverbridge_dhcp_start`/`_end`, IPsec phase 1 `myid_data`/`peerid_data` (ASN.1 or automatic identifier left blank). No filler value keeps the generated configuration the same.
+- Still refused with the API's own text: an outbound mapping with pool option `source-hash` and no hash key.
 
 ## Signing requests and packages (2026-12-25)
 

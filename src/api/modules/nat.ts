@@ -1,5 +1,6 @@
 import { get, post, patch, del } from '../client';
 import type { ApiResponse } from '../types';
+import { blankFields, clearBlanks } from '../blankStored';
 import { changedFields } from '../wireDiff';
 import { hasPorts, portToWire } from '@/utils/ports';
 
@@ -140,7 +141,12 @@ export interface OutboundNatMapping {
   staticnatport: boolean;
   nosync: boolean;
   descr: string;
+  /** API fields stored as `''` that the API refuses to save again; see `updateOutboundNatMapping`. */
+  blank_fields: string[];
 }
+
+/** Mapping fields that take null but not `''`. The pfSense web interface stores `''` in the first two. */
+const OUTBOUND_NULLABLE = ['source_port', 'poolopts', 'destination_port'];
 
 /** API: `source_port`, `destination_port`, `nat_port`, `static_nat_port`, `protocol` null = any. */
 export function normalizeOutboundNatMapping(raw: Wire): OutboundNatMapping {
@@ -159,6 +165,7 @@ export function normalizeOutboundNatMapping(raw: Wire): OutboundNatMapping {
     staticnatport: Boolean(raw.static_nat_port),
     nosync: Boolean(raw.nosync),
     descr: text(raw.descr),
+    blank_fields: blankFields(raw, OUTBOUND_NULLABLE),
   };
 }
 
@@ -212,7 +219,11 @@ export async function updateOutboundNatMapping(
   const changes = changedFields(toWireOutboundNatMapping(mapping), after);
   // The prefix length belongs to the address: a new address must not keep the old one's.
   if (changes.target !== undefined && after.target_subnet !== undefined) changes.target_subnet = after.target_subnet;
-  const response = await patch<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', { id: mapping.id, ...changes });
+  const response = await patch<ApiResponse<OutboundNatMapping>>('/firewall/nat/outbound/mapping', {
+    id: mapping.id,
+    ...clearBlanks(mapping.blank_fields),
+    ...changes,
+  });
   return response.data;
 }
 

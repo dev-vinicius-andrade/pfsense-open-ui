@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describeMutationError } from '@/components/shared/mutationError';
 import type { IpsecPhase1CreateInput, IpsecPhase2CreateInput, OpenVpnClientCreateInput, OpenVpnServerCreateInput } from '../modules/vpn';
 
 /** Runs the API module against the demo store, which validates like the real REST API (see `src/mocks/restStore.ts`). */
@@ -188,6 +189,33 @@ describe('OpenVPN client', () => {
     const client = await only();
     await vpn.updateOpenVpnClient(client, { ...client, description: 'renamed' });
     expect(rows(CLIENTS)[0]).toMatchObject({ description: 'renamed', auth_user: null, proxy_addr: null, server_addr: '192.0.2.10' });
+  });
+
+  describe('with a username and an empty stored password', () => {
+    const row = {
+      vpnid: 1, description: 'gui', disable: true, mode: 'p2p_tls', dev_mode: 'tun', protocol: 'UDP4', interface: 'wan', server_addr: '192.0.2.10',
+      server_port: '1194', proxy_authtype: 'none', auth_user: 'site', auth_pass: '', tls: null, caref: 'ca', certref: null,
+      data_ciphers: ['AES-256-GCM'], data_ciphers_fallback: 'AES-256-CBC', digest: 'SHA256', remote_network: [], tunnel_network: '',
+    };
+
+    it('asks for the password, and saves once it is given', async () => {
+      const { vpn, demoStore, rows, only } = await setup();
+      demoStore.seed(CLIENTS, [row]);
+      const client = await only();
+      const error = await vpn.updateOpenVpnClient(client, { ...client, auth_pass: '', description: 'renamed' }).catch((e: unknown) => e);
+      expect(describeMutationError(error)?.message).toMatch(/stored password .* is empty.*Enter the password/);
+      expect(rows(CLIENTS)[0]).toMatchObject({ description: 'gui' });
+      await vpn.updateOpenVpnClient(client, { ...client, auth_pass: 'secret', description: 'renamed' });
+      expect(rows(CLIENTS)[0]).toMatchObject({ description: 'renamed', auth_user: 'site' });
+    });
+
+    it('never sends null for a password it cannot see, only for one the API shows to be empty', async () => {
+      const { vpn } = await setup();
+      const { auth_pass, ...hidden } = row;
+      expect(vpn.normalizeOpenVpnClient(hidden).blank_fields).toEqual([]);
+      expect(vpn.normalizeOpenVpnClient({ ...hidden, auth_pass }).blank_fields).toEqual(['auth_pass']);
+      expect(vpn.normalizeOpenVpnClient({ ...hidden, auth_pass: 'secret' }).blank_fields).toEqual([]);
+    });
   });
 });
 
