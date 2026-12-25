@@ -260,8 +260,8 @@ IPsec entries from the forms, how a PPPoE WAN is reported, applying virtual IPs,
 address, and that an edit without a key keeps the pre-shared key.
 
 Known risks: two administrators working at once can still shift list positions between load and save, and the
-package itself rewrites an interface on PATCH, which can drop settings its model does not know (PPP interfaces are
-read-only in the UI for that reason).
+package itself rewrites an interface on PATCH, which can drop settings its model does not know (see "Interface saves
+that lose settings" below).
 
 ## Live UI sweep (against the lab VM, dev server proxied to it)
 
@@ -560,3 +560,16 @@ All three can be listed, created, edited and deleted (`src/pages/interfaces/dial
 - **GRE:** the stock GUI stores `''` for an address family that is not used. The API then refuses every change until it is sent as `null`, so an edit always sends it. A parent without an address of the remote's family gives a tunnel that is saved but has no device; the form refuses it.
 - **Groups:** the name cannot be changed. The API does not check for a digit at the start or end or for an alias with the same name; the form does, like the stock GUI. By the pfSense master source, a group named all in capitals can be created but then never edited through the API; not confirmed on 2.9.2.
 - **Live test:** the group step uses no members, so it runs on a WAN-only box. The LAGG step needs a port that carries nothing and the GRE step an interface with an address besides WAN and LAN; without one they skip. The guard refuses the same things.
+
+## Interface saves that lose settings (2026-12-25)
+
+Read from the package source, tag v2.11.1 (`NetworkInterface.inc`, `Core/Model.inc`, `Core/Field.inc`), and the pfSense master source; not run on the appliance. Any `PATCH /interface`, whatever it holds, writes the whole interface again:
+
+- `update_strategy = 'replace'`: settings that are not in the model are gone. `typev4` and `typev6` are worked out after all fields are read, so on/off fields that depend on them load as null, are written as "off", and the options behind them are dropped. GET shows null for these switches too, so the UI cannot send them back.
+- **Certain loss, save refused** (`settingsLostOnSave` in `api/modules/interfaces.ts`, message and disabled Save on the page): advanced DHCP client options (their values are in GET, their switch is not), the IPv6 prefix ID of a "Track Interface" (pfSense uses `track6-prefix-id`, the package `track6-prefix-id--hex`; without the first the interface gets no prefix), wireless settings, PPP links (no form at all, as before).
+- **Cannot be seen, asks first:** DHCP6 ("Request only an IPv6 prefix", prefix hint, no wait for RA, VLAN priority, advanced and override options) and the DHCP VLAN priority on a VLAN.
+- Changing the address type is not refused: the stock GUI drops the old type's settings too.
+- **Not covered:** the advanced DHCP switch turned on with every option blank. The API shows no trace of it.
+- **Open:** choosing "Track Interface" in the UI writes only `track6-prefix-id--hex`, so pfSense gives that interface no prefix until it is saved in the stock GUI.
+- Not affected: spoofed MAC, MTU, MSS, media, static addresses and gateways, DHCP hostname, alias and rejected servers, 6rd, the DHCPv6 prefix size. The package takes an MTU from 1280 to 8192 only, so an interface with jumbo frames of 9000 cannot be saved at all (400, nothing is lost).
+- `src/mocks/restStore.ts` and its copy do the same (`replaces`, `unreadable`); `stored()` shows what the API hides.

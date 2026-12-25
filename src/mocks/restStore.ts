@@ -48,6 +48,11 @@ interface Field {
    * or on a PATCH only (its SpecialNetworkField, which a create leaves out when it is null).
    */
   nullAsBlank?: boolean | 'patch';
+  /**
+   * An on/off field that depends on a type the package works out after it has read the object. GET always gives
+   * null, and a PATCH that does not send it turns it off.
+   */
+  unreadable?: boolean;
 }
 
 interface Collection {
@@ -74,6 +79,11 @@ interface Collection {
   applyPath?: string;
   /** Methods the endpoints take, when these are not all of them. */
   methods?: { one: readonly string[]; many: readonly string[] };
+  /**
+   * A PATCH writes the object again from the fields of the model (`update_strategy = 'replace'`), so anything else
+   * the stock GUI stored there is lost. GET does not show it either.
+   */
+  replaces?: boolean;
 }
 
 class ApiFailure extends Error {
@@ -164,6 +174,9 @@ const list = (init: unknown[] = [], extra: Partial<Field> = {}): Field => ({ kin
 // --- Rules of the routing models ---
 
 type RowsOf = (manyPath: string) => Row[];
+
+const onDhcp = (r: Row) => r.typev4 === 'dhcp';
+const onAdvancedDhcp = (r: Row) => onDhcp(r) && r.adv_dhcp_config_advanced === true;
 
 function validateGateway(row: Row, current: Row | null, rowsOf: RowsOf): string | null {
   const family = row.ipprotocol as Family;
@@ -751,7 +764,7 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       onCreate: (row) => { row.uniqid = `p2-${String(row.ikeid)}-${Math.random().toString(16).slice(2, 8)}`; },
     },
     {
-      one: '/interface', many: '/interfaces', rows: [], key: 'string', applyPath: '/interface/apply',
+      one: '/interface', many: '/interfaces', rows: [], key: 'string', applyPath: '/interface/apply', replaces: true,
       fields: {
         if: needed(),
         enable: bool(),
@@ -767,10 +780,32 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
         ipaddr: needed({ when: (r) => r.typev4 !== 'none' }),
         subnet: num(null, { when: (r) => r.typev4 === 'static' }),
         gateway: optional({ when: (r) => r.typev4 === 'static' }),
+        dhcphostname: str('', { when: onDhcp }),
+        alias_address: str('', { when: onDhcp }),
+        alias_subnet: num(32, { when: onDhcp, nullable: true, min: 0, max: 32 }),
+        dhcprejectfrom: list([], { when: onDhcp }),
+        adv_dhcp_config_advanced: bool(false, { when: onDhcp, unreadable: true }),
+        adv_dhcp_pt_values: str('SavedCfg', { when: onAdvancedDhcp, empty: false, choices: ['SavedCfg'] }),
+        adv_dhcp_pt_timeout: num(null, { when: onAdvancedDhcp, min: 1 }),
+        adv_dhcp_pt_retry: num(null, { when: onAdvancedDhcp, min: 1 }),
+        adv_dhcp_pt_select_timeout: num(null, { when: onAdvancedDhcp, min: 0 }),
+        adv_dhcp_pt_reboot: num(null, { when: onAdvancedDhcp, min: 1 }),
+        adv_dhcp_pt_backoff_cutoff: num(null, { when: onAdvancedDhcp, min: 1 }),
+        adv_dhcp_pt_initial_interval: num(null, { when: onAdvancedDhcp, min: 1 }),
+        adv_dhcp_send_options: optional({ when: onAdvancedDhcp }),
+        adv_dhcp_request_options: optional({ when: onAdvancedDhcp }),
+        adv_dhcp_required_options: optional({ when: onAdvancedDhcp }),
+        adv_dhcp_option_modifiers: optional({ when: onAdvancedDhcp }),
+        adv_dhcp_config_file_override: bool(false, { when: onDhcp, unreadable: true }),
+        adv_dhcp_config_file_override_path: optional({ when: (r) => onDhcp(r) && r.adv_dhcp_config_file_override === true }),
         typev6: str('none', { choices: ['staticv6', 'dhcp6', 'slaac', '6rd', 'track6', '6to4', 'none'] }),
         ipaddrv6: needed({ when: (r) => r.typev6 !== 'none' }),
         subnetv6: num(null, { when: (r) => r.typev6 === 'staticv6' }),
         gatewayv6: optional({ when: (r) => r.typev6 === 'staticv6' }),
+        ipv6usev4iface: bool(false, { when: (r) => r.typev6 === 'staticv6', unreadable: true }),
+        slaacusev4iface: bool(false, { when: (r) => r.typev6 === 'slaac', unreadable: true }),
+        dhcp6prefixonly: bool(false, { when: (r) => r.typev6 === 'dhcp6', unreadable: true }),
+        dhcp6_ia_pd_len: str('none', { when: (r) => r.typev6 === 'dhcp6', empty: false, choices: ['none', ...Array.from({ length: 17 }, (_, i) => String(i))] }),
         track6_interface: needed({ when: (r) => r.typev6 === 'track6' }),
         track6_prefix_id_hex: str('0', { when: (r) => r.typev6 === 'track6' }),
         prefix_6rd: needed({ when: (r) => r.typev6 === '6rd' }),
@@ -1015,7 +1050,7 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
   const row: Row = {};
   for (const [name, field] of Object.entries(fields)) {
     const sent = !field.readOnly && input[name] !== undefined;
-    const value = sent ? input[name] : current ? current[name] : field.init;
+    const value = sent ? input[name] : current && !field.unreadable ? current[name] : field.init;
     if (sent) {
       if (current && field.fixed && JSON.stringify(value) !== JSON.stringify(current[name])) {
         throw new ApiFailure(400, `Field \`${name}\` cannot be changed after creation.`);
@@ -1089,8 +1124,14 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     }
   };
 
+  const unknownTo = (c: Collection, name: string) => c.replaces === true && name !== 'id' && !(name in c.fields);
+
   const visible = (c: Collection, row: Row): Row =>
-    Object.fromEntries(Object.entries(row).filter(([name]) => !c.fields[name]?.secret));
+    Object.fromEntries(Object.entries(row).filter(([name]) => !c.fields[name]?.secret && !unknownTo(c, name)));
+
+  /** The answer to a GET; the answer to a write holds the values just written. */
+  const readable = (c: Collection, row: Row): Row =>
+    Object.fromEntries(Object.entries(visible(c, row)).map(([name, value]) => [name, c.fields[name]?.unreadable ? null : value]));
 
   const find = (c: Collection, params: Row): Row => {
     if (params.id === undefined || params.id === null || params.id === '') throw new ApiFailure(400, 'Field `id` is required.');
@@ -1124,7 +1165,8 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     const next = buildRow(c.fields, input, row);
     const problem = c.validate?.(next, row, rowsOf);
     if (problem) throw new ApiFailure(400, problem);
-    // Keep what the model does not know about (`id`, `parent_id`, live values such as `status`).
+    // Keep what the model does not know about (`id`, `parent_id`, live values such as `status`), unless it replaces.
+    for (const name of Object.keys(row)) if (unknownTo(c, name)) delete row[name];
     Object.assign(row, next);
     if (typeof input.placement === 'number') {
       c.rows.splice(c.rows.indexOf(row), 1);
@@ -1189,7 +1231,7 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     const one = all.find((c) => c.one === path);
     if (one) {
       allow(path, method, one.methods?.one);
-      if (method === 'GET') return { status: 200, data: visible(one, find(one, params)) };
+      if (method === 'GET') return { status: 200, data: readable(one, find(one, params)) };
       let row: Row;
       if (method === 'POST') row = create(one, params);
       else if (method === 'PATCH') row = update(one, params);
@@ -1208,7 +1250,7 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       const installed = new Set(rowsOf('/system/packages').map((r) => r.name));
       return { status: 200, data: many.rows.map((r) => ({ ...r, installed: installed.has(r.name) })) };
     }
-    if (method === 'GET') return { status: 200, data: many.rows.map((r) => visible(many, r)) };
+    if (method === 'GET') return { status: 200, data: many.rows.map((r) => readable(many, r)) };
     if (method === 'DELETE') {
       if (Object.keys(params).length === 0) throw new ApiFailure(400, 'At least one query parameter is required.');
       const { limit: _limit, offset: _offset, ...filters } = params;
@@ -1251,6 +1293,8 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       target.rows = structuredClone(rows);
       reindex(target);
     },
+    /** The rows as the configuration has them, with what the API does not show. */
+    stored: (manyPath: string): Row[] => structuredClone(rowsOf(manyPath)),
   };
 }
 

@@ -12,11 +12,15 @@ async function load() {
   const rows = () => demoStore.handle('GET', '/interfaces')!.body.data as Record<string, unknown>[];
   const row = (id: string) => rows().find((r) => r.id === id)!;
   const find = async (id: string) => (await interfaces.fetchInterfaces()).find((i) => i.id === id)!;
+  /** Changes a stored interface behind the API's back, like the stock GUI. */
+  const configure = (id: string, change: Record<string, unknown>) =>
+    demoStore.seed('/interfaces', demoStore.stored('/interfaces').map((r) => (r.id === id ? { ...r, ...change } : r)));
+  const stored = (id: string) => demoStore.stored('/interfaces').find((r) => r.id === id)!;
   const edit = async (id: string, change: Partial<UpdateInterfacePayload>) => {
     const iface: InterfaceConfig = await find(id);
     await interfaces.updateInterface(iface, { ...iface, ...change });
   };
-  return { interfaces, nat, post, rows, row, find, edit };
+  return { interfaces, nat, post, rows, row, find, edit, configure, stored };
 }
 
 beforeEach(() => vi.unstubAllEnvs());
@@ -79,6 +83,43 @@ describe('interface edits', () => {
       expect(wan.ipv4_type).toBe('pppoe');
       await expect(interfaces.updateInterface(wan, { ...wan, descr: 'x' })).rejects.toThrow(/PPP/);
     }
+  });
+
+  it.each([
+    ['advanced DHCP options', { adv_dhcp_config_advanced: true, adv_dhcp_send_options: 'x', adv_dhcp_request_options: '' }, /advanced DHCP/],
+    ['a DHCP timing of 0', { adv_dhcp_config_advanced: true, adv_dhcp_pt_select_timeout: 0 }, /advanced DHCP/],
+    ['a DHCP configuration file', { adv_dhcp_config_file_override: true, adv_dhcp_config_file_override_path: '/conf/dhclient.conf' }, /advanced DHCP/],
+    ['an IPv6 prefix ID', { typev6: 'track6', ipaddrv6: 'track6', track6_interface: 'lan', 'track6-prefix-id': '3' }, /prefix ID/],
+    ['wireless settings', { if: 'ath0_wlan0', wireless: { ssid: 'office' } }, /wireless/],
+  ])('does not save an interface with %s, and leaves it as it is', async (_name, settings, reason) => {
+    const { edit, configure, stored } = await load();
+    configure('wan', settings);
+    const before = stored('wan');
+    await expect(edit('wan', { descr: 'UPLINK' })).rejects.toThrow(reason);
+    expect(stored('wan')).toEqual(before);
+  });
+
+  it('saves a DHCP interface whose advanced options are blank, or that is no longer to use DHCP', async () => {
+    const { edit, configure, stored } = await load();
+    configure('wan', { adv_dhcp_config_advanced: false, adv_dhcp_pt_values: 'SavedCfg', adv_dhcp_pt_timeout: null, adv_dhcp_send_options: '' });
+    await edit('wan', { descr: 'UPLINK' });
+    expect(stored('wan').descr).toBe('UPLINK');
+    configure('wan', { adv_dhcp_config_advanced: true, adv_dhcp_send_options: 'x' });
+    await edit('wan', { ipv4_type: 'static', ipv4_address: '198.51.100.2', ipv4_subnet: 24 });
+    expect(stored('wan')).toMatchObject({ typev4: 'static', adv_dhcp_send_options: null });
+  });
+
+  it('names the settings that may be lost without a trace', async () => {
+    const { interfaces, find, configure } = await load();
+    const possible = async (change: Partial<InterfaceConfig> = {}) => {
+      const wan = await find('wan');
+      return interfaces.settingsLostOnSave(wan, { ...wan, ...change }).possible.join();
+    };
+    expect(await possible()).toBe('');
+    expect(await possible({ ipv6_type: 'dhcp6' })).toBe('');
+    configure('wan', { if: 'em0.7', typev6: 'dhcp6', ipaddrv6: 'dhcp6' });
+    expect(await possible()).toMatch(/DHCP VLAN priority.*Request only an IPv6 prefix/);
+    expect(await possible({ ipv4_type: 'none', ipv6_type: 'none' })).toBe('');
   });
 
   it('knows when changes wait to be applied', async () => {

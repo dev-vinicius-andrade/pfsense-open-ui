@@ -74,6 +74,39 @@ describe('interface form', () => {
     expect(lan).toMatchObject({ descr: 'OFFICE', typev6: 'staticv6', ipaddrv6: 'fd00:1::1', subnetv6: 64, ipaddr: '192.168.1.1' });
   });
 
+  const wan = () => (store.call('GET', '/interfaces') as { data: Record<string, unknown>[] }).data[0];
+
+  it('says why an interface with advanced DHCP options cannot be saved, until it stops using DHCP', async () => {
+    seed('/interfaces', [{ ...REST_SEED['/interfaces'][0], adv_dhcp_config_advanced: true, adv_dhcp_send_options: 'x' }]);
+    renderAt('/interfaces/wan/edit', <InterfaceConfigPage />, '/interfaces/:id/edit');
+    expect(await screen.findByText(/would delete these settings: advanced DHCP client options/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+
+    fireEvent.mouseDown(screen.getAllByRole('combobox')[0]);
+    fireEvent.click(await screen.findByRole('option', { name: 'None' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false));
+    expect(screen.queryByText(/would delete these settings/)).toBeNull();
+  });
+
+  it('asks before it saves a DHCP6 interface, and saves nothing on Cancel', async () => {
+    seed('/interfaces', [{ ...REST_SEED['/interfaces'][0], typev6: 'dhcp6', ipaddrv6: 'dhcp6', dhcp6_ia_pd_len: '0' }]);
+    renderAt('/interfaces/wan/edit', <InterfaceConfigPage />, '/interfaces/:id/edit');
+    const descr = await screen.findByLabelText(/^Description/);
+    await waitFor(() => expect(descr).toHaveProperty('value', 'WAN'));
+    fireEvent.change(descr, { target: { value: 'UPLINK' } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    const question = await screen.findByRole('dialog');
+    expect(within(question).getByText(/Request only an IPv6 prefix/)).toBeTruthy();
+    fireEvent.click(within(question).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(wan().descr).toBe('WAN');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Save anyway' }));
+    await waitFor(() => expect(wan().descr).toBe('UPLINK'));
+  });
+
   it('does not offer a form for a PPPoE interface', async () => {
     seed('/interfaces', [{ ...REST_SEED['/interfaces'][0], if: 'pppoe0', typev4: 'none', ipaddr: 'pppoe' }]);
     renderAt('/interfaces/wan/edit', <InterfaceConfigPage />, '/interfaces/:id/edit');

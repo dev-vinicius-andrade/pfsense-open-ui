@@ -55,6 +55,57 @@ describe('rest store', () => {
   });
 });
 
+describe('rest store: a PATCH writes the whole interface again', () => {
+  const advanced = {
+    adv_dhcp_config_advanced: true, adv_dhcp_pt_values: 'SavedCfg', adv_dhcp_pt_timeout: 60, adv_dhcp_pt_select_timeout: 0,
+    adv_dhcp_send_options: 'dhcp-class-identifier "isp"', dhcphostname: 'fw',
+  };
+  const setup = (over: Record<string, unknown>) => {
+    const s = store();
+    s.seed('/interfaces', [{ ...REST_SEED['/interfaces'][0], ...over }]);
+    const read = () => (s.handle('GET', '/interfaces')!.body.data as Record<string, unknown>[])[0];
+    return { s, read, stored: () => s.stored('/interfaces')[0] };
+  };
+
+  it('drops the advanced DHCP options, whose switch reads as null, on an unrelated change', () => {
+    const { s, read, stored } = setup(advanced);
+    expect(read()).toMatchObject({ ...advanced, adv_dhcp_config_advanced: null });
+    expect(s.handle('PATCH', '/interface', { id: 'wan', descr: 'UPLINK' })).toMatchObject({ status: 200 });
+    expect(stored()).toMatchObject({
+      descr: 'UPLINK', dhcphostname: 'fw', adv_dhcp_config_advanced: false, adv_dhcp_pt_values: null, adv_dhcp_pt_timeout: null,
+      adv_dhcp_pt_select_timeout: null, adv_dhcp_send_options: null,
+    });
+  });
+
+  it('keeps them only when the switch is sent, which fails on the blanks the stock GUI stores', () => {
+    const kept = setup(advanced);
+    kept.s.handle('PATCH', '/interface', { id: 'wan', descr: 'UPLINK', adv_dhcp_config_advanced: true });
+    expect(kept.stored()).toMatchObject(advanced);
+    const blanks = setup({ ...advanced, adv_dhcp_request_options: '' });
+    expect(blanks.s.handle('PATCH', '/interface', { id: 'wan', adv_dhcp_config_advanced: true })).toMatchObject({ status: 400 });
+  });
+
+  it('drops the DHCPv6 switches and everything the model does not know', () => {
+    const { s, read, stored } = setup({
+      typev6: 'dhcp6', ipaddrv6: 'dhcp6', dhcp6_ia_pd_len: '8', dhcp6prefixonly: true, 'dhcp6-ia-pd-send-hint': '', adv_dhcp6_config_advanced: 'yes',
+    });
+    expect(read()).toMatchObject({ dhcp6prefixonly: null, dhcp6_ia_pd_len: '8' });
+    expect(read()).not.toHaveProperty('dhcp6-ia-pd-send-hint');
+    expect(stored()).toHaveProperty('dhcp6-ia-pd-send-hint');
+    s.handle('PATCH', '/interface', { id: 'wan', descr: 'UPLINK' });
+    expect(stored()).toMatchObject({ dhcp6prefixonly: false, dhcp6_ia_pd_len: '8' });
+    expect(stored()).not.toHaveProperty('dhcp6-ia-pd-send-hint');
+    expect(stored()).not.toHaveProperty('adv_dhcp6_config_advanced');
+  });
+
+  it('keeps MAC, MTU, MSS and media', () => {
+    const link = { spoofmac: '02:00:00:00:00:01', mtu: 1400, mss: 1360, media: '1000baseT', mediaopt: 'full-duplex' };
+    const { s, stored } = setup(link);
+    s.handle('PATCH', '/interface', { id: 'wan', descr: 'UPLINK' });
+    expect(stored()).toMatchObject(link);
+  });
+});
+
 describe('rest store: signing requests', () => {
   const path = '/system/certificate/signing_request';
   const request = { descr: 'web', keytype: 'RSA', keylen: 2048, digest_alg: 'sha256', dn_commonname: 'fw.example.com' };
