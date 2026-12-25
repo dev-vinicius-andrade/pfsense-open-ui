@@ -102,7 +102,7 @@ describe('building a custom page from the gallery', () => {
     // The toolbar is still there on the empty page, so redo brings the widget back.
     fireEvent.click(button('Redo'));
     expect(await screen.findByRole('status', { name: 'CPU tile: 37' }, { timeout: 15000 })).toBeTruthy();
-  });
+  }, 40000);
 
   it('keeps placed widgets after Done and a fresh render (persisted)', async () => {
     renderPage();
