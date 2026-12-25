@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const patch = vi.hoisted(() => vi.fn().mockResolvedValue({ data: {} }));
 const post = vi.hoisted(() => vi.fn().mockResolvedValue({ data: {} }));
-vi.mock('@/api/client', async (original) => ({ ...(await original<typeof import('@/api/client')>()), patch, post }));
+const get = vi.hoisted(() => vi.fn().mockResolvedValue({ data: {} }));
+vi.mock('@/api/client', async (original) => ({ ...(await original<typeof import('@/api/client')>()), get, patch, post }));
 
 import {
   createIpsecPhase1, createIpsecPhase2, normalizeIpsecPhase2, updateIpsecPhase1, updateIpsecPhase2, type IpsecPhase1,

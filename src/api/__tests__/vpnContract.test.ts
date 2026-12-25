@@ -367,4 +367,43 @@ describe('IPsec phase 2', () => {
     await vpn.updateIpsecPhase2(first, { ...first, description: 'renamed' });
     expect(stored()[0]).toMatchObject({ mode: 'vti', descr: 'renamed' });
   });
+
+  it('edits an entry without NAT twice: the first save makes the API store a blank it then refuses', async () => {
+    const { vpn, stored } = await box();
+    const shown = async () => (await vpn.fetchIpsecPhase2s()).data[0];
+    await vpn.createIpsecPhase2(input);
+    expect(stored()[0].natlocalid_type).toBeNull();
+    const created = await shown();
+    await vpn.updateIpsecPhase2(created, { ...created, remoteid_type: 'address', remoteid_address: '203.0.113.70' });
+    expect(stored()[0].natlocalid_type).toBe('');
+    const edited = await shown();
+    await vpn.updateIpsecPhase2(edited, { ...edited, lifetime: 1800 });
+    // Also with the list from before the first save still on screen.
+    await vpn.updateIpsecPhase2(created, { ...created, description: 'renamed' });
+    expect(stored()[0]).toMatchObject({
+      descr: 'renamed', lifetime: 1800, rekey_time: 1620, remoteid_type: 'address', remoteid_address: '203.0.113.70',
+      natlocalid_type: '', natlocalid_address: null, natlocalid_netbits: null,
+    });
+  });
+
+  it('keeps NAT that the stock GUI added while the list was on screen', async () => {
+    const { vpn, demoStore, first, stored } = await box(phase2Row({ natlocalid_type: '', natlocalid_address: null, natlocalid_netbits: null }));
+    const nat = { natlocalid_type: 'network', natlocalid_address: '203.0.113.0', natlocalid_netbits: 25 };
+    demoStore.handle('PATCH', '/vpn/ipsec/phase2', { id: 0, ...nat });
+    await vpn.updateIpsecPhase2(first, { ...first, lifetime: 1800 });
+    await vpn.updateIpsecPhase2(first, { ...first, description: 'renamed' });
+    expect(stored()[0]).toMatchObject({ descr: 'renamed', lifetime: 1800, ...nat });
+  });
+
+  it('gives an edited transport entry the network types of a new one, not the blanks the API stored', async () => {
+    const { vpn, stored } = await box();
+    await vpn.createIpsecPhase2({ ...input, mode: 'transport' });
+    const [created] = (await vpn.fetchIpsecPhase2s()).data;
+    await vpn.updateIpsecPhase2(created, { ...created, description: 'renamed' });
+    expect(stored()[0]).toMatchObject({ descr: 'renamed', localid_type: '', remoteid_type: '' });
+    const [again] = (await vpn.fetchIpsecPhase2s()).data;
+    expect(again).toMatchObject({ mode: 'transport', localid_type: 'network', remoteid_type: 'network' });
+    await vpn.updateIpsecPhase2(again, { ...again, mode: 'tunnel', localid_address: '192.0.2.0/25', remoteid_address: '198.51.100.0/24' });
+    expect(stored()[0]).toMatchObject({ mode: 'tunnel', localid_type: 'network', remoteid_netbits: 24, natlocalid_address: null });
+  });
 });

@@ -454,8 +454,9 @@ export function normalizeIpsecPhase2(raw: Raw): IpsecPhase2 {
   const enc = (Array.isArray(raw.encryption_algorithm_option) ? raw.encryption_algorithm_option[0] : undefined) as Raw | undefined;
   const hash = asList(raw.hash_algorithm_option)[0] ?? 'hmac_sha256';
   const modeMap: Record<string, IpsecPhase2Mode> = { tunnel: 'tunnel', tunnel6: 'tunnel_ipv6', transport: 'transport', vti: 'vti' };
-  const lt = String(raw.localid_type ?? 'network');
-  const rt = String(raw.remoteid_type ?? 'network') as IpsecPhase2['remoteid_type'];
+  // Transport mode has no networks: null when created, but `''` once the API has saved an edit.
+  const lt = String(raw.localid_type || 'network');
+  const rt = String(raw.remoteid_type || 'network') as IpsecPhase2['remoteid_type'];
   return {
     uniqid: Number(raw.id ?? 0),
     ikeid: Number(raw.ikeid ?? 0),
@@ -996,6 +997,11 @@ export async function updateIpsecPhase2(
   }
   // The API checks the stored timers on every save, also when the lifetime stays as it is.
   fitTimers(changes, phase2.rekey_time ?? PHASE2_REKEY_TIME, 0, input.lifetime ?? phase2.lifetime ?? 3600);
+  // A PATCH of an entry without NAT/BINAT makes the API store `''` as its NAT type, which it refuses on the next
+  // PATCH; null means the same and is accepted. Read now, because the list on screen may be from before the last
+  // save, and null would also remove NAT that was set in the stock GUI since.
+  const { data: stored } = await get<ApiResponse<Raw>>('/vpn/ipsec/phase2', { params: { id: phase2.uniqid } });
+  if (stored.natlocalid_type === '') changes.natlocalid_type = null;
   return patch<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', { id: phase2.uniqid, ...changes });
 }
 
