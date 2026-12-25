@@ -33,6 +33,7 @@ const PATH_TO_PAGE_ID: Record<string, string> = {
   '/services/dhcp-static-mappings': 'dhcp-static-mappings',
   '/system': 'settings',
   '/system/arp-table': 'arp-table',
+  '/system/routing': 'routing',
   '/monitoring': 'monitoring',
   '/ui-preferences': 'ui-preferences',
 };
