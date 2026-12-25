@@ -6,6 +6,7 @@ import {
   Dialog,
   DialogTitle,
   IconButton,
+  MenuItem,
   Paper,
   Skeleton,
   Stack,
@@ -90,10 +91,9 @@ function TunableForm({ initialData, onSubmit, onCancel, isSubmitting }: TunableF
         select
         fullWidth
         size="small"
-        slotProps={{ htmlInput: { native: true } }}
       >
-        <option value="sysctl">sysctl</option>
-        <option value="loader">loader</option>
+        <MenuItem value="sysctl">sysctl</MenuItem>
+        <MenuItem value="loader">loader</MenuItem>
       </TextField>
       <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
         <Button onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
