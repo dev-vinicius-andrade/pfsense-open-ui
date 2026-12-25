@@ -35,6 +35,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
 import { EmptyState } from '@/components/shared/EmptyState';
 import {
   fetchUsers,
@@ -317,6 +319,9 @@ export function UsersTab({ config }: UsersTabProps) {
     },
   });
 
+  useResetMutationsOnOpen(dialogOpen, createUserMutation, updateUserMutation);
+  useResetMutationsOnOpen(groupDialogOpen, createGroupMutation, updateGroupMutation);
+
   const users = usersQuery.data?.data ?? [];
   const groups = groupsQuery.data?.data ?? [];
 
@@ -490,6 +495,7 @@ export function UsersTab({ config }: UsersTabProps) {
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingUser ? 'Edit User' : 'Create User'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createUserMutation.error ?? updateUserMutation.error} sx={{ mb: 2 }} />
           <UserForm
             initialData={editingUser}
             onSubmit={handleUserSubmit}
@@ -515,6 +521,7 @@ export function UsersTab({ config }: UsersTabProps) {
       <Dialog open={groupDialogOpen} onClose={() => setGroupDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingGroup ? 'Edit Group' : 'Create Group'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createGroupMutation.error ?? updateGroupMutation.error} sx={{ mb: 2 }} />
           <Stack spacing={2} component="form" onSubmit={(e) => {
             e.preventDefault();
             const formData = new FormData(e.currentTarget);

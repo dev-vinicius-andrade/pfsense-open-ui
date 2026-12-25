@@ -23,6 +23,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
 import { StatusChip } from '@/components/shared/StatusChip';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
@@ -121,6 +123,8 @@ export function IpsecTab({ config }: IpsecTabProps) {
       setEditingPhase1(null);
     },
   });
+
+  useResetMutationsOnOpen(dialogOpen, createPhase1Mutation, updatePhase1Mutation);
 
   const applyChanges = useApplyChanges({
     endpoint: '/vpn/ipsec/apply',
@@ -331,6 +335,7 @@ export function IpsecTab({ config }: IpsecTabProps) {
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingPhase1 ? 'Edit IPsec Phase 1' : 'Create IPsec Phase 1'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createPhase1Mutation.error ?? updatePhase1Mutation.error} sx={{ mb: 2 }} />
           <IpsecPhase1Form
             initialData={editingPhase1}
             onSubmit={handleFormSubmit}

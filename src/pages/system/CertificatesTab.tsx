@@ -24,6 +24,8 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
 import { EmptyState } from '@/components/shared/EmptyState';
 import {
   fetchCertificates,
@@ -77,6 +79,7 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
       setImportDialogOpen(false);
     },
   });
+  useResetMutationsOnOpen(importDialogOpen, importMutation);
 
   const deleteMutation = useMutation({
     mutationFn: deleteCertificate,
@@ -172,6 +175,7 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
       <Dialog open={importDialogOpen} onClose={() => setImportDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>Import / Create Certificate</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={importMutation.error} sx={{ mb: 2 }} />
           <Stack spacing={2} component="form" onSubmit={(e) => {
             e.preventDefault();
             const formData = new FormData(e.currentTarget);

@@ -5,6 +5,8 @@ import { fetchInterfaces } from '@/api/modules/interfaces';
 import { useSnackbar } from 'notistack';
 import { Box, Dialog, DialogTitle } from '@mui/material';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
 import { getErrorMessage } from '@/utils/errorMessage';
 import {
  createFirewallRule,
@@ -85,6 +87,7 @@ export function FirewallRuleDialogs() {
  };
 
  const isSubmitting = createMutation.isPending || updateMutation.isPending;
+ useResetMutationsOnOpen(dialogOpen, createMutation, updateMutation);
  // Same tab as the rules table: ?iface= when this box has that interface, else the first one, so a
  // new rule never defaults to an interface (say lan on a WAN-only box) the REST API would refuse.
  const { data: interfacesData } = useQuery({ queryKey: ['interfaces'], queryFn: fetchInterfaces });
@@ -111,6 +114,7 @@ export function FirewallRuleDialogs() {
  <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
  <DialogTitle>{editingRule ? 'Edit Firewall Rule' : 'Create Firewall Rule'}</DialogTitle>
  <Box sx={{ px: 3, pb: 3 }}>
+ <MutationErrorAlert error={createMutation.error ?? updateMutation.error} sx={{ mb: 2 }} />
  <FirewallRuleForm
  initialData={editingRule ?? newRuleDefaults}
  onSubmit={handleFormSubmit}

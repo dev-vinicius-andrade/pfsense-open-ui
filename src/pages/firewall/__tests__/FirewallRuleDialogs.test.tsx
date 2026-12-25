@@ -104,3 +104,20 @@ describe('FirewallRuleDialogs new rule interface', { timeout: 30000 }, () => {
     expect(await saveNewRule()).toMatchObject({ interfaces: ['wan'] });
   });
 });
+
+describe('FirewallRuleDialogs save errors', { timeout: 30000 }, () => {
+  it("keeps the dialog open and shows the REST API's reason when the save is refused", async () => {
+    box.interfaces = [WAN];
+    box.create.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 400'), {
+        response: { status: 400, data: { code: 400, status: 'bad request', message: 'Field `interface` must be one of [wan, any]' } },
+      }),
+    );
+    renderCreateDialog('/firewall');
+    expect(await screen.findByText('WAN (vtnet0)', {}, LOAD)).toBeTruthy();
+    await saveNewRule();
+    const alert = await screen.findByRole('alert', {}, LOAD);
+    expect(alert.textContent).toContain('Field `interface` must be one of [wan, any]');
+    expect(alert.closest('[role="dialog"]')).not.toBeNull();
+  });
+});

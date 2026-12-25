@@ -25,6 +25,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import { fetchPackages, systemQueryKeys } from '@/api/modules/system';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
 import {
   fetchCronJobs,
   createCronJob,
@@ -224,6 +226,7 @@ export function CronJobsTab({ config }: CronJobsTabProps = {}) {
   );
 
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
+  useResetMutationsOnOpen(dialogOpen, createMutation, updateMutation);
 
   // --- Render ---
 
@@ -353,6 +356,7 @@ export function CronJobsTab({ config }: CronJobsTabProps = {}) {
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingJob ? 'Edit Cron Job' : 'Add Cron Job'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createMutation.error ?? updateMutation.error} sx={{ mb: 2 }} />
           <CronJobForm
             initialData={editingJob}
             onSubmit={handleFormSubmit}

@@ -23,6 +23,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import QrCode2Icon from '@mui/icons-material/QrCode2';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusChip } from '@/components/shared/StatusChip';
 import {
@@ -152,6 +154,9 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
       setEditingPeer(null);
     },
   });
+
+  useResetMutationsOnOpen(dialogOpen, createTunnelMutation, updateTunnelMutation);
+  useResetMutationsOnOpen(peerDialogOpen, peerMutation);
 
   const handleDelete = () => {
     if (!deleteTarget) return;
@@ -369,6 +374,7 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingTunnel ? 'Edit WireGuard Tunnel' : 'Create WireGuard Tunnel'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createTunnelMutation.error ?? updateTunnelMutation.error} sx={{ mb: 2 }} />
           <WireGuardTunnelForm
             initialData={editingTunnel}
             onSubmit={handleFormSubmit}
@@ -381,6 +387,7 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
       <Dialog open={peerDialogOpen} onClose={() => setPeerDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingPeer ? 'Edit WireGuard Peer' : 'Create WireGuard Peer'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={peerMutation.error} sx={{ mb: 2 }} />
           <WireGuardPeerForm
             tunnels={tunnels}
             initialData={editingPeer}

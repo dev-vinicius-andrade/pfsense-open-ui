@@ -22,6 +22,8 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { StatusChip } from '@/components/shared/StatusChip';
 import {
@@ -112,6 +114,8 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
       setEditingServer(null);
     },
   });
+
+  useResetMutationsOnOpen(dialogOpen, createServerMutation, updateServerMutation);
 
   const handleDelete = () => {
     if (!deleteTarget) return;
@@ -286,6 +290,7 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingServer ? 'Edit OpenVPN Server' : 'Create OpenVPN Server'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createServerMutation.error ?? updateServerMutation.error} sx={{ mb: 2 }} />
           <OpenVpnServerForm
             initialData={editingServer}
             onSubmit={handleFormSubmit}

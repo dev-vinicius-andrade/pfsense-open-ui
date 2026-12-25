@@ -25,6 +25,8 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
 import { EmptyState } from '@/components/shared/EmptyState';
 import {
   fetchTunables,
@@ -147,6 +149,8 @@ export function TunablesTab({ config }: TunablesTabProps) {
     },
   });
 
+  useResetMutationsOnOpen(dialogOpen, createMutation, updateMutation);
+
   const tunables = tunablesQuery.data?.data ?? [];
 
   const handleSubmit = (data: Partial<Tunable>) => {
@@ -245,6 +249,7 @@ export function TunablesTab({ config }: TunablesTabProps) {
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingTunable ? 'Edit Tunable' : 'Create Tunable'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createMutation.error ?? updateMutation.error} sx={{ mb: 2 }} />
           <TunableForm
             initialData={editingTunable}
             onSubmit={handleSubmit}

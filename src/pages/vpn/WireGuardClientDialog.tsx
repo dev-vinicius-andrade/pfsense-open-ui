@@ -23,6 +23,7 @@ import {
   type WireGuardPeer,
   type WireGuardTunnel,
 } from '@/api/modules/vpn';
+import { describeMutationError } from '@/components/shared/mutationError';
 import {
   buildClientConfig,
   derivePublicKey,
@@ -109,7 +110,7 @@ export function WireGuardClientDialog({ open, tunnel, peers, onClose }: Props) {
       setQr(dataUrl);
       void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.wireguardPeers });
     },
-    onError: (e: Error) => setError(e.message),
+    onError: (e: unknown) => setError(describeMutationError(e)?.message ?? 'Request failed'),
   });
 
   const close = () => {
