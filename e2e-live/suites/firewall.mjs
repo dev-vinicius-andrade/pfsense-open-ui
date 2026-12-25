@@ -3,7 +3,18 @@ import { crud } from '../lib/crud.mjs';
 export const id = 'firewall';
 export const title = 'Firewall';
 
-const onLanAndWan = (interfaces) => interfaces?.split(',').sort().join(',') === 'lan,wan';
+// The interfaces a floating rule is put on depend on the box: pick from the options it really offers.
+const sameInterfaces = (chosen) => (interfaces) =>
+  chosen.length > 0 && interfaces?.split(',').sort().join(',') === [...chosen].sort().join(',');
+
+/** Picks wan (or the first option) plus one more real option, never the catch-all "any". */
+function pickInterfaces(values) {
+  const real = values.filter((value) => value && value !== 'any');
+  const first = real.includes('wan') ? 'wan' : real[0];
+  if (!first) return [];
+  const second = real.find((value) => value !== first);
+  return second ? [first, second] : [first];
+}
 
 export async function run(t) {
   const { ui } = t;
@@ -56,7 +67,11 @@ export async function run(t) {
     deleteButton: 'Delete schedule uitest_sched',
   });
 
-  const rules = { open: () => ui.open('/firewall?iface=wan'), scope: () => ui.main() };
+  // Not every box has a LAN: use the first interface it really has, preferring lan.
+  const assigned = await t.session.list('/interfaces').catch(() => []);
+  const ruleIface = (assigned.find((i) => i.id === 'lan') ?? assigned[0])?.id ?? 'lan';
+  const rules = { open: () => ui.open(`/firewall?iface=${encodeURIComponent(ruleIface)}`), scope: () => ui.main() };
+  const floating = [];
   await crud(t, {
     ...rules,
     name: 'firewall rule (disabled)',
@@ -108,10 +123,16 @@ export async function run(t) {
       await ui.toggle(dialog, 'Enabled', false);
       await ui.control(dialog, 'Interface').getByRole('combobox').first().click();
       const list = t.page.getByRole('listbox').last();
-      // A box may have only WAN.
-      for (const name of ['lan', 'wan']) {
-        const option = list.locator(`[data-value="${name}"]`);
-        if ((await option.count()) > 0) await option.click();
+      const options = list.locator('[data-value]');
+      await options.first().waitFor();
+      const offered = await options.evaluateAll((nodes) =>
+        nodes.map((node) => ({ value: node.getAttribute('data-value'), selected: node.getAttribute('aria-selected') === 'true' })),
+      );
+      floating.splice(0, floating.length, ...pickInterfaces(offered.map((o) => o.value)));
+      if (floating.length === 0) throw new Error('The Interface list offers no interface to put the floating rule on');
+      // Leave exactly the chosen interfaces selected, whatever the form selected by default.
+      for (const { value, selected } of offered) {
+        if (selected !== floating.includes(value)) await list.locator(`[data-value="${value}"]`).click();
       }
       await t.page.keyboard.press('Escape');
       await list.waitFor({ state: 'hidden' });
@@ -120,11 +141,12 @@ export async function run(t) {
       await ui.choose(dialog, 'Destination Type', /host/i);
       await ui.fill(dialog, 'Destination Address', '192.0.2.41');
       await ui.fill(dialog, 'Description', 'uitest_floating');
+      return `on ${floating.join(', ')}`;
     },
-    stored: { descr: 'uitest_floating', disabled: (value) => value !== undefined, floating: 'yes', interface: onLanAndWan },
+    stored: { descr: 'uitest_floating', disabled: (value) => value !== undefined, floating: 'yes', interface: (value) => sameInterfaces(floating)(value) },
     editButton: 'Edit rule',
     change: (dialog) => ui.fill(dialog, 'Description', 'uitest_floating edited'),
-    changed: { descr: 'uitest_floating edited', disabled: (value) => value !== undefined, floating: 'yes', interface: onLanAndWan },
+    changed: { descr: 'uitest_floating edited', disabled: (value) => value !== undefined, floating: 'yes', interface: (value) => sameInterfaces(floating)(value) },
     deleteButton: 'Delete rule',
   });
 
