@@ -227,6 +227,51 @@ function validateStaticRoute(row: Row, rowsOf: RowsOf, isAlias: (name: string) =
 const FILTER_PROTOCOLS = ['tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf', 'carp', 'pfsync'] as const;
 const FORWARD_PROTOCOLS = ['any', 'tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf'] as const;
 const hasPorts = (r: Row) => ['tcp', 'udp', 'tcp/udp'].includes(String(r.protocol));
+/** Phase 2 ciphers with the key lengths the API takes; 0 is "auto", and none means the cipher has no `keylen`. */
+const PHASE2_CIPHERS: Record<string, readonly number[]> = {
+  aes: [128, 192, 256, 0], aes128gcm: [64, 96, 128, 0], aes192gcm: [64, 96, 128, 0], aes256gcm: [64, 96, 128, 0], chacha20poly1305: [],
+};
+const PHASE2_HASHES = ['hmac_sha1', 'hmac_sha256', 'hmac_sha384', 'hmac_sha512', 'aesxcbc'];
+const PFS_GROUPS = ['0', '1', '2', '5', ...Array.from({ length: 19 }, (_, i) => String(14 + i))];
+const isKeywordNet = (type: unknown) => type === 'address' || type === 'network';
+
+/** The rules of the IPsecPhase2 model that involve more than one field. */
+function phase2Problem(r: Row, phase1s: Row[]): string | null {
+  if (!phase1s.some((p) => p.ikeid === r.ikeid)) {
+    throw new ApiFailure(404, `Field \`ikeid\` could not locate \`IPsec Phase 1\` object with \`ikeid\` set to \`${String(r.ikeid)}\``);
+  }
+  for (const name of ['encryption_algorithm_option', 'hash_algorithm_option']) {
+    if ((r[name] as unknown[] | null)?.length === 0) return `Field \`${name}\` cannot be empty.`;
+  }
+  for (const option of (r.encryption_algorithm_option ?? []) as Row[]) {
+    const nested = 'Field `encryption_algorithm_option` encountered a nested validation error:';
+    const lengths = PHASE2_CIPHERS[String(option.name)];
+    if (!lengths) return `${nested} Field \`name\` must be one of [${Object.keys(PHASE2_CIPHERS).join(', ')}]`;
+    if (lengths.length === 0) continue;
+    if (option.keylen === undefined || option.keylen === null) return `${nested} Field \`keylen\` is required.`;
+    if (!lengths.includes(option.keylen as number)) return `${nested} Field \`keylen\` must be one of [${lengths.join(', ')}]`;
+  }
+  if (!(r.hash_algorithm_option as string[]).every((h) => PHASE2_HASHES.includes(h))) {
+    return `Field \`hash_algorithm_option\` must be one of [${PHASE2_HASHES.join(', ')}]`;
+  }
+  if (r.mode === 'vti' && !isKeywordNet(r.localid_type)) {
+    return 'Field `localid_type` cannot be assigned an interface value while `mode` is set to `vti`.';
+  }
+  if (isKeywordNet(r.natlocalid_type) && isKeywordNet(r.localid_type) && r.natlocalid_type !== r.localid_type) {
+    return 'Field `natlocalid_type` value must match the `localid_type` value if either value is not an interface.';
+  }
+  for (const side of ['localid', 'natlocalid', 'remoteid']) {
+    const address = r[`${side}_address`];
+    if (typeof address !== 'string') continue;
+    if (r.mode === 'tunnel' && !IPV4.test(address)) return `Field \`${side}_address\` must be an IPv4 address while \`mode\` is set to \`tunnel\`.`;
+    if (r.mode === 'tunnel6' && IPV4.test(address)) return `Field \`${side}_address\` must be an IPv6 address while \`mode\` is set to \`tunnel6\`.`;
+    const bits = Number(r[`${side}_netbits`] ?? 0);
+    if (bits < 0 || bits > 128) return `Field \`${side}_netbits\` must be between 0 and 128.`;
+    if (bits > 32 && IPV4.test(address)) return `Field \`${side}_netbits\` cannot exceed \`32\` while \`${side}_address\` is an IPv4 address.`;
+  }
+  return Number(r.rekey_time) >= Number(r.lifetime) ? "Field `rekey_time` must be less than the `lifetime` field's current value." : null;
+}
+
 const OPENVPN_PROTOCOLS = ['UDP4', 'UDP6', 'UDP', 'TCP4', 'TCP6', 'TCP'] as const;
 const OPENVPN_MODES = ['p2p_tls', 'server_tls', 'server_user', 'server_tls_user'] as const;
 
@@ -235,6 +280,10 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
   const portRange = portCheck({ range: true }, isAlias);
   const singlePort = portCheck({ range: false }, isAlias);
   const plainPort = portCheck({ range: false, alias: false }, isAlias);
+  const plainIp = (v: string) => (isIp(v) ? null : `must be a valid IP address, received \`${v}\``);
+  const phase2Net = (interfaces: boolean) => (v: string) =>
+    isKeywordNet(v) || (interfaces && isInterface(v)) ? null : `value \`${v}\` is invalid`;
+  const phase2Bits = (when: (r: Row) => boolean): Field => ({ kind: 'number', required: true, when });
 
   const openVpnCommon: Record<string, Field> = {
     vpnid: num(null, { readOnly: true }),
@@ -430,15 +479,23 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
         protocol: str('esp', { choices: ['esp', 'ah'] }),
         encryption_algorithm_option: { kind: 'object[]', required: true, when: (r) => r.protocol !== 'ah' },
         hash_algorithm_option: { kind: 'string[]', required: true },
-        localid_type: str('network'),
-        localid_address: optional(),
-        localid_netbits: num(null),
-        remoteid_type: str('network'),
-        remoteid_address: optional(),
-        remoteid_netbits: num(null),
-        pfsgroup: num(0),
+        localid_type: needed({ when: (r) => r.mode !== 'transport', check: phase2Net(true) }),
+        localid_address: needed({ when: (r) => isKeywordNet(r.localid_type), check: plainIp }),
+        localid_netbits: phase2Bits((r) => r.localid_type === 'network'),
+        natlocalid_type: optional({ when: (r) => r.mode !== 'transport' && r.mode !== 'vti', check: phase2Net(true) }),
+        natlocalid_address: needed({ when: (r) => isKeywordNet(r.natlocalid_type), check: plainIp }),
+        natlocalid_netbits: phase2Bits((r) => r.natlocalid_type === 'network'),
+        remoteid_type: needed({ when: (r) => r.mode !== 'transport', check: phase2Net(false) }),
+        remoteid_address: needed({ when: (r) => isKeywordNet(r.remoteid_type), check: plainIp }),
+        remoteid_netbits: phase2Bits((r) => r.remoteid_type === 'network'),
+        pfsgroup: num(14, { choices: PFS_GROUPS }),
         lifetime: num(3600),
+        rekey_time: num(3240),
+        rand_time: num(360),
+        pinghost: str(),
+        keepalive: bool(),
       },
+      validate: (r, _current, rowsOf) => phase2Problem(r, rowsOf('/vpn/ipsec/phase1s')),
       onCreate: (row) => { row.uniqid = `p2-${String(row.ikeid)}-${Math.random().toString(16).slice(2, 8)}`; },
     },
     {

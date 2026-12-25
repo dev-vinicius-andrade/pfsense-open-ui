@@ -197,8 +197,11 @@ export type IpsecAuthMethod = 'pre_shared_key' | 'rsa_signature';
 export type IpsecEncryption = 'aes' | 'aes128gcm' | 'aes192gcm' | 'aes256gcm' | 'chacha20poly1305';
 export type IpsecHash = 'sha1' | 'sha256' | 'sha384' | 'sha512' | 'aesxcbc';
 export type IpsecDhGroup = '1' | '2' | '5' | '14' | '15' | '16' | '17' | '18' | '19' | '20' | '21' | '22' | '23' | '24' | '25' | '26' | '27' | '28' | '29' | '30' | '31' | '32';
-export type IpsecPhase2Mode = 'tunnel' | 'transport' | 'tunnel_ipv6' | 'transport_ipv6';
+/** `tunnel_ipv6` is `tunnel6` in the API; the other names are the same. */
+export type IpsecPhase2Mode = 'tunnel' | 'tunnel_ipv6' | 'transport' | 'vti';
 export type IpsecPhase2Protocol = 'esp' | 'ah';
+/** Key group for perfect forward secrecy; `0` turns it off. */
+export type IpsecPfsGroup = '0' | IpsecDhGroup;
 
 export type IpsecNegotiationMode = 'main' | 'aggressive';
 
@@ -257,23 +260,28 @@ export interface IpsecPhase1CreateInput {
 export interface IpsecPhase1UpdateInput extends Partial<IpsecPhase1CreateInput> {}
 
 export interface IpsecPhase2 {
+  /** Position in the API's list: what PATCH and DELETE take. */
   uniqid: number;
+  /** `ikeid` (not `id`) of the phase 1 it belongs to. */
   ikeid: number;
   mode: IpsecPhase2Mode;
   protocol: IpsecPhase2Protocol;
   encryption_algorithm: IpsecEncryption;
   hash_algorithm: IpsecHash;
-  dhgroup?: IpsecDhGroup;
+  /** The whole lists as stored; the two fields above are their first entries. */
+  encryption_options?: Raw[];
+  hash_options?: string[];
+  dhgroup?: IpsecPfsGroup;
   lifetime?: number;
-  localid_type: 'address' | 'network' | 'fqdn' | 'dyn_fqdn';
+  rekey_time?: number;
+  /** `address`, `network` or the id of an interface (`lan`), which stands for its network. */
+  localid_type: string;
   localid_address?: string;
-  remoteid_type: 'address' | 'network' | 'fqdn' | 'dyn_fqdn';
+  remoteid_type: 'address' | 'network';
   remoteid_address?: string;
   description: string;
   enabled: boolean;
   disabled?: boolean;
-  pfssource?: string;
-  pfsdest?: string;
   created_at?: string;
   updated_at?: string;
 }
@@ -284,16 +292,14 @@ export interface IpsecPhase2CreateInput {
   protocol: IpsecPhase2Protocol;
   encryption_algorithm: IpsecEncryption;
   hash_algorithm: IpsecHash;
-  dhgroup?: IpsecDhGroup;
+  dhgroup?: IpsecPfsGroup;
   lifetime?: number;
-  localid_type: 'address' | 'network' | 'fqdn' | 'dyn_fqdn';
+  localid_type: string;
   localid_address?: string;
-  remoteid_type: 'address' | 'network' | 'fqdn' | 'dyn_fqdn';
+  remoteid_type: 'address' | 'network';
   remoteid_address?: string;
   description: string;
   enabled?: boolean;
-  pfssource?: string;
-  pfsdest?: string;
 }
 
 export interface IpsecPhase2UpdateInput extends Partial<IpsecPhase2CreateInput> {}
@@ -374,8 +380,7 @@ export function normalizeIpsecPhase1(raw: Raw): IpsecPhase1 {
  * pfSense refuses a lifetime that is not longer than the rekey and reauthentication times, which the
  * form does not show. Pull them down with it, in the proportions of the API's defaults.
  */
-function fitTimers(wire: Raw, rekeyTime = 25920, reauthTime = 0): Raw {
-  const lifetime = Number(wire.lifetime);
+function fitTimers(wire: Raw, rekeyTime = 25920, reauthTime = 0, lifetime = Number(wire.lifetime)): Raw {
   if (!lifetime) return wire;
   if (rekeyTime >= lifetime) {
     wire.rekey_time = Math.floor(lifetime * 0.9);
@@ -431,8 +436,8 @@ const splitNet = (v: string | undefined): { address?: string; netbits?: number }
 export function normalizeIpsecPhase2(raw: Raw): IpsecPhase2 {
   const enc = (Array.isArray(raw.encryption_algorithm_option) ? raw.encryption_algorithm_option[0] : undefined) as Raw | undefined;
   const hash = asList(raw.hash_algorithm_option)[0] ?? 'hmac_sha256';
-  const modeMap: Record<string, IpsecPhase2Mode> = { tunnel: 'tunnel', tunnel6: 'tunnel_ipv6', transport: 'transport', vti: 'tunnel' };
-  const lt = String(raw.localid_type ?? 'network') as IpsecPhase2['localid_type'];
+  const modeMap: Record<string, IpsecPhase2Mode> = { tunnel: 'tunnel', tunnel6: 'tunnel_ipv6', transport: 'transport', vti: 'vti' };
+  const lt = String(raw.localid_type ?? 'network');
   const rt = String(raw.remoteid_type ?? 'network') as IpsecPhase2['remoteid_type'];
   return {
     uniqid: Number(raw.id ?? 0),
@@ -441,8 +446,11 @@ export function normalizeIpsecPhase2(raw: Raw): IpsecPhase2 {
     protocol: raw.protocol === 'ah' ? 'ah' : 'esp',
     encryption_algorithm: (enc?.name as IpsecEncryption) ?? 'aes',
     hash_algorithm: hash.replace(/^hmac_/, '') as IpsecHash,
-    dhgroup: raw.pfsgroup ? (String(raw.pfsgroup) as IpsecDhGroup) : undefined,
+    encryption_options: (Array.isArray(raw.encryption_algorithm_option) ? raw.encryption_algorithm_option : []) as Raw[],
+    hash_options: asList(raw.hash_algorithm_option),
+    dhgroup: raw.pfsgroup != null ? (String(raw.pfsgroup) as IpsecPfsGroup) : undefined,
     lifetime: raw.lifetime != null ? Number(raw.lifetime) : undefined,
+    rekey_time: raw.rekey_time != null ? Number(raw.rekey_time) : undefined,
     localid_type: lt,
     localid_address: joinNet(raw.localid_address, raw.localid_netbits),
     remoteid_type: rt,
@@ -456,28 +464,37 @@ export function normalizeIpsecPhase2(raw: Raw): IpsecPhase2 {
 export function toWireIpsecPhase2(input: Partial<IpsecPhase2CreateInput>): Raw {
   const wire: Raw = {};
   if (input.ikeid !== undefined) wire.ikeid = input.ikeid;
-  if (input.mode !== undefined) wire.mode = input.mode === 'tunnel_ipv6' || input.mode === 'transport_ipv6' ? 'tunnel6' : input.mode;
+  if (input.mode !== undefined) wire.mode = input.mode === 'tunnel_ipv6' ? 'tunnel6' : input.mode;
   if (input.protocol !== undefined) wire.protocol = input.protocol;
   if (input.description !== undefined) wire.descr = input.description;
   if (input.enabled !== undefined) wire.disabled = !input.enabled;
   if (input.lifetime !== undefined) wire.lifetime = input.lifetime;
   if (input.dhgroup !== undefined) wire.pfsgroup = Number(input.dhgroup);
-  if (input.encryption_algorithm !== undefined) {
-    wire.encryption_algorithm_option = [{ name: input.encryption_algorithm, keylen: ipsecKeyLen(input.encryption_algorithm) }];
+  // Authentication Header does not encrypt: the field does not exist for it.
+  if (input.encryption_algorithm !== undefined && input.protocol !== 'ah') {
+    const name = input.encryption_algorithm;
+    // ChaCha20 has one key length, so the API has no `keylen` for it.
+    wire.encryption_algorithm_option = [name === 'chacha20poly1305' ? { name } : { name, keylen: ipsecKeyLen(name) }];
   }
-  if (input.hash_algorithm !== undefined) wire.hash_algorithm_option = [`hmac_${input.hash_algorithm}`];
-  if (input.localid_type !== undefined) wire.localid_type = input.localid_type;
-  if (input.remoteid_type !== undefined) wire.remoteid_type = input.remoteid_type;
-  if (input.localid_address !== undefined) {
-    const { address, netbits } = splitNet(input.localid_address);
-    wire.localid_address = address;
-    if (netbits !== undefined) wire.localid_netbits = netbits;
+  if (input.hash_algorithm !== undefined) {
+    wire.hash_algorithm_option = [input.hash_algorithm === 'aesxcbc' ? 'aesxcbc' : `hmac_${input.hash_algorithm}`];
   }
-  if (input.remoteid_address !== undefined) {
-    const { address, netbits } = splitNet(input.remoteid_address);
-    wire.remoteid_address = address;
-    if (netbits !== undefined) wire.remoteid_netbits = netbits;
+  // Transport mode protects the traffic between the two gateways, so it has no networks.
+  if (input.mode !== 'transport') {
+    Object.assign(wire, phase2Side('localid', input.localid_type, input.localid_address));
+    Object.assign(wire, phase2Side('remoteid', input.remoteid_type, input.remoteid_address));
   }
+  return wire;
+}
+
+/** One end of the tunnel. Only `network` has a prefix length, and an interface has no address either. */
+function phase2Side(side: 'localid' | 'remoteid', type: string | undefined, value: string | undefined): Raw {
+  const wire: Raw = {};
+  if (type !== undefined) wire[`${side}_type`] = type;
+  if (value === undefined || (type !== undefined && type !== 'network' && type !== 'address')) return wire;
+  const { address, netbits } = splitNet(value);
+  wire[`${side}_address`] = address;
+  if (netbits !== undefined && type !== 'address') wire[`${side}_netbits`] = netbits;
   return wire;
 }
 
@@ -887,6 +904,9 @@ export async function deleteIpsecPhase1(id: number): Promise<ApiResponse<null>> 
 
 // --- IPsec Phase 2 API ---
 
+/** What the API assumes for a phase 2 without a rekey time (its default lifetime is 3600). */
+const PHASE2_REKEY_TIME = 3240;
+
 export async function fetchIpsecPhase2s(): Promise<ApiResponse<IpsecPhase2[]>> {
   const response = await get<ApiResponse<Raw[]>>('/vpn/ipsec/phase2s');
   return { ...response, data: (response.data ?? []).map(normalizeIpsecPhase2) };
@@ -900,14 +920,29 @@ export async function fetchIpsecPhase2(id: number): Promise<ApiResponse<IpsecPha
 export async function createIpsecPhase2(
   input: IpsecPhase2CreateInput,
 ): Promise<ApiResponse<IpsecPhase2>> {
-  return post<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', toWireIpsecPhase2(input));
+  return post<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', fitTimers(toWireIpsecPhase2(input), PHASE2_REKEY_TIME));
 }
 
 export async function updateIpsecPhase2(
-  id: number,
+  phase2: IpsecPhase2,
   input: IpsecPhase2UpdateInput,
 ): Promise<ApiResponse<IpsecPhase2>> {
-  return patch<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', { id, ...toWireIpsecPhase2(input) });
+  const before = toWireIpsecPhase2(phase2);
+  // The stock GUI stores no hash next to a GCM cipher, but the API refuses to save without one.
+  if (phase2.hash_options?.length === 0) delete before.hash_algorithm_option;
+  const changes = changedFields(before, toWireIpsecPhase2(input));
+  // The form edits the first algorithm of each list; the others stay.
+  if (changes.encryption_algorithm_option) {
+    const [first] = changes.encryption_algorithm_option as Raw[];
+    changes.encryption_algorithm_option = [first, ...(phase2.encryption_options ?? []).slice(1).filter((o) => o.name !== first.name)];
+  }
+  if (changes.hash_algorithm_option) {
+    const [first] = changes.hash_algorithm_option as string[];
+    changes.hash_algorithm_option = [first, ...(phase2.hash_options ?? []).slice(1).filter((h) => h !== first)];
+  }
+  // The API checks the stored timers on every save, also when the lifetime stays as it is.
+  fitTimers(changes, phase2.rekey_time ?? PHASE2_REKEY_TIME, 0, input.lifetime ?? phase2.lifetime ?? 3600);
+  return patch<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', { id: phase2.uniqid, ...changes });
 }
 
 export async function deleteIpsecPhase2(id: number): Promise<ApiResponse<null>> {

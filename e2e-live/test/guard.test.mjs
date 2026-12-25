@@ -15,6 +15,12 @@ const LISTS = {
   '/routing/static_routes': [{ id: 0, network: '10.0.0.0/8', gateway: 'WAN_GW', descr: 'office' }, { id: 1, network: '198.51.100.0/24', gateway: 'uitest_gw', descr: 'uitest_route', disabled: true }],
   '/users': [{ id: 0, name: 'admin' }, { id: 1, name: 'uitest_user' }],
   '/vpn/wireguard/tunnels': [{ id: 0, name: 'tun_wg0', descr: 'Office' }, { id: 1, name: 'tun_wg1', descr: 'uitest_wg', enabled: false }],
+  '/vpn/ipsec/phase1s': [
+    { id: 0, ikeid: 1, descr: 'branch office', disabled: true },
+    { id: 1, ikeid: 2, descr: 'uitest_ipsec', disabled: true },
+    { id: 2, ikeid: 3, descr: 'uitest_enabled', disabled: false },
+  ],
+  '/vpn/ipsec/phase2s': [{ id: 0, ikeid: 1, descr: 'office LAN', disabled: false }, { id: 1, ikeid: 2, descr: 'uitest_phase2', disabled: true }],
   '/services/dhcp_server/static_mappings': [{ id: 0, parent_id: 'lan', descr: 'printer' }, { id: 0, parent_id: 'opt1', descr: 'uitest_mapping' }],
   '/system/certificates': [{ id: 0, refid: 'aaa', descr: 'webConfigurator' }, { id: 1, refid: 'bbb', descr: 'uitest_cert' }],
 };
@@ -120,6 +126,20 @@ test('gateways and static routes stay disabled and inside the documentation netw
   await refused('DELETE', '/routing/static_route', {}, { id: 0 });
   await allowed('PATCH', '/routing/static_route', {}, { id: 1, descr: 'uitest_route edited' });
   await allowed('POST', '/routing/apply');
+});
+
+test('an IPsec phase 2 stays disabled and under a disabled test phase 1', async () => {
+  const phase2 = { descr: 'uitest_phase2', ikeid: 2, disabled: true };
+  await allowed('POST', '/vpn/ipsec/phase2', {}, phase2);
+  await refused('POST', '/vpn/ipsec/phase2', {}, { ...phase2, disabled: false });
+  await refused('POST', '/vpn/ipsec/phase2', {}, { ...phase2, ikeid: 1 });
+  await refused('POST', '/vpn/ipsec/phase2', {}, { ...phase2, ikeid: 3 });
+  await refused('POST', '/vpn/ipsec/phase2', {}, { ...phase2, ikeid: 9 });
+  await allowed('PATCH', '/vpn/ipsec/phase2', {}, { id: 1, lifetime: 1800 });
+  await refused('PATCH', '/vpn/ipsec/phase2', {}, { id: 1, ikeid: 1 });
+  await refused('PATCH', '/vpn/ipsec/phase2', {}, { id: 0, lifetime: 1800 });
+  await allowed('DELETE', '/vpn/ipsec/phase2', { id: 1 });
+  await refused('DELETE', '/vpn/ipsec/phase2', { id: 0 });
 });
 
 test('a read-only run lets nothing but reads through', async () => {

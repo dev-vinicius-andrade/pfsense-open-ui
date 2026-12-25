@@ -36,12 +36,16 @@ import {
   deleteIpsecPhase2,
   vpnQueryKeys,
   type IpsecPhase1,
+  type IpsecPhase2,
   type IpsecSaStatus,
 } from '@/api/modules/vpn';
 import { IpsecPhase1Form, type IpsecPhase1FormData } from './IpsecPhase1Form';
+import { IpsecPhase2Form, type IpsecPhase2FormData } from './IpsecPhase2Form';
 import {
   createIpsecPhase1,
+  createIpsecPhase2,
   updateIpsecPhase1,
+  updateIpsecPhase2,
 } from '@/api/modules/vpn';
 
 interface IpsecTabProps {
@@ -60,6 +64,8 @@ export function IpsecTab({ config }: IpsecTabProps) {
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingPhase1, setEditingPhase1] = useState<IpsecPhase1 | null>(null);
+  const [phase2DialogOpen, setPhase2DialogOpen] = useState(false);
+  const [editingPhase2, setEditingPhase2] = useState<IpsecPhase2 | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ type: 'phase1' | 'phase2'; id: number; label: string } | null>(null);
 
   const { data: phase1sData, isLoading: phase1sLoading, isError: phase1sError, refetch: refetchPhase1s } = useQuery({
@@ -124,7 +130,22 @@ export function IpsecTab({ config }: IpsecTabProps) {
     },
   });
 
+  const onPhase2Saved = () => {
+    void queryClient.invalidateQueries({ queryKey: vpnQueryKeys.ipsecPhase2s });
+    setHasPendingChanges(true);
+    setPhase2DialogOpen(false);
+    setEditingPhase2(null);
+  };
+
+  const createPhase2Mutation = useMutation({ mutationFn: createIpsecPhase2, onSuccess: onPhase2Saved });
+
+  const updatePhase2Mutation = useMutation({
+    mutationFn: ({ phase2, input }: { phase2: IpsecPhase2; input: IpsecPhase2FormData }) => updateIpsecPhase2(phase2, input),
+    onSuccess: onPhase2Saved,
+  });
+
   useResetMutationsOnOpen(dialogOpen, createPhase1Mutation, updatePhase1Mutation);
+  useResetMutationsOnOpen(phase2DialogOpen, createPhase2Mutation, updatePhase2Mutation);
 
   const applyChanges = useApplyChanges({
     endpoint: '/vpn/ipsec/apply',
@@ -151,6 +172,11 @@ export function IpsecTab({ config }: IpsecTabProps) {
     } else {
       createPhase1Mutation.mutate(apiInput);
     }
+  };
+
+  const handlePhase2Submit = (input: IpsecPhase2FormData) => {
+    if (editingPhase2) updatePhase2Mutation.mutate({ phase2: editingPhase2, input });
+    else createPhase2Mutation.mutate(input);
   };
 
   const isLoading = phase1sLoading || phase2sLoading;
@@ -256,7 +282,18 @@ export function IpsecTab({ config }: IpsecTabProps) {
 
       {/* Phase 2 Section */}
       {showPhase2 && (
-        <Typography variant="h6" sx={{ mb: 2 }}>IPsec Phase 2</Typography>
+      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
+        <Typography variant="h6">IPsec Phase 2</Typography>
+        <Button
+          variant="contained"
+          startIcon={<AddIcon />}
+          disabled={phase1s.length === 0}
+          onClick={() => { setEditingPhase2(null); setPhase2DialogOpen(true); }}
+          size="small"
+        >
+          Add Phase 2
+        </Button>
+      </Box>
       )}
 
       {showPhase2 && !isLoading && !phase1sError && phase2s.length === 0 && (
@@ -297,8 +334,13 @@ export function IpsecTab({ config }: IpsecTabProps) {
                     <TableCell>{parentPhase1?.description ?? p2.ikeid}</TableCell>
                     <TableCell>{p2.mode}</TableCell>
                     <TableCell>{p2.protocol.toUpperCase()}</TableCell>
-                    <TableCell>{p2.encryption_algorithm.toUpperCase()}</TableCell>
+                    <TableCell>{p2.protocol === 'ah' ? '-' : p2.encryption_algorithm.toUpperCase()}</TableCell>
                     <TableCell align="right">
+                      <Tooltip title="Edit">
+                        <IconButton size="small" onClick={() => { setEditingPhase2(p2); setPhase2DialogOpen(true); }}>
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                       <Tooltip title="Delete">
                         <IconButton size="small" color="error" onClick={() => setDeleteTarget({ type: 'phase2', id: p2.uniqid, label: p2.description || `Phase 2 ${p2.uniqid}` })}>
                           <DeleteIcon fontSize="small" />
@@ -341,6 +383,20 @@ export function IpsecTab({ config }: IpsecTabProps) {
             onSubmit={handleFormSubmit}
             onCancel={() => setDialogOpen(false)}
             isSubmitting={createPhase1Mutation.isPending || updatePhase1Mutation.isPending}
+          />
+        </Box>
+      </Dialog>
+
+      <Dialog open={phase2DialogOpen} onClose={() => setPhase2DialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>{editingPhase2 ? 'Edit IPsec Phase 2' : 'Create IPsec Phase 2'}</DialogTitle>
+        <Box sx={{ px: 3, pb: 3 }}>
+          <MutationErrorAlert error={createPhase2Mutation.error ?? updatePhase2Mutation.error} sx={{ mb: 2 }} />
+          <IpsecPhase2Form
+            phase1s={phase1s}
+            initialData={editingPhase2}
+            onSubmit={handlePhase2Submit}
+            onCancel={() => setPhase2DialogOpen(false)}
+            isSubmitting={createPhase2Mutation.isPending || updatePhase2Mutation.isPending}
           />
         </Box>
       </Dialog>
