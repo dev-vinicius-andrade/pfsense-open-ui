@@ -17,10 +17,12 @@ import {
   TextField,
   Tooltip,
   Typography,
+  Alert,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
+import { fetchPackages, systemQueryKeys } from '@/api/modules/system';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import {
@@ -203,6 +205,11 @@ export function CronJobsTab({ config }: CronJobsTabProps = {}) {
     },
   });
 
+  // The REST API lists cron jobs without the Cron package but refuses every change. A real box always
+  // lists at least the REST API package, so an empty list says nothing.
+  const { data: packages } = useQuery({ queryKey: systemQueryKeys.packages, queryFn: fetchPackages });
+  const cronMissing = !!packages?.data?.length && !packages.data.some((p) => /cron/i.test(p.name));
+
   // --- Handlers ---
 
   const handleFormSubmit = useCallback(
@@ -250,6 +257,7 @@ export function CronJobsTab({ config }: CronJobsTabProps = {}) {
           <Button
             variant="contained"
             startIcon={<AddIcon />}
+            disabled={cronMissing}
             onClick={() => {
               setEditingJob(null);
               setDialogOpen(true);
@@ -258,6 +266,13 @@ export function CronJobsTab({ config }: CronJobsTabProps = {}) {
             Add Cron Job
           </Button>
         </Box>
+
+        {cronMissing && (
+          <Alert severity="warning" sx={{ mb: 2 }}>
+            The Cron package is not installed, so pfSense refuses changes to cron jobs. Install it under System,
+            Package Manager in the pfSense web interface.
+          </Alert>
+        )}
 
         {cronJobs.length === 0 ? (
           <EmptyState message="No cron jobs configured." />

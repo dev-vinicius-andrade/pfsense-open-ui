@@ -18,6 +18,7 @@ import {
   TextField,
   Alert,
 } from '@mui/material';
+import { InterfaceSelector } from '@/components/shared/InterfaceSelector';
 import {
   createOneToOneNatMapping,
   updateOneToOneNatMapping,
@@ -44,7 +45,6 @@ interface OneToOneNatFormDialogProps {
   onSaved: () => void;
 }
 
-const INTERFACES = ['wan', 'lan', 'opt1', 'opt2', 'opt3'] as const;
 
 export function OneToOneNatFormDialog({
   open,
@@ -172,17 +172,12 @@ export function OneToOneNatFormDialog({
             name="interface"
             control={form.control}
             render={({ field, fieldState }) => (
-              <FormControl fullWidth error={!!fieldState.error}>
-                <InputLabel>Interface</InputLabel>
-                <Select {...field} label="Interface">
-                  {INTERFACES.map((iface) => (
-                    <MenuItem key={iface} value={iface}>
-                      {iface.toUpperCase()}
-                    </MenuItem>
-                  ))}
-                </Select>
-                {fieldState.error && <FormHelperText>{fieldState.error.message}</FormHelperText>}
-              </FormControl>
+              <InterfaceSelector
+                value={field.value}
+                onChange={field.onChange}
+                error={!!fieldState.error}
+                helperText={fieldState.error?.message}
+              />
             )}
           />
 

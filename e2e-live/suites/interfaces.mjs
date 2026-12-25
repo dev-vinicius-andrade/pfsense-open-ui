@@ -71,6 +71,8 @@ export async function run(t) {
     add: 'Add Virtual IP',
     save: ['Create', 'Save'],
     apply: true,
+    // pfSense takes a virtual IP down as it deletes it; nothing is left to apply.
+    applyOnDelete: false,
     fill: async (dialog) => {
       await ui.choose(dialog, 'Type', /other/i);
       await ui.fill(dialog, 'Address', '192.0.2.50');

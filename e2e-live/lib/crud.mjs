@@ -18,6 +18,7 @@
  * @param {object} spec.changed  expected in config.xml after editing it
  * @param {string} spec.deleteButton
  * @param {boolean} [spec.apply]  the page asks to apply the change afterwards
+ * @param {boolean} [spec.applyOnDelete]  false when a delete takes effect by itself
  * @param {string[]} [spec.needs]
  * @param {[string, string, string][]} [spec.numbers]  number fields to change one by one, each as its
  *   own test: label, new value, tag in config.xml
@@ -70,7 +71,7 @@ export async function crud(t, spec) {
     await ui.confirmDelete();
     const gone = await t.notInConfig(spec.entity);
     await t.hidden(ui.row(spec.scope(), spec.mark), 'the deleted entry');
-    return `${gone}${await applied()}`;
+    return `${gone}${(spec.applyOnDelete === false ? '' : await applied())}`;
   });
 }
 

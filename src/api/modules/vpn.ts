@@ -220,6 +220,8 @@ export interface IpsecPhase1 {
   /** The whole proposal list as stored; the three fields above are its first entry. */
   encryption: Raw[];
   lifetime: number;
+  rekey_time?: number;
+  reauth_time?: number;
   pre_shared_key?: string;
   certref?: string;
   caref?: string;
@@ -356,6 +358,8 @@ export function normalizeIpsecPhase1(raw: Raw): IpsecPhase1 {
     dhgroup: String(enc?.dhgroup ?? '14') as IpsecDhGroup,
     encryption,
     lifetime: Number(raw.lifetime ?? 28800),
+    rekey_time: raw.rekey_time != null ? Number(raw.rekey_time) : undefined,
+    reauth_time: raw.reauth_time != null ? Number(raw.reauth_time) : undefined,
     certref: optStr(raw.certref),
     caref: optStr(raw.caref),
     description: String(raw.descr ?? ''),
@@ -364,6 +368,21 @@ export function normalizeIpsecPhase1(raw: Raw): IpsecPhase1 {
     nattport: raw.nattport != null ? Number(raw.nattport) : undefined,
     nat_traversal: raw.nat_traversal === 'on' || raw.nat_traversal === 'force',
   };
+}
+
+/**
+ * pfSense refuses a lifetime that is not longer than the rekey and reauthentication times, which the
+ * form does not show. Pull them down with it, in the proportions of the API's defaults.
+ */
+function fitTimers(wire: Raw, rekeyTime = 25920, reauthTime = 0): Raw {
+  const lifetime = Number(wire.lifetime);
+  if (!lifetime) return wire;
+  if (rekeyTime >= lifetime) {
+    wire.rekey_time = Math.floor(lifetime * 0.9);
+    wire.rand_time = Math.floor(lifetime * 0.1);
+  }
+  if (reauthTime >= lifetime) wire.reauth_time = Math.floor(lifetime * 0.9);
+  return wire;
 }
 
 export function toWireIpsecPhase1(input: Partial<IpsecPhase1CreateInput>): Raw {
@@ -843,11 +862,11 @@ export async function fetchIpsecPhase1(id: number): Promise<ApiResponse<IpsecPha
 export async function createIpsecPhase1(
   input: IpsecPhase1CreateInput,
 ): Promise<ApiResponse<IpsecPhase1>> {
-  return post<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', {
+  return post<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', fitTimers({
     myid_type: 'myaddress',
     peerid_type: 'peeraddress',
     ...toWireIpsecPhase1(input),
-  });
+  }));
 }
 
 export async function updateIpsecPhase1(
@@ -858,6 +877,7 @@ export async function updateIpsecPhase1(
   if (changes.encryption) {
     changes.encryption = replaceFirstProposal(phase1.encryption, (changes.encryption as Raw[])[0]);
   }
+  fitTimers(changes, phase1.rekey_time, phase1.reauth_time);
   return patch<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', { id: phase1.id, ...changes });
 }
 

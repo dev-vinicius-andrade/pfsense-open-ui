@@ -86,6 +86,9 @@ export async function run(t) {
         if ([404, 424].includes(error.status)) t.skip('the Cron package is not installed on this box');
         throw error;
       });
+      // Without the package the list can still answer (empty); only writing is refused.
+      const packages = await t.session.list('/system/packages');
+      if (!packages.some((p) => /cron/i.test(p.name ?? ''))) t.skip('the Cron package is not installed on this box');
       await open();
     },
     scope: () => ui.panel('cron-jobs'),
