@@ -1,4 +1,6 @@
 import { crud } from '../lib/crud.mjs';
+import { sparePorts } from '../lib/entities.mjs';
+import { escape } from '../lib/ui.mjs';
 
 export const id = 'interfaces';
 export const title = 'Interfaces';
@@ -97,18 +99,114 @@ export async function run(t) {
     return 'never saved: a wrong address would cut the box off';
   });
 
-  for (const [name, route] of [['LAGG', '/interfaces/lagg'], ['GRE tunnel', '/interfaces/gre'], ['interface group', '/interfaces/groups']]) {
-    await t.step(`create ${name}`, {}, async () => {
-      await ui.open(route);
-      const add = ui.main().getByRole('button', { name: /^(add|create|new)\b/i });
-      if ((await add.count()) > 0 && (await add.first().isEnabled())) {
-        await add.first().click();
-        await t.page.waitForTimeout(500);
-        if ((await t.page.getByRole('dialog').getByRole('textbox').count()) > 0) {
-          throw new Error('The UI can do this now; write a test for it');
-        }
-      }
-      t.gap('the UI lists these but cannot create or edit them yet');
-    });
+  await lagg(t);
+  await greTunnel(t, assigned.filter((i) => spare.includes(i.id)));
+  await interfaceGroup(t, spare[0]);
+}
+
+/** WAN's port in a LAGG cuts the box off, so this needs a port that carries nothing at all. */
+async function lagg(t) {
+  const { ui } = t;
+  const [port] = await sparePorts((path) => t.session.list(path)).catch(() => []);
+  if (!port) {
+    await t.step('create, edit and delete a LAGG', {}, () =>
+      t.skip('the box has no port that is certainly free, and a port with an interface or a VLAN on it may not go into a LAGG'),
+    );
+    return;
   }
+  await crud(t, {
+    open: () => ui.open('/interfaces/lagg'),
+    scope: () => ui.main(),
+    name: 'LAGG',
+    entity: 'lagg',
+    mark: 'uitest_lagg',
+    add: 'Add LAGG',
+    save: ['Create', 'Save'],
+    fill: async (dialog) => {
+      await pickMember(t, dialog, 'Member Ports', new RegExp(`^${escape(port)}\\b`));
+      await ui.choose(dialog, 'Protocol', /^none/i);
+      await ui.fill(dialog, 'Description', 'uitest_lagg');
+      return `with the free port ${port} and no traffic, not assigned to an interface`;
+    },
+    stored: { descr: 'uitest_lagg', members: port, proto: 'none', laggif: (name) => /^lagg\d+$/.test(name) },
+    editButton: /edit/i,
+    change: (dialog) => ui.fill(dialog, 'Description', 'uitest_lagg edited'),
+    changed: { descr: 'uitest_lagg edited', members: port, proto: 'none' },
+    deleteButton: /delete/i,
+  });
+}
+
+/** pfSense switches the parent on and sends from its address when it makes the tunnel, so WAN is not used for this. */
+async function greTunnel(t, spare) {
+  const { ui } = t;
+  const status = await t.session.list('/status/interfaces').catch(() => []);
+  const parent = spare.find((i) => status.some((s) => s.name === i.id && s.ipaddr));
+  if (!parent) {
+    await t.step('create, edit and delete a GRE tunnel', {}, () =>
+      t.skip('a tunnel starts at an interface with an address, and the box has none besides WAN, LAN or the interface this test uses'),
+    );
+    return;
+  }
+  await crud(t, {
+    open: () => ui.open('/interfaces/gre'),
+    scope: () => ui.main(),
+    name: 'GRE tunnel',
+    entity: 'greTunnel',
+    mark: 'uitest_gre',
+    add: 'Add GRE Tunnel',
+    save: ['Create', 'Save'],
+    fill: async (dialog) => {
+      await ui.choose(dialog, 'Parent Interface', new RegExp(`\\(${escape(parent.if)}\\)`));
+      await ui.fill(dialog, 'Remote Address', '192.0.2.90');
+      await ui.fill(dialog, 'Description', 'uitest_gre');
+      await ui.fill(dialog, 'Local IPv4 Tunnel Address', '198.51.100.1');
+      await ui.fill(dialog, 'Remote IPv4 Tunnel Address', '198.51.100.2');
+      await ui.fill(dialog, 'IPv4 Prefix Length', '30');
+      return `on ${parent.id}, to an address that does not exist`;
+    },
+    stored: {
+      descr: 'uitest_gre', if: parent.id, greif: (name) => /^gre\d+$/.test(name), 'remote-addr': '192.0.2.90',
+      'tunnel-local-addr': '198.51.100.1', 'tunnel-remote-addr': '198.51.100.2', 'tunnel-remote-net': '30', link1: undefined,
+    },
+    editButton: /edit/i,
+    change: async (dialog) => {
+      await ui.fill(dialog, 'Remote IPv4 Tunnel Address', '198.51.100.3');
+      await ui.fill(dialog, 'Description', 'uitest_gre edited');
+    },
+    changed: { descr: 'uitest_gre edited', 'tunnel-remote-addr': '198.51.100.3', 'remote-addr': '192.0.2.90' },
+    deleteButton: /delete/i,
+  });
+}
+
+/** A group without members is only a name, so this also runs on a box that has nothing but WAN. */
+function interfaceGroup(t, spare) {
+  const { ui } = t;
+  return crud(t, {
+    open: () => ui.open('/interfaces/groups'),
+    scope: () => ui.main(),
+    name: 'interface group',
+    entity: 'interfaceGroup',
+    mark: 'uitest_ifgroup',
+    add: 'Add Group',
+    save: ['Create', 'Save'],
+    fill: async (dialog) => {
+      await ui.fill(dialog, 'Name', 'uitest_ifgroup');
+      await ui.fill(dialog, 'Description', 'made by the live test');
+      return 'without members, so no interface is touched';
+    },
+    stored: { ifname: 'uitest_ifgroup', descr: 'made by the live test', members: (members) => !members },
+    editButton: /edit/i,
+    change: async (dialog) => {
+      if (spare) await pickMember(t, dialog, 'Member Interfaces', new RegExp(`\\(${escape(spare)}\\)$`));
+      await ui.fill(dialog, 'Description', 'edited by the live test');
+    },
+    changed: { ifname: 'uitest_ifgroup', descr: 'edited by the live test', members: (members) => (members ?? '') === (spare ?? '') },
+    deleteButton: /delete/i,
+  });
+}
+
+async function pickMember(t, dialog, label, option) {
+  await t.ui.control(dialog, label).locator('input').first().click();
+  await t.page.getByRole('option', { name: option }).first().click();
+  await t.page.keyboard.press('Tab');
 }

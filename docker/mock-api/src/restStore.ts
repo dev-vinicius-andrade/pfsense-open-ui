@@ -65,7 +65,7 @@ interface Collection {
    * the stored row on update (null on create); `rowsOf` gives the rows of any list. May normalise `row`.
    */
   validate?: (row: Row, current: Row | null, rowsOf: (manyPath: string) => Row[]) => string | null;
-  /** Reason why a row cannot be deleted (409). */
+  /** Reason why a row cannot be deleted (409), or throws another failure. */
   inUse?: (row: Row, rowsOf: (manyPath: string) => Row[]) => string | null;
   /** Apply endpoint that has to be called before a change is live. */
   applyPath?: string;
@@ -282,6 +282,105 @@ function validateStaticRoute(row: Row, rowsOf: RowsOf, isAlias: (name: string) =
     : null;
 }
 
+// --- Rules of the LAGG, GRE and interface group models ---
+
+/** Everything an interface can be assigned to. The rows are the physical ports; read-only for the API's clients. */
+const DEVICES = '/interface/available_interfaces';
+
+function devices(rowsOf: RowsOf): Row[] {
+  const made = [...rowsOf('/interface/laggs').map((l) => l.laggif), ...rowsOf('/interface/gres').map((g) => g.greif)];
+  return [...rowsOf(DEVICES), ...made.map((name) => ({ id: name, if: name, mac: null, dmesg: null }))].map((device) => ({
+    ...device,
+    in_use_by: rowsOf('/interfaces').find((i) => i.if === device.if)?.id ?? null,
+  }));
+}
+
+/** VLANs are kept outside this store, so any tag on a known device counts as one. */
+const deviceExists = (name: string, rowsOf: RowsOf) => {
+  const known = [...devices(rowsOf), ...rowsOf('/interfaces')].map((row) => row.if);
+  return known.includes(name) || (/\.\d+$/.test(name) && known.includes(name.replace(/\.\d+$/, '')));
+};
+
+/** The name FreeBSD gives the next cloned interface. */
+const nextDevice = (prefix: string, taken: unknown[]) => {
+  let unit = 0;
+  while (taken.includes(`${prefix}${unit}`)) unit += 1;
+  return `${prefix}${unit}`;
+};
+
+const notUnique = (name: string, other: Row) => `Field '${name}' must be unique. Value is in use by object with ID '${String(other.id)}'.`;
+
+const unknownInterface = (field: string, names: string[], rowsOf: RowsOf): string | null => {
+  const ids = rowsOf('/interfaces').map((i) => i.id);
+  return names.every((name) => ids.includes(name)) ? null : `Field \`${field}\` must be one of [${ids.join(', ')}]`;
+};
+
+/** The API lets a port in that is already assigned, or in another LAGG; so does this. */
+function validateLagg(row: Row, rowsOf: RowsOf): string | null {
+  const members = row.members as string[];
+  if (members.length === 0) return 'Field `members` must have at least `1` entries.';
+  if (members.includes('')) return 'Field `members` cannot be empty.';
+  const missing = members.find((member) => !deviceExists(member, rowsOf));
+  if (missing) return `Member interface \`${missing}\` does not exist or is invalid.`;
+  return row.proto === 'failover' && row.failovermaster !== 'auto' && !members.includes(String(row.failovermaster))
+    ? `Failover master interface \`${String(row.failovermaster)}\` is not a member of the LAGG.`
+    : null;
+}
+
+function validateGre(row: Row, current: Row | null, rowsOf: RowsOf): string | null {
+  const unknown = unknownInterface('if', [String(row.if)], rowsOf);
+  if (unknown) return unknown;
+  for (const name of ['tunnel_remote_addr', 'tunnel_remote_addr6']) {
+    const other = row[name] === null ? undefined : sameAs(row, current, rowsOf('/interface/gres'), [name]);
+    if (other) return notUnique(name, other);
+  }
+  return row.tunnel_local_addr === null && row.tunnel_local_addr6 === null
+    ? 'GRE tunnel must have a `tunnel_local_addr` and/or `tunnel_local_addr6`.'
+    : null;
+}
+
+/** pfSense's reserved words that are valid names otherwise (`$pf_reserved_keywords`, `$reserved_table_names`). */
+const RESERVED_NAMES = new Set(
+  `all altq anchor antispoof any bandwidth binat bitmask block buckets cbq code codelq crop debug dnpipe dnqueue drop ether fairq
+  fastroute file fingerprints flags floating flush for fragment from global group hfsc hogs hostid in include inet inet6 interval
+  keep keepcounters l3 label limit linkshare load log loginterface match max modulate nat no on optimization os out overload pass
+  port prio priority priq probability proto qlimit queue quick random rdr realtime reassemble return ridentifier route rtable rule
+  scrub set skip sloppy state synproxy syncookies table tag tagged target tbrsize timeout to tos ttl upperlimit user arrow codel
+  error filename fragcrop fragdrop IPsec L2TP OpenVPN pppoe pptp bogons bogonsv6 sshguard snort2c virusprot vpn_networks
+  negate_networks tonatsubnets`.split(/\s+/),
+);
+
+/** Checked on every write, also when the name was not sent. */
+function validateInterfaceGroup(row: Row, current: Row | null, rowsOf: RowsOf): string | null {
+  const name = String(row.ifname);
+  const other = sameAs(row, current, rowsOf('/interface/groups'), ['ifname']);
+  if (other) return notUnique('ifname', other);
+  // pfSense reserves the names of all interfaces and groups in capitals, the group's own included: a group whose
+  // name is all capitals can be created, but every later change of it is refused.
+  const taken = [...rowsOf('/interfaces').map((i) => i.id), ...rowsOf('/interface/groups').map((g) => g.ifname)].map((n) => String(n).toUpperCase());
+  if (RESERVED_NAMES.has(name) || taken.some((n) => name === n || name === `${n}__NETWORK`)) {
+    return `Field 'ifname' cannot be '${name}' because it is a name reserved by the system.`;
+  }
+  if (rowsOf('/interfaces').some((i) => i.id === name)) return `Field 'ifname' cannot be '${name}' because it is in use by an existing interface.`;
+  return unknownInterface('members', row.members as string[], rowsOf);
+}
+
+/** A device that is assigned to an interface stays. */
+const assignedDevice = (message: (id: string) => string, name: string) => (row: Row, rowsOf: RowsOf) => {
+  const user = rowsOf('/interfaces').find((i) => i.if === row[name]);
+  return user ? message(String(user.id)) : null;
+};
+
+function interfaceInUse(row: Row, rowsOf: RowsOf): null {
+  if (row.id === 'wan') throw new ApiFailure(400, 'Interface `wan` cannot be deleted.');
+  const refuse = (user: string) => {
+    throw new ApiFailure(400, `Interface \`${String(row.id)}\` cannot be deleted because it is in use by an ${user}.`);
+  };
+  if (rowsOf('/interface/groups').some((g) => (g.members as unknown[]).includes(row.id))) refuse('interface group');
+  if (rowsOf('/interface/gres').some((g) => g.if === row.id)) refuse('GRE tunnel');
+  return null;
+}
+
 const FILTER_PROTOCOLS = ['tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf', 'carp', 'pfsync'] as const;
 const FORWARD_PROTOCOLS = ['any', 'tcp', 'udp', 'tcp/udp', 'icmp', 'esp', 'ah', 'gre', 'ipv6', 'igmp', 'pim', 'ospf'] as const;
 const hasPorts = (r: Row) => ['tcp', 'udp', 'tcp/udp'].includes(String(r.protocol));
@@ -394,6 +493,11 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
   const phase2Net = (interfaces: boolean) => (v: string) =>
     isKeywordNet(v) || (interfaces && isInterface(v)) ? null : `value \`${v}\` is invalid`;
   const phase2Bits = (when: (r: Row) => boolean): Field => ({ kind: 'number', required: true, when });
+
+  const ipOf = (...families: Family[]) => (v: string) => {
+    const family = familyOf(v);
+    return family && families.includes(family) ? null : `must be a valid ${FAMILY_NAME[families[0]]} address, received \`${v}\``;
+  };
 
   /** A field that names an object of another list, which has to exist. */
   const reference = (many: string, field: string, model: string) => (v: string) => {
@@ -662,6 +766,59 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
         gateway_6rd: needed({ when: (r) => r.typev6 === '6rd' }),
         prefix_6rd_v4plen: num(0, { when: (r) => r.typev6 === '6rd' }),
       },
+      inUse: interfaceInUse,
+    },
+    {
+      // Never written: `run` answers for it before it looks for a collection.
+      one: '', many: DEVICES, rows: [], key: 'string',
+      fields: { if: str(), mac: optional(), dmesg: optional(), in_use_by: optional() },
+    },
+    {
+      // LAGGs, GRE tunnels and groups are live as soon as they are saved, so there is no apply endpoint.
+      one: '/interface/lagg', many: '/interface/laggs', rows: [],
+      fields: {
+        laggif: optional({ readOnly: true }),
+        descr: str(),
+        members: { kind: 'string[]', required: true },
+        proto: needed({ choices: ['lacp', 'failover', 'loadbalance', 'roundrobin', 'none'] }),
+        lacptimeout: { kind: 'string', init: 'slow', choices: ['slow', 'fast'], when: (r) => r.proto === 'lacp' },
+        lagghash: {
+          kind: 'string', init: 'l2,l3,l4', choices: ['l2', 'l3', 'l4', 'l2,l3', 'l2,l4', 'l3,l4', 'l2,l3,l4'],
+          when: (r) => r.proto === 'lacp' || r.proto === 'loadbalance',
+        },
+        failovermaster: { kind: 'string', init: 'auto', when: (r) => r.proto === 'failover' },
+      },
+      onCreate: (row, rows) => { row.laggif = nextDevice('lagg', rows.map((r) => r.laggif)); },
+      validate: (row, _current, rowsOf) => validateLagg(row, rowsOf),
+      inUse: assignedDevice((id) => `Cannot delete LAGG interface because it is in use by interface with ID \`${id}\`.`, 'laggif'),
+    },
+    {
+      one: '/interface/gre', many: '/interface/gres', rows: [],
+      fields: {
+        if: needed(),
+        greif: optional({ readOnly: true }),
+        descr: str(),
+        add_static_route: bool(),
+        remote_addr: needed({ check: ipOf('inet', 'inet6') }),
+        tunnel_local_addr: optional({ check: ipOf('inet') }),
+        tunnel_remote_addr: needed({ when: (r) => r.tunnel_local_addr !== null, check: ipOf('inet') }),
+        tunnel_remote_net: num(32, { min: 1, max: 32, when: (r) => r.tunnel_local_addr !== null }),
+        tunnel_local_addr6: optional({ check: ipOf('inet6') }),
+        tunnel_remote_addr6: needed({ when: (r) => r.tunnel_local_addr6 !== null, check: ipOf('inet6') }),
+        tunnel_remote_net6: num(128, { min: 1, max: 128, when: (r) => r.tunnel_local_addr6 !== null }),
+      },
+      onCreate: (row, rows) => { row.greif = nextDevice('gre', rows.map((r) => r.greif)); },
+      validate: validateGre,
+      inUse: assignedDevice(() => 'Cannot delete GRE interface while it is in use.', 'greif'),
+    },
+    {
+      one: '/interface/group', many: '/interface/groups', rows: [],
+      fields: {
+        ifname: needed({ fixed: true, check: (v) => (v.length > 15 ? 'must be 15 characters or less' : filterNameCheck(v)) }),
+        members: list(),
+        descr: str(),
+      },
+      validate: validateInterfaceGroup,
     },
     {
       one: '/routing/gateway', many: '/routing/gateways', rows: [], applyPath: '/routing/apply',
@@ -866,8 +1023,6 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
         throw new ApiFailure(400, `Field \`${name}\` must be less than or equal to \`${field.max}\`.`);
       }
     }
-    // The whole object is checked again on a PATCH, also the values that were not sent.
-    if (!sent && value === '' && !field.empty) throw new ApiFailure(400, `Field \`${name}\` cannot be empty.`);
     row[name] = value ?? null;
   }
   for (const [name, field] of Object.entries(fields)) {
@@ -875,6 +1030,8 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
       row[name] = null;
       continue;
     }
+    // The whole object is checked again on a PATCH, also the values that were not sent.
+    if (row[name] === '' && !field.empty) throw new ApiFailure(400, `Field \`${name}\` cannot be empty.`);
     if (row[name] === null) {
       if (field.required) throw new ApiFailure(400, `Field \`${name}\` is required.`);
       if (!field.nullable) row[name] = field.init ?? null;
@@ -1001,6 +1158,8 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       if (method === 'POST') pending.delete(path);
       return { status: 200, data: { applied: !pending.has(path) } };
     }
+
+    if (path === DEVICES) return method === 'GET' ? { status: 200, data: devices(rowsOf) } : null;
 
     const settings = single[path];
     if (settings) {

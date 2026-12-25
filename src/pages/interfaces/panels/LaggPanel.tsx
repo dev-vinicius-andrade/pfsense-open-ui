@@ -7,16 +7,17 @@ import {
   Tooltip,
   Alert,
   Skeleton,
-  Snackbar,
   Chip,
   Paper,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import { DataTable } from '@/components/shared/DataTable';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { fetchLaggs, deleteLagg } from '@/api/modules/interfaces';
 import type { Lagg } from '@/api/modules/interfaces';
+import { LaggFormDialog } from '../dialogs/LaggFormDialog';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import type { PanelLayout } from '@/layout/types';
 import { LAGG_PANELS } from '../panels';
@@ -36,12 +37,14 @@ export function LaggPanel({ panelId, layout }: LaggPanelProps) {
     showDescription: (resolved.showDescription as boolean) ?? true,
     showMembers: (resolved.showMembers as boolean) ?? true,
     showProtocol: (resolved.showProtocol as boolean) ?? true,
+    showEditAction: (resolved.showEditAction as boolean) ?? true,
     showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
     showAddButton: (resolved.showAddButton as boolean) ?? true,
   };
   const queryClient = useQueryClient();
   const [deleteTarget, setDeleteTarget] = useState<Lagg | null>(null);
-  const [snackbarOpen, setSnackbarOpen] = useState(false);
+  // `undefined` = dialog closed, `null` = adding, a row = editing.
+  const [formTarget, setFormTarget] = useState<Lagg | null | undefined>(undefined);
 
   const { data: laggs, isLoading, error, refetch } = useQuery({
     queryKey: ['laggs'],
@@ -50,8 +53,10 @@ export function LaggPanel({ panelId, layout }: LaggPanelProps) {
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => deleteLagg(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['laggs'] });
+    onSuccess: async () => {
+      void queryClient.invalidateQueries({ queryKey: ['available-interfaces'] });
+      // Ids are positions: keep the list out of reach until it is reloaded.
+      await queryClient.invalidateQueries({ queryKey: ['laggs'] });
       setDeleteTarget(null);
     },
   });
@@ -75,7 +80,7 @@ export function LaggPanel({ panelId, layout }: LaggPanelProps) {
   }
 
   const allColumns = [
-    { key: 'id', header: 'ID' },
+    { key: 'laggif', header: 'Interface' },
     { key: 'descr', header: 'Description' },
     {
       key: 'members',
@@ -97,33 +102,40 @@ export function LaggPanel({ panelId, layout }: LaggPanelProps) {
       key: 'actions',
       header: 'Actions',
       render: (row: Lagg) => (
-        <Tooltip title="Delete">
-          <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        <Box sx={{ display: 'flex' }}>
+          {config.showEditAction && (
+            <Tooltip title="Edit">
+              <IconButton size="small" onClick={() => setFormTarget(row)}>
+                <EditIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {config.showDeleteAction && (
+            <Tooltip title="Delete">
+              <IconButton size="small" color="error" onClick={() => setDeleteTarget(row)}>
+                <DeleteIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+        </Box>
       ),
     },
   ];
 
   const hiddenColumns = new Set<string>();
-  if (!config.showId) hiddenColumns.add('id');
+  if (!config.showId) hiddenColumns.add('laggif');
   if (!config.showDescription) hiddenColumns.add('descr');
   if (!config.showMembers) hiddenColumns.add('members');
   if (!config.showProtocol) hiddenColumns.add('proto');
-  if (!config.showDeleteAction) hiddenColumns.add('actions');
+  if (!config.showDeleteAction && !config.showEditAction) hiddenColumns.add('actions');
   const columns = allColumns.filter((c) => !hiddenColumns.has(String(c.key)));
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
       {config.showAddButton && (
         <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={() => setSnackbarOpen(true)}
-          >
-            Create LAGG
+          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setFormTarget(null)}>
+            Add LAGG
           </Button>
         </Box>
       )}
@@ -134,25 +146,22 @@ export function LaggPanel({ panelId, layout }: LaggPanelProps) {
         emptyMessage="No LAGG interfaces configured."
       />
 
+      <LaggFormDialog
+        open={formTarget !== undefined}
+        initialValues={formTarget ?? null}
+        onClose={() => setFormTarget(undefined)}
+      />
+
       <ConfirmDialog
         open={deleteTarget !== null}
         title="Delete LAGG"
-        message={`Are you sure you want to delete LAGG ${deleteTarget?.id} (${deleteTarget?.members.join(', ')})?`}
+        message={`Are you sure you want to delete ${deleteTarget?.laggif} (${deleteTarget?.members.join(', ')})?`}
         confirmLabel="Delete"
         destructive
         onConfirm={() => {
-          if (deleteTarget) {
-            void deleteMutation.mutate(deleteTarget.id);
-          }
+          if (deleteTarget && !deleteMutation.isPending) deleteMutation.mutate(deleteTarget.id);
         }}
         onCancel={() => setDeleteTarget(null)}
-      />
-
-      <Snackbar
-        open={snackbarOpen}
-        autoHideDuration={3000}
-        onClose={() => setSnackbarOpen(false)}
-        message="LAGG creation coming soon"
       />
     </Box>
   );

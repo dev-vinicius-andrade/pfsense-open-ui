@@ -121,25 +121,12 @@ const ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/firewall/schedules': () => ok(schedules),
   'GET /api/v2/firewall/advanced_settings': () => ok(MOCK_FIREWALL_ADVANCED_SETTINGS),
   // Interfaces
-  'GET /api/v2/interface/available_interfaces': () => ok([]),
   'GET /api/v2/interface/vlans': () => ok([
     { id: '0', if: 'em1', tag: 10, pcp: 0, descr: 'Servers' },
     { id: '1', if: 'em1', tag: 20, pcp: 5, descr: 'VoIP' },
   ]),
   'GET /api/v2/interface/bridges': () => ok([
     { id: '0', members: ['em2', 'em3'], descr: 'DMZ + IoT bridge', stp: true },
-  ]),
-  'GET /api/v2/interface/laggs': () => ok([
-    { id: 'lagg0', members: ['em0', 'em1'], proto: 'lacp', descr: 'WAN LAGG', lacptimeout: 'fast' },
-    { id: 'lagg1', members: ['em2', 'em3'], proto: 'failover', descr: 'LAN Failover' },
-  ]),
-  'GET /api/v2/interface/gres': () => ok([
-    { id: 'gre0', localaddr: '192.168.1.1', remoteaddr: '10.0.0.1', address: '172.16.0.1', subnet: 30, descr: 'Site-to-Site GRE' },
-    { id: 'gre1', localaddr: '192.168.1.1', remoteaddr: '10.0.0.2', address: '172.16.0.5', subnet: 30, descr: 'Branch Office Tunnel' },
-  ]),
-  'GET /api/v2/interface/groups': () => ok([
-    { id: 'grp0', name: 'WANGROUP', members: ['wan', 'opt1'], descr: 'WAN Interfaces Group' },
-    { id: 'grp1', name: 'LANGROUP', members: ['lan', 'opt2'], descr: 'LAN Interfaces Group' },
   ]),
   // VPN
   // Real pfSense REST API v2 shapes (normalized by api/modules/vpn.ts); the private key is a throwaway sample.

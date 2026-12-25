@@ -38,10 +38,12 @@ export interface InterfaceConfig {
 }
 
 export interface AvailableInterface {
+  /** The device name (`em0`, `em0.10`, `lagg0`). */
   port: string;
-  descr: string;
-  macaddr: string;
-  media?: string;
+  /** Only physical ports have one. */
+  macaddr?: string;
+  /** The interface it is assigned to (`wan`). */
+  inUseBy?: string;
 }
 
 export interface Vlan {
@@ -67,31 +69,63 @@ export interface Bridge {
 
 export type BridgeInput = Omit<Bridge, 'id'>;
 
+// LAGGs, GRE tunnels and interface groups: field names and defaults are the ones of the package models
+// `InterfaceLAGG`, `InterfaceGRE` and `InterfaceGroup` (pfSense-pkg-RESTAPI 2.11.1). Every write is live at once.
+
 export type LaggProtocol = 'lacp' | 'failover' | 'loadbalance' | 'roundrobin' | 'none';
+export type LaggHash = 'l2' | 'l3' | 'l4' | 'l2,l3' | 'l2,l4' | 'l3,l4' | 'l2,l3,l4';
 
 export interface Lagg {
+  /** Position in the list; shifts when another one is deleted. */
   id: string;
+  /** The device (`lagg0`), named by the firewall. */
+  laggif: string;
+  /** Physical ports (`em4`), not interface ids. */
   members: string[];
   proto: LaggProtocol;
   descr?: string;
+  /** LACP only. */
   lacptimeout?: 'fast' | 'slow';
+  /** LACP and load balancing only. */
+  lagghash?: LaggHash;
+  /** Failover only: a member, or `auto`. */
+  failovermaster?: string;
 }
 
+export type LaggInput = Omit<Lagg, 'id' | 'laggif'>;
+
 export interface Gre {
+  /** Position in the list; shifts when another one is deleted. */
   id: string;
-  localaddr: string;
-  remoteaddr: string;
-  address?: string;
-  subnet?: number;
+  /** The device (`gre0`), named by the firewall. */
+  greif: string;
+  /** The interface whose address is the local end. */
+  if: string;
+  remote_addr: string;
+  /** Each address family is set together or not at all. */
+  tunnel_local_addr?: string;
+  tunnel_remote_addr?: string;
+  tunnel_remote_net?: number;
+  tunnel_local_addr6?: string;
+  tunnel_remote_addr6?: string;
+  tunnel_remote_net6?: number;
+  add_static_route: boolean;
   descr?: string;
 }
 
+export type GreInput = Omit<Gre, 'id' | 'greif'>;
+
 export interface InterfaceGroup {
+  /** Position in the list; shifts when another one is deleted. */
   id: string;
-  name: string;
+  /** Cannot be changed after creation. */
+  ifname: string;
+  /** Interface ids (`lan`). */
   members: string[];
   descr?: string;
 }
+
+export type InterfaceGroupInput = Omit<InterfaceGroup, 'id'>;
 
 // --- Interfaces ---
 
@@ -229,8 +263,12 @@ export async function deleteInterface(id: string): Promise<void> {
 // --- Available Interfaces ---
 
 export async function fetchAvailableInterfaces(): Promise<AvailableInterface[]> {
-  const response = await get<ApiResponse<AvailableInterface[]>>('/interface/available_interfaces');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/interface/available_interfaces');
+  return (response.data ?? []).map((raw) => ({
+    port: String(raw.if ?? ''),
+    macaddr: toStr(raw.mac),
+    inUseBy: toStr(raw.in_use_by),
+  }));
 }
 
 // --- VLANs ---
@@ -324,35 +362,127 @@ export async function deleteBridge(id: string): Promise<void> {
 
 // --- LAGGs ---
 
+const toList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : []);
+
+export function normalizeLagg(raw: Record<string, unknown>): Lagg {
+  return {
+    id: String(raw.id ?? ''),
+    laggif: String(raw.laggif ?? ''),
+    members: toList(raw.members),
+    proto: String(raw.proto ?? 'none') as LaggProtocol,
+    descr: toStr(raw.descr),
+    lacptimeout: toStr(raw.lacptimeout) as Lagg['lacptimeout'],
+    lagghash: toStr(raw.lagghash) as LaggHash | undefined,
+    failovermaster: toStr(raw.failovermaster),
+  };
+}
+
+/** Only the settings of the chosen protocol; the API drops the others without a word. */
+export function toWireLagg(l: LaggInput): Record<string, unknown> {
+  const wire: Record<string, unknown> = { members: l.members, proto: l.proto, descr: l.descr ?? '' };
+  if (l.proto === 'lacp') wire.lacptimeout = l.lacptimeout ?? 'slow';
+  if (l.proto === 'lacp' || l.proto === 'loadbalance') wire.lagghash = l.lagghash ?? 'l2,l3,l4';
+  if (l.proto === 'failover') wire.failovermaster = l.failovermaster ?? 'auto';
+  return wire;
+}
+
 export async function fetchLaggs(): Promise<Lagg[]> {
-  const response = await get<ApiResponse<Lagg[]>>('/interface/laggs');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/interface/laggs');
+  return (response.data ?? []).map(normalizeLagg);
+}
+
+export async function createLagg(l: LaggInput): Promise<void> {
+  await post('/interface/lagg', toWireLagg(l));
+}
+
+export async function updateLagg(id: string, l: LaggInput): Promise<void> {
+  await patch('/interface/lagg', { id: Number(id), ...toWireLagg(l) });
 }
 
 export async function deleteLagg(id: string): Promise<void> {
-  await del(`/interface/laggs?id=${encodeURIComponent(id)}`);
+  await del('/interface/lagg', { params: { id: Number(id) } });
 }
 
 // --- GRE Tunnels ---
 
+export function normalizeGre(raw: Record<string, unknown>): Gre {
+  return {
+    id: String(raw.id ?? ''),
+    greif: String(raw.greif ?? ''),
+    if: String(raw.if ?? ''),
+    remote_addr: String(raw.remote_addr ?? ''),
+    tunnel_local_addr: toStr(raw.tunnel_local_addr),
+    tunnel_remote_addr: toStr(raw.tunnel_remote_addr),
+    tunnel_remote_net: toNum(raw.tunnel_remote_net),
+    tunnel_local_addr6: toStr(raw.tunnel_local_addr6),
+    tunnel_remote_addr6: toStr(raw.tunnel_remote_addr6),
+    tunnel_remote_net6: toNum(raw.tunnel_remote_net6),
+    add_static_route: Boolean(raw.add_static_route),
+    descr: toStr(raw.descr),
+  };
+}
+
+/**
+ * A family without a local address is sent as null, never left out: the stock GUI stores `''` for it, and the API
+ * then refuses every change of the tunnel until that is replaced. The rest of such a family does not exist.
+ */
+export function toWireGre(g: GreInput): Record<string, unknown> {
+  return {
+    if: g.if,
+    remote_addr: g.remote_addr,
+    descr: g.descr ?? '',
+    add_static_route: g.add_static_route,
+    tunnel_local_addr: g.tunnel_local_addr || null,
+    ...(g.tunnel_local_addr ? { tunnel_remote_addr: g.tunnel_remote_addr, tunnel_remote_net: g.tunnel_remote_net ?? 32 } : {}),
+    tunnel_local_addr6: g.tunnel_local_addr6 || null,
+    ...(g.tunnel_local_addr6 ? { tunnel_remote_addr6: g.tunnel_remote_addr6, tunnel_remote_net6: g.tunnel_remote_net6 ?? 128 } : {}),
+  };
+}
+
 export async function fetchGres(): Promise<Gre[]> {
-  const response = await get<ApiResponse<Gre[]>>('/interface/gres');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/interface/gres');
+  return (response.data ?? []).map(normalizeGre);
+}
+
+export async function createGre(g: GreInput): Promise<void> {
+  await post('/interface/gre', toWireGre(g));
+}
+
+export async function updateGre(id: string, g: GreInput): Promise<void> {
+  await patch('/interface/gre', { id: Number(id), ...toWireGre(g) });
 }
 
 export async function deleteGre(id: string): Promise<void> {
-  await del(`/interface/gres?id=${encodeURIComponent(id)}`);
+  await del('/interface/gre', { params: { id: Number(id) } });
 }
 
 // --- Interface Groups ---
 
+export function normalizeInterfaceGroup(raw: Record<string, unknown>): InterfaceGroup {
+  return {
+    id: String(raw.id ?? ''),
+    ifname: String(raw.ifname ?? ''),
+    members: toList(raw.members),
+    descr: toStr(raw.descr),
+  };
+}
+
 export async function fetchInterfaceGroups(): Promise<InterfaceGroup[]> {
-  const response = await get<ApiResponse<InterfaceGroup[]>>('/interface/groups');
-  return response.data;
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/interface/groups');
+  return (response.data ?? []).map(normalizeInterfaceGroup);
+}
+
+export async function createInterfaceGroup(g: InterfaceGroupInput): Promise<void> {
+  await post('/interface/group', { ifname: g.ifname, members: g.members, descr: g.descr ?? '' });
+}
+
+/** The name is left out: the API refuses to change it. */
+export async function updateInterfaceGroup(id: string, g: Omit<InterfaceGroupInput, 'ifname'>): Promise<void> {
+  await patch('/interface/group', { id: Number(id), members: g.members, descr: g.descr ?? '' });
 }
 
 export async function deleteInterfaceGroup(id: string): Promise<void> {
-  await del(`/interface/groups?id=${encodeURIComponent(id)}`);
+  await del('/interface/group', { params: { id: Number(id) } });
 }
 
 // --- Apply Changes ---

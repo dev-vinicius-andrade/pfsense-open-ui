@@ -253,7 +253,7 @@ Left open from the audit:
 - Rules on VPN, group and `any` interfaces have no tab; the NAT dialogs offer a fixed interface list.
 - Alias rename (API refuses), firewall advanced settings, cron field names, NTP `timeserver`/`type`, certificate import without a key,
   unknown user privileges, user e-mail/groups, certificate columns, tunables not applied,
-  bridge STP switch without effect, GRE and group tables, NAT-T cannot be turned off.
+  bridge STP switch without effect, NAT-T cannot be turned off.
 
 Only the appliance can prove: turning on OpenVPN TLS on an existing server (key generation), creating OpenVPN and
 IPsec entries from the forms, how a PPPoE WAN is reported, applying virtual IPs, `placement`, killing states by
@@ -541,3 +541,14 @@ Read from the package source (2.11.1: `CertificateSigningRequest`, `Certificate`
 - `POST /system/package` and `DELETE /system/packages?name=` answer when the package manager is done, and answer "ok" when it failed. `installPackage` and `removePackage` therefore look at the installed list afterwards. A 502/503/504 or a broken connection (`docker/pfsense` gives up after 60 s) is reported as "may still be running".
 - The API would remove `pfSense-pkg-RESTAPI` without a question. The button is disabled and `removePackage` refuses. The stock `get_pkg_info` skips packages from other repositories, so a box may not list it at all.
 - Live test: makes and deletes `uitest_csr`, and opens and cancels the install question. The write guard refuses every write below `/system/package`, whatever the name.
+
+## LAGGs, GRE tunnels and interface groups (2026-12-25)
+
+All three can be listed, created, edited and deleted (`src/pages/interfaces/dialogs/`, checks in `interfaceForms.ts`). Rules come from the REST API package source, tag v2.11.1 (`InterfaceLAGG`, `InterfaceGRE`, `InterfaceGroup`), and the stock GUI pages. Not run on the appliance.
+
+- The endpoints are `/interface/lagg(s)`, `/interface/gre(s)` and `/interface/group(s)`. Every write is live at once; there is nothing to apply. Ids are list positions.
+- **The API takes any existing port for a LAGG, also WAN's.** The form offers only physical ports that are not assigned and not in another LAGG.
+- `/interface/available_interfaces` names the port `if`. The UI read `port`, so unassigned ports never showed; the VLAN parent list has them now too.
+- **GRE:** the stock GUI stores `''` for an address family that is not used. The API then refuses every change until it is sent as `null`, so an edit always sends it. A parent without an address of the remote's family gives a tunnel that is saved but has no device; the form refuses it.
+- **Groups:** the name cannot be changed. The API does not check for a digit at the start or end or for an alias with the same name; the form does, like the stock GUI. By the pfSense master source, a group named all in capitals can be created but then never edited through the API; not confirmed on 2.9.2.
+- **Live test:** the group step uses no members, so it runs on a WAN-only box. The LAGG step needs a port that carries nothing and the GRE step an interface with an address besides WAN and LAN; without one they skip. The guard refuses the same things.

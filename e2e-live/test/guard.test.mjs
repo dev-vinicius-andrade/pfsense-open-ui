@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { WriteGuard } from '../lib/guard.mjs';
-import { ENTITIES } from '../lib/entities.mjs';
+import { ENTITIES, sparePorts } from '../lib/entities.mjs';
 
 const LISTS = {
   '/firewall/rules': [
@@ -17,6 +17,20 @@ const LISTS = {
     { id: 1, name: 'uitest_group', priorities: [{ gateway: 'uitest_gw', tier: 1, virtual_ip: 'address' }] },
   ],
   '/routing/static_routes': [{ id: 0, network: '10.0.0.0/8', gateway: 'WAN_GW', descr: 'office' }, { id: 1, network: '198.51.100.0/24', gateway: 'uitest_gw', descr: 'uitest_route', disabled: true }],
+  '/interfaces': [{ id: 'wan', if: 'em0' }, { id: 'lan', if: 'em1.10' }, { id: 'opt1', if: 'em2' }],
+  '/interface/available_interfaces': [
+    { if: 'em0', mac: '52:54:00:00:00:00', in_use_by: 'wan' }, { if: 'em1', mac: '52:54:00:00:00:01', in_use_by: null },
+    { if: 'em2', mac: '52:54:00:00:00:02', in_use_by: 'opt1' }, { if: 'em3', mac: '52:54:00:00:00:03', in_use_by: null },
+    { if: 'em4', mac: '52:54:00:00:00:04', in_use_by: null }, { if: 'em5', mac: '52:54:00:00:00:05', in_use_by: null },
+    { if: 'em6', mac: '52:54:00:00:00:06', in_use_by: null }, { if: 'gre0', mac: null, in_use_by: null },
+  ],
+  '/interface/vlans': [{ id: 0, if: 'em3', tag: 20, descr: 'phones' }],
+  '/interface/laggs': [{ id: 0, laggif: 'lagg0', members: ['em4'], proto: 'lacp', descr: 'core' }, { id: 1, laggif: 'lagg1', members: ['em5'], proto: 'none', descr: 'uitest_lagg' }],
+  '/interface/gres': [
+    { id: 0, if: 'wan', greif: 'gre0', remote_addr: '203.0.113.9', descr: 'office' },
+    { id: 1, if: 'opt1', greif: 'gre1', remote_addr: '192.0.2.90', tunnel_local_addr: '198.51.100.1', tunnel_remote_addr: '198.51.100.2', descr: 'uitest_gre' },
+  ],
+  '/interface/groups': [{ id: 0, ifname: 'Uplinks', members: ['wan'] }, { id: 1, ifname: 'uitest_ifgroup', members: [] }],
   '/users': [{ id: 0, name: 'admin' }, { id: 1, name: 'uitest_user' }],
   '/vpn/wireguard/tunnels': [{ id: 0, name: 'tun_wg0', descr: 'Office' }, { id: 1, name: 'tun_wg1', descr: 'uitest_wg', enabled: false }],
   '/vpn/ipsec/phase1s': [
@@ -182,6 +196,59 @@ test('a gateway group only holds disabled test gateways', async () => {
   await refused('PATCH', '/routing/gateway/group', {}, { id: 0, descr: 'x' });
   await refused('DELETE', '/routing/gateway/group', {}, { id: 0 });
   await refused('POST', '/routing/gateway/group/priority', {}, { parent_id: 1, ...member });
+});
+
+test('a LAGG only takes ports that carry nothing', async () => {
+  const lagg = { descr: 'uitest_l', proto: 'none', members: ['em6'] };
+  await allowed('POST', '/interface/lagg', {}, lagg);
+  // WAN's port, LAN's VLAN on em1, an interface, another VLAN, another LAGG, a tunnel, an unknown device, an interface id.
+  for (const member of ['em0', 'em1', 'em2', 'em3', 'em4', 'gre0', 'em9', 'wan']) await refused('POST', '/interface/lagg', {}, { ...lagg, members: ['em6', member] });
+  await refused('POST', '/interface/lagg', {}, { ...lagg, members: [] });
+  await refused('POST', '/interface/lagg', {}, { ...lagg, members: 'em6' });
+  await refused('POST', '/interface/lagg', {}, { ...lagg, proto: 'lacp' });
+  await allowed('PATCH', '/interface/lagg', {}, { id: 1, descr: 'uitest_lagg edited' });
+  await refused('PATCH', '/interface/lagg', {}, { id: 1, members: ['em5', 'em0'] });
+  await refused('PATCH', '/interface/lagg', {}, { id: 0, descr: 'uitest_lagg' });
+  await refused('DELETE', '/interface/lagg', { id: 0 });
+  await allowed('DELETE', '/interface/lagg', { id: 1 });
+});
+
+test('no port counts as free when an interface cannot be traced to its port', async () => {
+  const others = (interfaces) => async (path) => (path === '/interfaces' ? interfaces : LISTS[path]);
+  assert.deepEqual(await sparePorts(others(LISTS['/interfaces'])), ['em5', 'em6']);
+  assert.deepEqual(await sparePorts(others([{ id: 'wan', if: 'pppoe0' }])), []);
+  assert.deepEqual(await sparePorts(others([])), []);
+  // A box with one port has nothing to spare.
+  const single = { '/interfaces': [{ id: 'wan', if: 'em0' }], '/interface/available_interfaces': [{ if: 'em0', mac: '52:54:00:00:00:00', in_use_by: 'wan' }] };
+  assert.deepEqual(await sparePorts(async (path) => single[path] ?? []), []);
+});
+
+test('a GRE tunnel starts at a spare interface and only names test addresses', async () => {
+  const gre = { descr: 'uitest_g', if: 'opt1', remote_addr: '192.0.2.91', add_static_route: false, tunnel_local_addr: '198.51.100.5', tunnel_remote_addr: '198.51.100.6', tunnel_local_addr6: null };
+  await allowed('POST', '/interface/gre', {}, gre);
+  for (const parent of ['wan', 'lan', 'WAN', 'em0', 'opt9', undefined]) await refused('POST', '/interface/gre', {}, { ...gre, if: parent });
+  await refused('POST', '/interface/gre', {}, { ...gre, add_static_route: true });
+  await refused('POST', '/interface/gre', {}, { ...gre, remote_addr: '203.0.113.1' });
+  await refused('POST', '/interface/gre', {}, { ...gre, remote_addr: undefined });
+  await refused('POST', '/interface/gre', {}, { ...gre, tunnel_remote_addr: '10.0.0.1' });
+  await refused('POST', '/interface/gre', {}, { ...gre, tunnel_local_addr6: 'fd00::1' });
+  await allowed('PATCH', '/interface/gre', {}, { id: 1, tunnel_remote_addr: '198.51.100.3' });
+  await refused('PATCH', '/interface/gre', {}, { id: 1, if: 'wan' });
+  await refused('PATCH', '/interface/gre', {}, { id: 0, descr: 'uitest_gre' });
+  await refused('DELETE', '/interface/gre', { id: 0 });
+  await allowed('DELETE', '/interface/gre', { id: 1 });
+});
+
+test('an interface group is empty or has spare interfaces only', async () => {
+  await allowed('POST', '/interface/group', {}, { ifname: 'uitest_g', members: [] });
+  await allowed('POST', '/interface/group', {}, { ifname: 'uitest_g', members: ['opt1'] });
+  for (const members of [['wan'], ['opt1', 'lan'], ['WAN'], ['opt9'], 'wan', null]) await refused('POST', '/interface/group', {}, { ifname: 'uitest_g', members });
+  await refused('POST', '/interface/group', {}, { ifname: 'Guests', descr: 'uitest_g', members: [] });
+  await allowed('PATCH', '/interface/group', {}, { id: 1, descr: 'x' });
+  await refused('PATCH', '/interface/group', {}, { id: 1, members: ['wan'] });
+  await refused('PATCH', '/interface/group', {}, { id: 0, members: [] });
+  await refused('DELETE', '/interface/group', { id: 0 });
+  await allowed('DELETE', '/interface/group', { id: 1 });
 });
 
 test('an IPsec phase 2 stays disabled and under a disabled test phase 1', async () => {

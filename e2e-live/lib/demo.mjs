@@ -237,6 +237,15 @@ export class DemoBackend {
       },
       staticroutes: { route: all('staticRoute', (r) => ({ network: r.network, gateway: r.gateway, descr: r.descr, disabled: flag(r.disabled) })) },
       vlans: { vlan: all('vlan', (v) => ({ if: v.if, tag: v.tag, pcp: v.pcp, descr: v.descr })) },
+      laggs: { lagg: all('lagg', (l) => ({ laggif: l.laggif, descr: l.descr, members: l.members?.join(','), proto: l.proto })) },
+      gres: {
+        gre: all('greTunnel', (g) => ({
+          if: g.if, greif: g.greif, descr: g.descr, link1: flag(g.add_static_route), 'remote-addr': g.remote_addr,
+          'tunnel-local-addr': g.tunnel_local_addr, 'tunnel-remote-addr': g.tunnel_remote_addr, 'tunnel-remote-net': g.tunnel_remote_net,
+          'tunnel-local-addr6': g.tunnel_local_addr6, 'tunnel-remote-addr6': g.tunnel_remote_addr6, 'tunnel-remote-net6': g.tunnel_remote_net6,
+        })),
+      },
+      ifgroups: { ifgroupentry: all('interfaceGroup', (g) => ({ ifname: g.ifname, members: g.members?.join(' '), descr: g.descr })) },
       bridges: { bridged: all('bridge', (b) => ({ members: b.members?.join(','), descr: b.descr })) },
       dhcpd: Object.fromEntries(
         [...new Set(all('staticMapping', (m) => m.parent_id))].map((server) => [
