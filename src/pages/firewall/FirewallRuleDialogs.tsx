@@ -15,9 +15,7 @@ import {
 } from '@/api/modules/firewall';
 import { FirewallRuleForm, type FirewallRuleFormData } from './FirewallRuleForm';
 import { useFirewallRuleContext } from './useFirewallRuleContext';
-
-const FLOATING_TAB_KEY = '__floating__';
-const IFACE_PARAM = 'iface';
+import { FLOATING_TAB_KEY, IFACE_PARAM, resolveActiveInterfaceTab } from './activeInterfaceTab';
 
 /**
  * The create/edit rule dialog and the delete confirmation, driven by the nearest
@@ -39,10 +37,6 @@ export function FirewallRuleDialogs() {
  setDeleteTarget,
  } = useFirewallRuleContext();
 
- // Determine active tab from URL for form pre-fill
- const activeTabKey = useMemo(() => {
- return searchParams.get(IFACE_PARAM) ?? '';
- }, [searchParams]);
 
  // --- Mutations ---
 
@@ -91,14 +85,15 @@ export function FirewallRuleDialogs() {
  };
 
  const isSubmitting = createMutation.isPending || updateMutation.isPending;
- // Same fallback as the rules table: without ?iface= the first interface tab is the active one.
+ // Same tab as the rules table: ?iface= when this box has that interface, else the first one, so a
+ // new rule never defaults to an interface (say lan on a WAN-only box) the REST API would refuse.
  const { data: interfacesData } = useQuery({ queryKey: ['interfaces'], queryFn: fetchInterfaces });
+ const activeTabKey = useMemo(
+ () => resolveActiveInterfaceTab(searchParams.get(IFACE_PARAM), interfacesData),
+ [searchParams, interfacesData],
+ );
  const isFloatingTab = activeTabKey === FLOATING_TAB_KEY;
- // An address or bookmark can name an interface this box does not have; pfSense refuses a rule on it.
-  const tabExists = !interfacesData || interfacesData.some((i) => i.id === activeTabKey);
-  const defaultInterfaceForForm = isFloatingTab
-    ? ''
-    : (tabExists && activeTabKey) || (interfacesData?.[0]?.id ?? '');
+ const defaultInterfaceForForm = isFloatingTab ? '' : activeTabKey;
 
  // Memoized: the form resets whenever initialData changes identity, which would wipe what is typed.
  const newRuleDefaults = useMemo(

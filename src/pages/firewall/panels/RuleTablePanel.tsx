@@ -54,12 +54,11 @@ import {
   type FirewallRule,
 } from '@/api/modules/firewall';
 import { useFirewallRuleContext } from '../useFirewallRuleContext';
+import { FLOATING_TAB_KEY, IFACE_PARAM, resolveActiveInterfaceTab } from '../activeInterfaceTab';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { FIREWALL_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';
 
-const FLOATING_TAB_KEY = '__floating__';
-const IFACE_PARAM = 'iface';
 
 // --- Action Chip Colors ---
 
@@ -269,14 +268,12 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
     queryKey: ['interfaces'],
     queryFn: fetchInterfaces,
   });
-  const firstInterfaceId = interfacesData?.[0]?.id;
-
-  // Active tab from the URL; without one, InterfaceTabsPanel shows the first interface
-  // as selected, so the table falls back to the same tab instead of staying empty.
-  const activeTabKey = useMemo(() => {
-    const paramValue = searchParams.get(IFACE_PARAM);
-    return paramValue ?? firstInterfaceId ?? '';
-  }, [searchParams, firstInterfaceId]);
+  // Active tab from the URL; without one (or with one this box lacks), InterfaceTabsPanel shows the
+  // first interface as selected, so the table falls back to the same tab instead of staying empty.
+  const activeTabKey = useMemo(
+    () => resolveActiveInterfaceTab(searchParams.get(IFACE_PARAM), interfacesData),
+    [searchParams, interfacesData],
+  );
 
   const {
     data: rulesData,
