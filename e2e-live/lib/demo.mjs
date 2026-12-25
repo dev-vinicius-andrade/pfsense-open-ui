@@ -249,7 +249,16 @@ export class DemoBackend {
       openvpn: {
         'openvpn-server': all('openvpnServer', (s) => ({ mode: s.mode, protocol: s.protocol, local_port: s.local_port, description: s.description, disable: flag(s.disable), maxclients: s.maxclients, interface: s.interface })),
       },
-      ipsec: { phase1: all('ipsecPhase1', (p) => ({ iketype: p.iketype, interface: p.interface, 'remote-gateway': p.remote_gateway, lifetime: p.lifetime, descr: p.descr, disabled: flag(p.disabled) })) },
+      ipsec: {
+        phase1: all('ipsecPhase1', (p) => ({ iketype: p.iketype, interface: p.interface, 'remote-gateway': p.remote_gateway, lifetime: p.lifetime, descr: p.descr, disabled: flag(p.disabled) })),
+        phase2: all('ipsecPhase2', (p) => ({
+          ikeid: p.ikeid, mode: p.mode, protocol: p.protocol, descr: p.descr, disabled: flag(p.disabled),
+          localid: { type: p.localid_type, address: p.localid_address, netbits: p.localid_netbits },
+          remoteid: { type: p.remoteid_type, address: p.remoteid_address, netbits: p.remoteid_netbits },
+          'encryption-algorithm-option': p.encryption_algorithm_option?.map((e) => ({ name: e.name, keylen: e.keylen })),
+          'hash-algorithm-option': p.hash_algorithm_option, pfsgroup: p.pfsgroup, lifetime: p.lifetime, rekey_time: p.rekey_time, rand_time: p.rand_time,
+        })),
+      },
       cert: all('certificate', (c) => ({ refid: c.refid, descr: c.descr, crt: Buffer.from(c.crt ?? '').toString('base64') })),
       installedpackages: {
         wireguard: {

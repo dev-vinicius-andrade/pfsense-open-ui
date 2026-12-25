@@ -99,12 +99,12 @@ export async function run(t) {
     // The form sends no rekey_time, so the API keeps the one it gave the phase 1 when it was
     // created (with the form's 28800 s lifetime); a lifetime must stay above it, so go up, not down.
     numbers: [['Lifetime (seconds)', '86400', 'lifetime']],
+    before: () => phase2(t),
     deleteButton: 'Delete',
   });
 
   for (const [name, route, panel, button] of [
     ['OpenVPN client', '/vpn/openvpn', 'openvpn', /add client/i],
-    ['IPsec phase 2', '/vpn/ipsec', 'ipsec', /add phase 2/i],
   ]) {
     await t.step(`create ${name}`, {}, async () => {
       await ui.open(route);
@@ -112,6 +112,47 @@ export async function run(t) {
       t.gap('the UI lists these and can delete them, but cannot create or edit them');
     });
   }
+}
+
+/** Networks behind the disabled test phase 1, from the documentation ranges; the guard refuses any other phase 1. */
+async function phase2(t) {
+  const { ui } = t;
+  await crud(t, {
+    open: () => ui.open('/vpn/ipsec'),
+    scope: () => ui.panel('ipsec'),
+    needs: ['ipsecPhase1'],
+    name: 'IPsec phase 2 (disabled)',
+    entity: 'ipsecPhase2',
+    mark: 'uitest_phase2',
+    add: 'Add Phase 2',
+    save: 'Save Phase 2',
+    apply: true,
+    fill: async (dialog) => {
+      await ui.toggle(dialog, 'Enabled', false);
+      await ui.fill(dialog, 'Description', 'uitest_phase2');
+      await ui.choose(dialog, 'Phase 1', 'uitest_ipsec');
+      await ui.fill(dialog, 'Local Network', '192.0.2.144/28');
+      await ui.fill(dialog, 'Remote Network', '198.51.100.0/24');
+      await ui.choose(dialog, 'Encryption Algorithm', 'AES-256-GCM');
+    },
+    stored: {
+      descr: 'uitest_phase2', disabled: isDisabled, mode: 'tunnel', 'encryption-algorithm-option/name': 'aes256gcm',
+      'localid/type': 'network', 'localid/address': '192.0.2.144', 'localid/netbits': '28',
+      'remoteid/type': 'network', 'remoteid/address': '198.51.100.0', 'remoteid/netbits': '24',
+    },
+    editButton: 'Edit',
+    change: async (dialog) => {
+      await ui.choose(dialog, 'Remote Type', 'Address');
+      await ui.fill(dialog, 'Remote Address', '203.0.113.70');
+    },
+    changed: {
+      descr: 'uitest_phase2', disabled: isDisabled, 'localid/address': '192.0.2.144',
+      'remoteid/type': 'address', 'remoteid/address': '203.0.113.70', 'encryption-algorithm-option/name': 'aes256gcm',
+    },
+    // Below the rekey time the API gave it (3240 s), which has to be lowered in the same request.
+    numbers: [['Lifetime (seconds)', '1800', 'lifetime']],
+    deleteButton: 'Delete',
+  });
 }
 
 /** Tests that need the test tunnel; a peer of any other tunnel is refused by the guard. */

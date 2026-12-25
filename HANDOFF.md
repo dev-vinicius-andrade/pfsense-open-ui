@@ -504,3 +504,12 @@ Status: `main` (at or after `698ff33`) holds everything below and is pushed. A f
 - Run lint on a machine where `oxlint` works; `npm audit` reported 3 vulnerabilities (1 critical) after `npm install` that nobody has looked at.
 - Two old agent branches, `worktree-agent-a008c53dede0296be` (panel catalog) and `worktree-agent-a993c8b83c6e48f41` (Tab Container), are unmerged and conflict with `main`; most of the Tab Container work is already there. Their worktree folders are gone, so `git worktree prune` clears the stale entries.
 - The 3 vitest timeouts seen under load in an earlier full run (`customPageWidgets`, `scenesTab`, and one new test since fixed) were not investigated; the last full run passed (1446 tests).
+
+## IPsec phase 2 create and edit (2026-12-25)
+
+- VPN > IPsec has "Add Phase 2" and an edit button (`src/pages/vpn/IpsecPhase2Form.tsx`; option lists shared with phase 1 in `ipsecOptions.ts`). Changes go live through the existing apply banner (`POST /vpn/ipsec/apply`). Field rules were read from the REST API package source 2.11.1 (`IPsecPhase2`, `IPsecPhase2Encryption`) and pfSense's `ipsec.inc`.
+- Rules worth knowing: `ikeid` is the phase 1's `ikeid`, not its `id`; there is no IPv6 transport mode; local and remote fields do not exist in transport mode, ciphers do not exist for AH; the hash is `hmac_<name>` except `aesxcbc`, and is required even with GCM (the stock GUI stores none, so an edit adds one); `keylen` does not exist for ChaCha20.
+- `rekey_time` (default 3240) must be below `lifetime` (default 3600), like in phase 1. `fitTimers` lowers it with the lifetime. The API checks it on every PATCH, so an entry the stock GUI saved with a short lifetime and no rekey time gets one on its first edit.
+- The form edits the first cipher and hash of each list and keeps the others. Not in the form, and left as stored: NAT/BINAT, ping host, keepalive, key lengths, rekey and random time.
+- Not run against the appliance. `e2e-live` creates, edits and deletes a disabled phase 2 under its disabled test phase 1; the guard refuses any other parent.
+- The API has no reference check from phase 1 to phase 2, so deleting a phase 1 leaves its phase 2 entries behind (the UI does not warn).

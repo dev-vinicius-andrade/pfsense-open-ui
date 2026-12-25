@@ -157,6 +157,20 @@ export const ENTITIES = {
     marks: ['description'],
     unsafe: (o) => (isOn(o.disable) ? undefined : 'the server would be enabled'),
   },
+  ipsecPhase2: {
+    single: '/vpn/ipsec/phase2',
+    list: '/vpn/ipsec/phase2s',
+    xml: 'ipsec/phase2',
+    marks: ['descr'],
+    apply: '/vpn/ipsec/apply',
+    unsafe: async (o, { fetchList }) => {
+      if (!isOn(o.disabled)) return 'it would be enabled';
+      const parent = (await fetchList('/vpn/ipsec/phase1s')).find((p) => String(p.ikeid) === String(o.ikeid));
+      return isTestObject(ENTITIES.ipsecPhase1, parent) && isOn(parent.disabled)
+        ? undefined
+        : 'the phase 2 would join a phase 1 that is not a disabled test phase 1';
+    },
+  },
   ipsecPhase1: {
     single: '/vpn/ipsec/phase1',
     list: '/vpn/ipsec/phase1s',
