@@ -8,6 +8,7 @@
  *                   send others too, which pfSense ignores
  *   unsafe(o, ctx)  why the object, as it would be after the write, is not allowed (or undefined)
  *   apply           endpoint that activates a change, if the UI or the cleanup has to call one
+ *   alsoMadeBy      another endpoint whose POST makes one of these; it takes nothing else
  *   deleteInBody    the API answers 500 to `?id=` for this one; the id goes in the JSON body
  */
 
@@ -264,6 +265,7 @@ export const ENTITIES = {
   },
   certificate: {
     single: '/system/certificate',
+    alsoMadeBy: '/system/certificate/signing_request',
     list: '/system/certificates',
     xml: 'cert',
     marks: ['descr'],
@@ -289,4 +291,8 @@ export function isTestObject(entity, object) {
 
 export function entityForPath(apiPath) {
   return Object.values(ENTITIES).find((entity) => entity.single === apiPath);
+}
+
+export function entityMadeBy(apiPath) {
+  return Object.values(ENTITIES).find((entity) => entity.single === apiPath || entity.alsoMadeBy === apiPath);
 }

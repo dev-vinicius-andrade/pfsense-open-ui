@@ -80,6 +80,28 @@ test('existing objects are only changed or deleted when they carry the prefix', 
   await allowed('DELETE', '/system/certificate', { id: 1 });
 });
 
+test('signing requests are test certificates, and only made at their own address', async () => {
+  const path = '/system/certificate/signing_request';
+  await allowed('POST', path, {}, { descr: 'uitest_csr', dn_commonname: 'uitest.invalid' });
+  await refused('POST', path, {}, { descr: 'office', dn_commonname: 'uitest_x' });
+  await refused('PATCH', path, {}, { id: 1, descr: 'uitest_csr' });
+  await refused('DELETE', path, { id: 1 });
+  await refused('POST', `${path}/sign`, {}, { descr: 'uitest_csr' });
+});
+
+test('no package is ever installed or removed, whatever it is called', async () => {
+  const listed = new WriteGuard({ readOnly: false, fetchList: async () => [{ id: 0, name: 'uitest_pkg', descr: 'uitest_pkg' }] });
+  for (const name of ['pfSense-pkg-sudo', 'uitest_pkg']) {
+    for (const path of ['/system/package', '/system/packages', '/system/package/', '/system/package/available']) {
+      for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) {
+        assert.match(await listed.refusal(method, path, { id: 0, name }, { name, descr: 'uitest_pkg' }), /never installs or removes/);
+      }
+    }
+  }
+  await allowed('GET', '/system/packages');
+  await allowed('GET', '/system/package/available');
+});
+
 test('ids that repeat per parent need all matches to be test objects', async () => {
   await refused('DELETE', '/services/dhcp_server/static_mapping', { id: 0 });
   await refused('DELETE', '/services/dhcp_server/static_mapping', { id: 0, parent_id: 'lan' });

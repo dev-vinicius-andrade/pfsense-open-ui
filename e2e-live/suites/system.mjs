@@ -97,23 +97,51 @@ export async function run(t) {
     await ui.confirmDelete();
     return t.notInConfig('certificate');
   });
-  await t.step('create a certificate signing request', {}, async () => {
+
+  await t.write('create certificate signing request', { id: 'csr' }, async () => {
     await open();
     await ui.button(certificates(), 'Create CSR').click();
     const dialog = ui.dialog();
-    const fields = await dialog.locator('.MuiInputLabel-root').allInnerTexts();
-    if (fields.some((label) => /common name|key (length|type)|country/i.test(label))) throw new Error('The UI can do this now; write a test for it');
-    t.gap('"Create CSR" opens the import form; a request cannot be made in the UI');
+    await ui.fill(dialog, 'Name', 'uitest_csr');
+    await ui.fill(dialog, 'Common Name', 'uitest.invalid');
+    await ui.fill(dialog, 'DNS Names', 'uitest.invalid');
+    await ui.button(dialog, 'Create').click();
+    // The dialog stays open on purpose: it now shows the request.
+    const request = ui.control(dialog, 'Certificate Signing Request (PEM)');
+    await request.or(dialog.locator('.MuiAlert-colorError')).first().waitFor({ timeout: 60_000 });
+    if (!(await request.isVisible())) throw new Error(`No request was made: ${(await dialog.locator('.MuiAlert-message').allInnerTexts()).join('; ')}`);
+    const pem = await request.locator('textarea:not([aria-hidden])').inputValue();
+    if (!/^-----BEGIN CERTIFICATE REQUEST-----/.test(pem)) throw new Error('What is shown is not a certificate signing request');
+    if (/PRIVATE KEY/.test(`${pem}${await dialog.innerText()}`)) throw new Error('The dialog shows a private key');
+    await ui.button(dialog, 'Close').click();
+    await dialog.waitFor({ state: 'hidden' });
+    const stored = await t.inConfig('certificate', { descr: 'uitest_csr', csr: (csr) => Boolean(csr), crt: (crt) => !crt });
+    await t.visible(ui.row(certificates(), 'uitest_csr'), 'the new request');
+    return stored;
+  });
+  await t.write('delete certificate signing request', { needs: ['csr'] }, async () => {
+    await open();
+    await ui.button(ui.row(certificates(), 'uitest_csr'), 'Delete').click();
+    await ui.confirmDelete();
+    return t.notInConfig('certificate');
   });
 
-  await t.step('install and remove a package', {}, async () => {
+  await t.step('installing a package asks first (cancelled)', {}, async () => {
     await open();
     const panel = ui.panel('packages');
-    await t.visible(panel, 'the package list');
-    const buttons = panel.getByRole('button', { name: /install|remove|delete|uninstall|add package/i });
-    if ((await buttons.count()) > 0) throw new Error('The UI offers this now; write a test for it');
-    const installed = await panel.locator('tbody tr').count();
-    t.gap(`the UI only lists the installed packages (${installed} here); it cannot install or remove one`);
+    await panel.getByRole('tab', { name: 'Available' }).click();
+    await ui.settle();
+    const row = panel.locator('tbody tr').first();
+    // The box asks the package repository, which takes a while and needs Internet access.
+    await row.or(panel.getByText('No packages available to install.')).first().waitFor({ timeout: 60_000 });
+    if (!(await row.isVisible())) t.skip('the box lists no package that could be installed');
+    const name = (await row.locator('td').first().innerText()).trim();
+    await ui.button(row, 'Install').click();
+    const dialog = ui.dialog();
+    await t.visible(dialog.getByText(name), 'the name of the package in the question');
+    await ui.button(dialog, 'Cancel').click();
+    await dialog.waitFor({ state: 'hidden' });
+    return `cancelled for ${name}; the suite refuses to install or remove a package in any case`;
   });
 
   await t.write('ping 127.0.0.1', {}, async () => {

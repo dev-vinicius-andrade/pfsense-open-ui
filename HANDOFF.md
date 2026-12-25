@@ -251,8 +251,8 @@ the firmware page no longer says "up to date" when it could not check. `bulkDele
 Left open from the audit:
 - Status pages: OpenVPN, IPsec and WireGuard status are not mapped (always Unknown, or by position).
 - Rules on VPN, group and `any` interfaces have no tab; the NAT dialogs offer a fixed interface list.
-- Alias rename (API refuses), firewall advanced settings, cron field names, NTP `timeserver`/`type`, certificate import without a key and
-  CSR, unknown user privileges, user e-mail/groups, certificate and package columns, tunables not applied,
+- Alias rename (API refuses), firewall advanced settings, cron field names, NTP `timeserver`/`type`, certificate import without a key,
+  unknown user privileges, user e-mail/groups, certificate columns, tunables not applied,
   bridge STP switch without effect, GRE and group tables, NAT-T cannot be turned off.
 
 Only the appliance can prove: turning on OpenVPN TLS on an existing server (key generation), creating OpenVPN and
@@ -530,3 +530,14 @@ Status: `main` (at or after `698ff33`) holds everything below and is pushed. A f
 - The demo store now has the client's real fields and refuses unknown CAs, certificates and interfaces, for clients only.
 
 Live test: the OpenVPN server steps were skipped because their first step found no certificate authority (or certificate) to choose; with nothing failed, that is the only way the suite gets there. A new box has no authority, and the UI cannot make one. The VPN suite now creates `uitest_ca` through the API (no private key, not trusted by the box, past the write guard) and deletes it after the server and client steps. Not run against the box yet.
+
+## Signing requests and packages (2026-12-25)
+
+Read from the package source (2.11.1: `CertificateSigningRequest`, `Certificate`, `Package`, `AvailablePackage`) and pfSense's `pkg-utils.inc`; not run against the appliance.
+
+- System > Certificates > "Create CSR" (`CsrDialogs.tsx`, `csrForm.ts`) sends `POST /system/certificate/signing_request` and shows the request to copy. The entry lands in `/system/certificates` with a `csr` and no `crt` ("Not Signed", with "View Request"). The firewall makes the key and keeps it. The API returns `prv` when "expose sensitive fields" is on, so `api/modules/system.ts` drops it before it reaches the query cache.
+- The API does not add the common name to the DNS names (the stock GUI does; the form says so) and refuses wildcards there. Not done: uploading the signed certificate (`PATCH /system/certificate` with `crt`), e-mail and URI names. Unsigned entries can be picked in the VPN forms.
+- System > Packages has the tabs Installed and Available (`PackagesTab.tsx`, `PackageActionDialog.tsx`). The API has no category or maintainer, so those columns and the "Show Category Column" setting are gone; the installed version was never shown before.
+- `POST /system/package` and `DELETE /system/packages?name=` answer when the package manager is done, and answer "ok" when it failed. `installPackage` and `removePackage` therefore look at the installed list afterwards. A 502/503/504 or a broken connection (`docker/pfsense` gives up after 60 s) is reported as "may still be running".
+- The API would remove `pfSense-pkg-RESTAPI` without a question. The button is disabled and `removePackage` refuses. The stock `get_pkg_info` skips packages from other repositories, so a box may not list it at all.
+- Live test: makes and deletes `uitest_csr`, and opens and cancels the install question. The write guard refuses every write below `/system/package`, whatever the name.

@@ -266,7 +266,9 @@ export class DemoBackend {
           'hash-algorithm-option': p.hash_algorithm_option, pfsgroup: p.pfsgroup, lifetime: p.lifetime, rekey_time: p.rekey_time, rand_time: p.rand_time,
         })),
       },
-      cert: all('certificate', (c) => ({ refid: c.refid, descr: c.descr, crt: Buffer.from(c.crt ?? '').toString('base64') })),
+      cert: all('certificate', (c) => ({
+        refid: c.refid, descr: c.descr, crt: c.crt ? Buffer.from(c.crt).toString('base64') : undefined, csr: c.csr ? Buffer.from(c.csr).toString('base64') : undefined,
+      })),
       ca: all('certificateAuthority', (c) => ({ refid: c.refid, descr: c.descr, crt: Buffer.from(c.crt ?? '').toString('base64') })),
       installedpackages: {
         wireguard: {

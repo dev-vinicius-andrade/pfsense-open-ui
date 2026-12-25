@@ -22,6 +22,7 @@ import {
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
+import DescriptionIcon from '@mui/icons-material/Description';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
@@ -34,6 +35,10 @@ import {
   systemQueryKeys,
   type Certificate,
 } from '@/api/modules/system';
+import { CreateCsrDialog, ViewCsrDialog } from './CsrDialogs';
+
+/** A signing request that has no certificate yet. */
+const isUnsigned = (cert: Certificate) => Boolean(cert.csr) && !cert.crt;
 
 function formatDate(dateStr?: string): string {
   if (!dateStr) return '-';
@@ -45,6 +50,7 @@ function formatDate(dateStr?: string): string {
 }
 
 function getCertStatus(cert: Certificate): { label: string; color: 'success' | 'warning' | 'error' | 'default' } {
+  if (isUnsigned(cert)) return { label: 'Not Signed', color: 'default' };
   if (!cert.not_after) return { label: 'Unknown', color: 'default' };
   const expiry = new Date(cert.not_after);
   const now = new Date();
@@ -65,6 +71,8 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
   const showExpiration = (config?.showExpiration as boolean) ?? true;
   const queryClient = useQueryClient();
   const [importDialogOpen, setImportDialogOpen] = useState(false);
+  const [csrDialogOpen, setCsrDialogOpen] = useState(false);
+  const [viewedRequest, setViewedRequest] = useState<Certificate | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Certificate | null>(null);
 
   const certsQuery = useQuery({
@@ -105,7 +113,7 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
         <Button
           variant="contained"
           startIcon={<AddIcon />}
-          onClick={() => setImportDialogOpen(true)}
+          onClick={() => setCsrDialogOpen(true)}
         >
           Create CSR
         </Button>
@@ -157,6 +165,13 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
                       <Chip label={status.label} color={status.color} size="small" />
                     </TableCell>
                     <TableCell align="right">
+                      {isUnsigned(cert) && (
+                        <Tooltip title="View Request">
+                          <IconButton size="small" onClick={() => setViewedRequest(cert)}>
+                            <DescriptionIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       <Tooltip title="Delete">
                         <IconButton size="small" color="error" onClick={() => setDeleteTarget(cert)}>
                           <DeleteIcon fontSize="small" />
@@ -171,9 +186,18 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
         </TableContainer>
       )}
 
-      {/* Import/Create Dialog */}
+      {csrDialogOpen && <CreateCsrDialog onClose={() => setCsrDialogOpen(false)} />}
+      {viewedRequest?.csr && (
+        <ViewCsrDialog
+          name={viewedRequest.descr || viewedRequest.refid}
+          csr={viewedRequest.csr}
+          onClose={() => setViewedRequest(null)}
+        />
+      )}
+
+      {/* Import Dialog */}
       <Dialog open={importDialogOpen} onClose={() => setImportDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Import / Create Certificate</DialogTitle>
+        <DialogTitle>Import Certificate</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
           <MutationErrorAlert error={importMutation.error} sx={{ mb: 2 }} />
           <Stack spacing={2} component="form" onSubmit={(e) => {
