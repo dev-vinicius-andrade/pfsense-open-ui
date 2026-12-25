@@ -43,8 +43,11 @@ interface Field {
   /** Cannot change after creation. */
   fixed?: boolean;
   check?: (value: string, row: Row) => string | null;
-  /** Null is written to the configuration, and read back, as `''` (the package's Base64Field). */
-  nullAsBlank?: boolean;
+  /**
+   * Null is written to the configuration, and read back, as `''`: on every write (the package's Base64Field),
+   * or on a PATCH only (its SpecialNetworkField, which a create leaves out when it is null).
+   */
+  nullAsBlank?: boolean | 'patch';
 }
 
 interface Collection {
@@ -720,13 +723,13 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
         protocol: str('esp', { choices: ['esp', 'ah'] }),
         encryption_algorithm_option: { kind: 'object[]', required: true, when: (r) => r.protocol !== 'ah' },
         hash_algorithm_option: { kind: 'string[]', required: true },
-        localid_type: needed({ when: (r) => r.mode !== 'transport', check: phase2Net(true) }),
+        localid_type: needed({ when: (r) => r.mode !== 'transport', check: phase2Net(true), nullAsBlank: 'patch' }),
         localid_address: needed({ when: (r) => isKeywordNet(r.localid_type), check: plainIp }),
         localid_netbits: phase2Bits((r) => r.localid_type === 'network'),
-        natlocalid_type: optional({ when: (r) => r.mode !== 'transport' && r.mode !== 'vti', check: phase2Net(true) }),
+        natlocalid_type: optional({ when: (r) => r.mode !== 'transport' && r.mode !== 'vti', check: phase2Net(true), nullAsBlank: 'patch' }),
         natlocalid_address: needed({ when: (r) => isKeywordNet(r.natlocalid_type), check: plainIp }),
         natlocalid_netbits: phase2Bits((r) => r.natlocalid_type === 'network'),
-        remoteid_type: needed({ when: (r) => r.mode !== 'transport', check: phase2Net(false) }),
+        remoteid_type: needed({ when: (r) => r.mode !== 'transport', check: phase2Net(false), nullAsBlank: 'patch' }),
         remoteid_address: needed({ when: (r) => isKeywordNet(r.remoteid_type), check: plainIp }),
         remoteid_netbits: phase2Bits((r) => r.remoteid_type === 'network'),
         pfsgroup: num(14, { choices: PFS_GROUPS }),
@@ -1044,7 +1047,9 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
       if (problem) throw new ApiFailure(400, `Field \`${name}\` ${problem}.`);
     }
   }
-  for (const [name, field] of Object.entries(fields)) if (field.nullAsBlank && row[name] === null) row[name] = '';
+  for (const [name, field] of Object.entries(fields)) {
+    if (row[name] === null && (field.nullAsBlank === true || (field.nullAsBlank === 'patch' && current))) row[name] = '';
+  }
   return row;
 }
 

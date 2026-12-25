@@ -128,6 +128,17 @@ describe('IPsec phase 2 dialog', { timeout: 30000 }, () => {
     expect(api.patch).toHaveBeenCalledWith('/vpn/ipsec/phase2', { id: 0, lifetime: 1800, rekey_time: 1620, rand_time: 180 });
   });
 
+  it('saves a transport entry whose hidden network types the API stored as blanks', async () => {
+    lists['/vpn/ipsec/phase2s'] = [{
+      ...phase2, mode: 'transport', localid_type: '', natlocalid_type: '', remoteid_type: '', remoteid_address: null, remoteid_netbits: null,
+    }];
+    show();
+    await openEdit();
+    type('Description', 'renamed');
+    save();
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/vpn/ipsec/phase2', { id: 0, descr: 'renamed' }));
+  });
+
   it("stays open with the API's reason when a save is refused, and starts clean the next time", async () => {
     const message = 'Field `natlocalid_type` value must match the `localid_type` value if either value is not an interface.';
     api.patch.mockRejectedValue(Object.assign(new Error('Request failed with status code 400'), { response: { status: 400, data: { message } } }));
