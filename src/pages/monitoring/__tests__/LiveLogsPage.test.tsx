@@ -60,6 +60,8 @@ describe('LiveLogsPage max entries', () => {
       message: `entry ${from + i};`,
     }));
   const poll = () => act(() => vi.advanceTimersByTimeAsync(3000));
+  // The first fetch runs on mount.
+  const firstLoad = () => act(() => vi.advanceTimersByTimeAsync(0));
 
   beforeEach(() => {
     vi.useFakeTimers();
@@ -76,7 +78,7 @@ describe('LiveLogsPage max entries', () => {
       .mockResolvedValue({ data: [...first, ...entries(6, 6)] } as never);
     render(<LiveLogsPage config={{ maxEntries: 3 }} />);
 
-    await poll();
+    await firstLoad();
     expect(screen.queryByText('entry 2;')).toBeNull();
     screen.getByText('entry 3;');
     screen.getByText('entry 5;');

@@ -194,20 +194,19 @@ export async function fetchFirewallStates(
 ): Promise<PaginatedResponse<FirewallState>> {
   const page = params?.page ?? 1;
   const perPage = params?.perPage ?? 25;
+  // Neither the real API nor the mock sends `total`, so the size is needed every time: ask for it
+  // alongside the page instead of after it, saving a whole round trip per load.
+  const currentStates = get<ApiResponse<{ currentstates?: number }>>('/firewall/states/size').then(
+    (size) => size.data?.currentstates,
+    () => undefined, // keep page length
+  );
   const response = await get<unknown>('/firewall/states', {
     params: { ...params, limit: perPage, offset: (page - 1) * perPage },
   });
   const body = response as { data?: unknown; total?: number };
   const rows = (Array.isArray(body.data) ? body.data : []) as Record<string, unknown>[];
   let total = body.total ?? rows.length;
-  if (body.total === undefined) {
-    try {
-      const size = await get<ApiResponse<{ currentstates?: number }>>('/firewall/states/size');
-      total = size.data?.currentstates ?? total;
-    } catch {
-      /* keep page length */
-    }
-  }
+  if (body.total === undefined) total = (await currentStates) ?? total;
   return {
     ...(response as ApiResponse<unknown>),
     data: rows.map(normalizeFirewallState),
