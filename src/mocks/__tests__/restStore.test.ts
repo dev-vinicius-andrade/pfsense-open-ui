@@ -127,5 +127,52 @@ describe('rest store: routing', () => {
     expect(s.handle('POST', '/routing/gateway/group', group)!.body.data).toMatchObject({ ipprotocol: 'inet' });
     expect(s.handle('POST', '/routing/static_route', { ...route, gateway: 'FAILOVER' })).toMatchObject({ status: 200 });
     expect(refusal(s, 'PATCH', '/routing/gateway', { id: 0, disabled: true })).toMatch(/400 .*gateway group/);
+    expect(refusal(s, 'DELETE', '/routing/gateway/group', { id: 0 })).toMatch(/409 .*referenced/);
+  });
+
+  const member = { gateway: 'WAN_GW', tier: 1 };
+  const group = { name: 'FAILOVER', priorities: [member] };
+
+  it('fills in the defaults of a gateway group', () => {
+    expect(store().handle('POST', '/routing/gateway/group', group)!.body.data).toEqual({
+      id: 0, name: 'FAILOVER', trigger: 'down', descr: '', ipprotocol: 'inet',
+      priorities: [{ id: 0, gateway: 'WAN_GW', tier: 1, virtual_ip: 'address' }],
+    });
+  });
+
+  it.each([
+    [{ name: undefined }, /400 .*`name` is required/],
+    [{ name: 'fail-over' }, /400 .*invalid characters/],
+    [{ name: 'lan' }, /400 .*existing interface/],
+    [{ trigger: 'loss' }, /400 .*`trigger` must be one of/],
+    [{ trigger: '' }, /400 .*`trigger` cannot be empty/],
+    [{ descr: 'x'.repeat(256) }, /400 .*`descr`/],
+    [{ priorities: undefined }, /400 .*`priorities` is required/],
+    [{ priorities: [] }, /400 .*minimum length/],
+    [{ priorities: [{ tier: 1 }] }, /400 .*nested.*`gateway` is required/],
+    [{ priorities: [{ gateway: 'NOPE', tier: 1 }] }, /400 .*nested.*could not locate/],
+    [{ priorities: [{ gateway: 'WAN_GW' }] }, /400 .*nested.*`tier` is required/],
+    [{ priorities: [{ ...member, tier: 0 }] }, /400 .*`tier` must be greater/],
+    [{ priorities: [{ ...member, tier: 6 }] }, /400 .*`tier` must be less/],
+    [{ priorities: [{ ...member, tier: '1' }] }, /400 .*`tier` must be of type/],
+    [{ priorities: [member, { ...member, tier: 2 }] }, /400 .*'gateway' must be unique/],
+    [{ priorities: [{ ...member, virtual_ip: 'nope' }] }, /400 .*`virtual_ip` could not locate/],
+  ])('refuses a gateway group with %j', (change, reason) => {
+    expect(refusal(store(), 'POST', '/routing/gateway/group', { ...group, ...change })).toMatch(reason);
+  });
+
+  it('keeps the name and the address family of a gateway group, but not its gateways', () => {
+    const s = store();
+    s.handle('POST', '/routing/gateway', { name: 'V6_GW', ipprotocol: 'inet6', interface: 'lan', gateway: '2001:db8::1' });
+    expect(s.handle('POST', '/routing/gateway/group', group)).toMatchObject({ status: 200 });
+    expect(refusal(s, 'POST', '/routing/gateway/group', group)).toMatch(/400 .*must be unique/);
+    expect(refusal(s, 'PATCH', '/routing/gateway/group', { id: 0, name: 'OTHER' })).toMatch(/400 .*cannot be changed/);
+    expect(refusal(s, 'PATCH', '/routing/gateway/group', { id: 0, priorities: [{ gateway: 'V6_GW', tier: 1 }] })).toMatch(/400 .*Expected inet, got inet6/);
+    // Only new members are looked up, and a new group may mix families.
+    expect(s.handle('DELETE', '/routing/gateway', { id: 0 })).toMatchObject({ status: 200 });
+    expect(s.handle('PATCH', '/routing/gateway/group', { id: 0, descr: 'x' })).toMatchObject({ status: 200 });
+    expect(refusal(s, 'PATCH', '/routing/gateway/group', { id: 0, priorities: [member] })).toMatch(/could not locate/);
+    const mixed = [{ gateway: 'DMZ_CORE', tier: 1 }, { gateway: 'V6_GW', tier: 2 }];
+    expect(s.handle('POST', '/routing/gateway/group', { name: 'MIX', priorities: mixed })).toMatchObject({ status: 200 });
   });
 });

@@ -7,16 +7,19 @@ const whole = (min: number, max?: number) => {
   return max === undefined ? schema : schema.max(max, `Must be ${max} or less`);
 };
 
+/** What the API accepts as the name of a gateway or gateway group. */
+export const gatewayNameSchema = z
+  .string()
+  .min(1, 'Name is required')
+  .max(31, 'Must be 31 characters or less')
+  .regex(/^\w+$/, 'Only letters, digits and _ are allowed')
+  .refine((v) => !/^\d+$/.test(v), 'Must not be only digits')
+  .refine((v) => !v.startsWith('pkg_'), 'Must not start with pkg_');
+
 /** The rules of the API's `RoutingGateway` model, so most refusals show at the field before anything is sent. */
 export const gatewaySchema: z.ZodType<RoutingGatewayInput, RoutingGatewayInput> = z
   .object({
-    name: z
-      .string()
-      .min(1, 'Name is required')
-      .max(31, 'Must be 31 characters or less')
-      .regex(/^\w+$/, 'Only letters, digits and _ are allowed')
-      .refine((v) => !/^\d+$/.test(v), 'Must not be only digits')
-      .refine((v) => !v.startsWith('pkg_'), 'Must not start with pkg_'),
+    name: gatewayNameSchema,
     descr: z.string(),
     disabled: z.boolean(),
     ipprotocol: z.enum(['inet', 'inet6']),

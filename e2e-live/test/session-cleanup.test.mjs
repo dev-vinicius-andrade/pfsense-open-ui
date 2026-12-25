@@ -132,9 +132,10 @@ test('cleanup removes every test object and nothing else', async () => {
   for (const n of [1, 2]) await session.call('POST', '/firewall/alias', { body: { name: `uitest_${n}`, type: 'host', address: ['192.0.2.1'] } });
   await session.call('POST', '/firewall/rule', { body: { type: 'pass', descr: 'uitest_r', disabled: true, interface: ['lan'], ipprotocol: 'inet', source: 'any', destination: 'any' } });
   await session.call('POST', '/system/certificate', { body: { descr: 'uitest_c', crt: 'x', prv: 'y' } });
-  // The route uses the gateway, so it has to go first.
+  // The route and the group use the gateway, so they have to go first.
   await session.call('POST', '/routing/gateway', { body: { name: 'uitest_gw', disabled: true, ipprotocol: 'inet', interface: 'wan', gateway: '192.0.2.1' } });
   await session.call('POST', '/routing/static_route', { body: { network: '198.51.100.0/24', gateway: 'uitest_gw', descr: 'uitest_route', disabled: true } });
+  await session.call('POST', '/routing/gateway/group', { body: { name: 'uitest_group', priorities: [{ gateway: 'uitest_gw', tier: 1 }] } });
   await session.call('POST', '/system/certificate_authority', { body: { descr: 'uitest_ca', crt: 'x' } });
   const { refid } = (await session.list('/system/certificate_authorities')).find((ca) => ca.descr === 'uitest_ca');
   await session.call('POST', '/vpn/openvpn/client', {
@@ -146,7 +147,7 @@ test('cleanup removes every test object and nothing else', async () => {
   const result = await cleanup({ session, guard, box: backend });
   assert.deepEqual(result.problems, []);
   assert.deepEqual(result.removed.slice(-2), ['certificate', 'certificateAuthority']);
-  assert.equal(result.removed.length, 8);
+  assert.equal(result.removed.length, 9);
   assert.equal(backend.renderConfig(), before);
 });
 

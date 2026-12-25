@@ -169,6 +169,9 @@ const RoutingGatewaysPanel = lazy(() =>
 const StaticRoutesPanel = lazy(() =>
   import('./panels/StaticRoutesPanel').then((m) => ({ default: m.StaticRoutesPanel })),
 );
+const GatewayGroupsPanel = lazy(() =>
+  import('./panels/GatewayGroupsPanel').then((m) => ({ default: m.GatewayGroupsPanel })),
+);
 
 export const ROUTING_PANELS: PanelDefinition[] = [
   {
@@ -204,6 +207,24 @@ export const ROUTING_PANELS: PanelDefinition[] = [
       { key: 'showGateway', label: 'Show Gateway', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showStatus', label: 'Show Enabled/Disabled', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showEditAction', label: 'Show Edit Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
+      { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
+  },
+  {
+    id: 'gateway-groups',
+    title: 'Gateway Groups',
+    description: 'Create, edit and delete gateway groups',
+    component: GatewayGroupsPanel,
+    defaultLayout: { x: 0, y: ROW_HEIGHT * 2, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'primary',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showGateways', label: 'Show Gateways', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showTrigger', label: 'Show Trigger Level', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showEditAction', label: 'Show Edit Action', type: 'boolean', defaultValue: true, section: 'Features' },
       { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
       { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },

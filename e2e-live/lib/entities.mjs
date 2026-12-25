@@ -100,6 +100,25 @@ export const ENTITIES = {
       return isTestObject(ENTITIES.gateway, gateway) ? undefined : 'the route would use a gateway that is not a test gateway';
     },
   },
+  gatewayGroup: {
+    single: '/routing/gateway/group',
+    list: '/routing/gateway/groups',
+    xml: 'gateways/gateway_group',
+    marks: ['name'],
+    apply: '/routing/apply',
+    deleteInBody: true,
+    // A group cannot be disabled itself, so none of its members may carry traffic.
+    unsafe: async (o, { fetchList }) => {
+      if (!has(o.priorities)) return 'the group would have no known members';
+      const gateways = await fetchList('/routing/gateways');
+      const isTestGateway = ({ gateway: name }) => {
+        const gateway = gateways.find((g) => g.name === name);
+        return isTestObject(ENTITIES.gateway, gateway) && isOn(gateway.disabled);
+      };
+      if (!o.priorities.every(isTestGateway)) return 'a member is not a disabled test gateway';
+      return o.priorities.every((m) => (m.virtual_ip ?? 'address') === 'address') ? undefined : 'a member would use a virtual IP';
+    },
+  },
   gateway: {
     single: '/routing/gateway',
     list: '/routing/gateways',

@@ -3,7 +3,7 @@ import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import { applyRoutingChanges, fetchRoutingPending, routingQueryKeys } from '@/api/modules/routing';
 import { useCurrentPageId } from '@/layout/useCurrentPageId';
 
-/** Offers to apply saved gateways and static routes; they share one pending state. */
+/** Offers to apply saved gateways, gateway groups and static routes; they share one pending state. */
 export function RoutingPendingBanner() {
   const queryClient = useQueryClient();
   const { data: hasPendingChanges = false } = useQuery({

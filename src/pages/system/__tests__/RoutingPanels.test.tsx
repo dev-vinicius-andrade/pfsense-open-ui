@@ -21,6 +21,7 @@ vi.mock('@/api/client', () => {
 });
 
 import { MutationErrorToaster } from '@/components/shared/MutationErrorToaster';
+import { GatewayGroupsPanel } from '../panels/GatewayGroupsPanel';
 import { RoutingGatewaysPanel } from '../panels/RoutingGatewaysPanel';
 import { StaticRoutesPanel } from '../panels/StaticRoutesPanel';
 import { RoutingPendingBanner } from '../routing/RoutingPendingBanner';
@@ -53,6 +54,7 @@ const show = (path = '/system/routing') =>
           {path === '/system/routing' && <RoutingPendingBanner />}
           <RoutingGatewaysPanel panelId="routing-gateways" />
           <StaticRoutesPanel panelId="static-routes" />
+          <GatewayGroupsPanel panelId="gateway-groups" />
         </MemoryRouter>
       </SnackbarProvider>
     </QueryClientProvider>,
@@ -171,10 +173,91 @@ describe('static routes', () => {
   }, SLOW);
 });
 
+describe('gateway groups', () => {
+  const add = (body: Body) => rest.handle('POST', '/routing/gateway/group', body);
+
+  it('creates, edits and deletes a group', async () => {
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Gateway Group' }, LOAD));
+    press('Create');
+    expect(dialog().getByText('Name is required')).toBeTruthy();
+    expect(dialog().getByText('Choose a tier for at least one gateway')).toBeTruthy();
+    type('Name', 'WAN_GW');
+    expect(dialog().getByText('A gateway has this name')).toBeTruthy();
+    type('Name', 'FAILOVER');
+    await pick(await dialog().findByLabelText('WAN_GW', {}, LOAD), /^Tier 1$/);
+    await pick(dialog().getByLabelText('DMZ_CORE'), /^Tier 2$/);
+    await pick(dialog().getByLabelText('Trigger Level'), /^Packet Loss$/);
+    press('Create');
+    await closed();
+    expect(http.writes).toEqual([{
+      method: 'POST', path: '/routing/gateway/group',
+      body: {
+        name: 'FAILOVER', trigger: 'downloss', descr: '',
+        priorities: [{ gateway: 'WAN_GW', tier: 1, virtual_ip: 'address' }, { gateway: 'DMZ_CORE', tier: 2, virtual_ip: 'address' }],
+      },
+    }]);
+    expect(await screen.findByText('WAN_GW (Tier 1), DMZ_CORE (Tier 2)', {}, LOAD)).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Apply Changes' }, LOAD)).toBeTruthy();
+
+    fireEvent.click((await rowOf('FAILOVER')).getByRole('button', { name: 'Edit' }));
+    expect(dialog().getByLabelText('Name')).toHaveProperty('disabled', true);
+    await pick(dialog().getByLabelText('WAN_GW'), /^Never$/);
+    press('Save');
+    await closed();
+    expect(http.writes[1].body).toEqual({ id: 0, priorities: [{ gateway: 'DMZ_CORE', tier: 2, virtual_ip: 'address' }] });
+
+    fireEvent.click((await rowOf('FAILOVER')).getByRole('button', { name: 'Delete' }));
+    press('Delete');
+    await closed();
+    expect(rows('/routing/gateway/groups')).toEqual([]);
+  }, SLOW);
+
+  it('only offers gateways of the family the group has', async () => {
+    rest.handle('POST', '/routing/gateway', { name: 'V6_GW', ipprotocol: 'inet6', interface: 'lan', gateway: '2001:db8::1' });
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add Gateway Group' }, LOAD));
+    await pick(await dialog().findByLabelText('V6_GW', {}, LOAD), /^Tier 1$/);
+    expect(dialog().queryByLabelText('WAN_GW')).toBeNull();
+    await pick(dialog().getByLabelText('V6_GW'), /^Never$/);
+    expect(dialog().getByLabelText('WAN_GW')).toBeTruthy();
+  }, SLOW);
+
+  it('shows a member whose gateway is gone, and wants it out before the members change', async () => {
+    add({ name: 'FAILOVER', priorities: [{ gateway: 'WAN_GW', tier: 1 }, { gateway: 'DMZ_CORE', tier: 2 }] });
+    rest.handle('DELETE', '/routing/gateway', { id: 0 });
+    show();
+    fireEvent.click((await rowOf('FAILOVER')).getByRole('button', { name: 'Edit' }));
+    expect(await dialog().findByText('This gateway no longer exists', {}, LOAD)).toBeTruthy();
+    await pick(dialog().getByLabelText('DMZ_CORE'), /^Tier 1$/);
+    press('Save');
+    expect(dialog().getByText('WAN_GW no longer exists; set it to Never')).toBeTruthy();
+    await pick(dialog().getByLabelText('WAN_GW'), /^Never$/);
+    press('Save');
+    await closed();
+    expect(rows('/routing/gateway/groups')[0].priorities).toMatchObject([{ gateway: 'DMZ_CORE', tier: 1 }]);
+  }, SLOW);
+
+  it('warns about a group with a virtual IP, and says why a group in use stays', async () => {
+    rest.seed('/routing/gateway/groups', [
+      { name: 'VIP_GROUP', trigger: 'down', descr: '', ipprotocol: 'inet', priorities: [{ gateway: 'WAN_GW', tier: 1, virtual_ip: '65a0b1c2d3e4f' }] },
+    ]);
+    rest.handle('POST', '/routing/static_route', { network: '198.51.100.0/24', gateway: 'VIP_GROUP' });
+    show();
+    fireEvent.click((await rowOf('WAN_GW (Tier 1)')).getByRole('button', { name: 'Edit' }));
+    expect(dialog().getByText(/uses a virtual IP/)).toBeTruthy();
+    press('Cancel');
+    await closed();
+    fireEvent.click((await rowOf('WAN_GW (Tier 1)')).getByRole('button', { name: 'Delete' }));
+    press('Delete');
+    expect(await screen.findByText(/referenced by another existing object/, {}, LOAD)).toBeTruthy();
+  }, SLOW);
+});
+
 describe('the apply prompt', () => {
   it('comes with the panels when they are on another page', async () => {
     rest.handle('DELETE', '/routing/static_route', { id: 0 });
     show('/p/my-page');
-    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Apply Changes' })).toHaveLength(2), LOAD);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Apply Changes' })).toHaveLength(3), LOAD);
   }, SLOW);
 });

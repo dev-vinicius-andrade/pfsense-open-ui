@@ -231,6 +231,9 @@ export class DemoBackend {
           interface: g.interface, gateway: g.gateway, name: g.name, weight: g.weight, ipprotocol: g.ipprotocol, descr: g.descr,
           monitor: g.monitor, disabled: flag(g.disabled),
         })),
+        gateway_group: all('gatewayGroup', (g) => ({
+          name: g.name, item: g.priorities?.map((m) => `${m.gateway}|${m.tier}|${m.virtual_ip}`), trigger: g.trigger, descr: g.descr,
+        })),
       },
       staticroutes: { route: all('staticRoute', (r) => ({ network: r.network, gateway: r.gateway, descr: r.descr, disabled: flag(r.disabled) })) },
       vlans: { vlan: all('vlan', (v) => ({ if: v.if, tag: v.tag, pcp: v.pcp, descr: v.descr })) },
