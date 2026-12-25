@@ -133,6 +133,7 @@ async function runSuite({ suite, position, options, target, session, secrets, de
     secrets,
     signal: stop.signal,
     results: run.results,
+    guard,
     log: (r) => say(`  ${MARKS[r.status]} ${r.name}${r.status === 'pass' ? '' : `\n         ${r.notes.join('\n         ')}`}`),
   });
   area.protectedInterfaces = guard.context.protectedInterfaces;

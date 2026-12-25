@@ -102,6 +102,9 @@ test('the throwaway certificate is a valid one and fits its key', () => {
   const parsed = new X509Certificate(certificate);
   assert.equal(parsed.subject, 'CN=uitest_cert');
   assert.ok(parsed.verify(parsed.publicKey) && parsed.checkPrivateKey(createPrivateKey(privateKey)));
+  assert.equal(parsed.ca, false);
+  const authority = new X509Certificate(selfSignedCertificate('uitest_ca', { authority: true }).certificate);
+  assert.ok(authority.ca && authority.verify(authority.publicKey));
 });
 
 test('the box is recognised by the certificate in its config.xml', async () => {
@@ -132,9 +135,18 @@ test('cleanup removes every test object and nothing else', async () => {
   // The route uses the gateway, so it has to go first.
   await session.call('POST', '/routing/gateway', { body: { name: 'uitest_gw', disabled: true, ipprotocol: 'inet', interface: 'wan', gateway: '192.0.2.1' } });
   await session.call('POST', '/routing/static_route', { body: { network: '198.51.100.0/24', gateway: 'uitest_gw', descr: 'uitest_route', disabled: true } });
+  await session.call('POST', '/system/certificate_authority', { body: { descr: 'uitest_ca', crt: 'x' } });
+  const { refid } = (await session.list('/system/certificate_authorities')).find((ca) => ca.descr === 'uitest_ca');
+  await session.call('POST', '/vpn/openvpn/client', {
+    body: {
+      description: 'uitest_c', disable: true, mode: 'p2p_tls', dev_mode: 'tun', protocol: 'UDP4', interface: 'wan', server_addr: '192.0.2.80', server_port: '1194',
+      caref: refid, data_ciphers: ['AES-256-GCM'], data_ciphers_fallback: 'AES-256-GCM', digest: 'SHA256',
+    },
+  });
   const result = await cleanup({ session, guard, box: backend });
   assert.deepEqual(result.problems, []);
-  assert.equal(result.removed.length, 6);
+  assert.deepEqual(result.removed.slice(-2), ['certificate', 'certificateAuthority']);
+  assert.equal(result.removed.length, 8);
   assert.equal(backend.renderConfig(), before);
 });
 

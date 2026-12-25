@@ -70,10 +70,14 @@ export interface OpenVpnServerCreateInput {
 
 export interface OpenVpnServerUpdateInput extends Partial<OpenVpnServerCreateInput> {}
 
+/** `auth` signs the control channel with the TLS key, `crypt` also encrypts it. */
+export type OpenVpnTlsType = 'auth' | 'crypt';
+
 export interface OpenVpnClient {
   /** Position in the API's list: what PATCH and DELETE take. Not the same as `vpnid`. */
   id: number;
   vpnid: number;
+  /** The API only has `p2p_tls` for clients. */
   mode: OpenVpnMode;
   protocol: OpenVpnProtocol;
   interface: string;
@@ -85,15 +89,20 @@ export interface OpenVpnClient {
   data_ciphers: string[];
   cipher: OpenVpnCipher;
   auth_digest: OpenVpnAuthDigest;
+  /** Whether there is a TLS key. The API returns the key itself, which is dropped when the answer is read. */
   tlsauth_enable: boolean;
+  tls_type?: OpenVpnTlsType;
   certref: string;
   caref?: string;
+  auth_user?: string;
+  tunnel_network?: string;
+  /** API fields stored as `''` that the API refuses to save again; see `updateOpenVpnClient`. */
+  blank_fields: string[];
   created_at?: string;
   updated_at?: string;
 }
 
 export interface OpenVpnClientCreateInput {
-  mode: OpenVpnMode;
   protocol: OpenVpnProtocol;
   interface: string;
   remote_addr: string;
@@ -103,8 +112,16 @@ export interface OpenVpnClientCreateInput {
   cipher: OpenVpnCipher;
   auth_digest: OpenVpnAuthDigest;
   tlsauth_enable?: boolean;
-  certref: string;
-  caref?: string;
+  /** Static key of the server. Blank on an edit means "keep the current key". */
+  tls_key?: string;
+  tls_type?: OpenVpnTlsType;
+  /** Optional: a server may ask for a user name and password only. */
+  certref?: string;
+  caref: string;
+  auth_user?: string;
+  /** Never returned by the API. Blank on an edit means "keep the current password". */
+  auth_pass?: string;
+  tunnel_network?: string;
 }
 
 export interface OpenVpnClientUpdateInput extends Partial<OpenVpnClientCreateInput> {}
@@ -512,8 +529,6 @@ function normalizeOpenVpnCommon(raw: Raw) {
     data_ciphers: ciphers,
     cipher: (ciphers[0] ?? raw.data_ciphers_fallback ?? 'AES-256-GCM') as OpenVpnCipher,
     auth_digest: String(raw.digest ?? 'SHA256') as OpenVpnAuthDigest,
-    // `tls` (the key) is never returned; `use_tls` says whether there is one.
-    tlsauth_enable: Boolean(raw.use_tls),
     certref: String(raw.certref ?? ''),
     caref: optStr(raw.caref),
   };
@@ -522,6 +537,8 @@ function normalizeOpenVpnCommon(raw: Raw) {
 export function normalizeOpenVpnServer(raw: Raw): OpenVpnServer {
   return {
     ...normalizeOpenVpnCommon(raw),
+    // `tls` (the key) is never returned; `use_tls` says whether there is one.
+    tlsauth_enable: Boolean(raw.use_tls),
     local_port: Number(raw.local_port ?? 1194),
     maxclients: raw.maxclients != null ? Number(raw.maxclients) : undefined,
     topology: raw.topology === 'net30' ? 'net30' : 'subnet',
@@ -530,11 +547,20 @@ export function normalizeOpenVpnServer(raw: Raw): OpenVpnServer {
   };
 }
 
+/** Client fields that take null but not `''`. */
+const OPENVPN_CLIENT_NULLABLE = ['local_port', 'proxy_addr', 'proxy_port', 'auth_user', 'tls', 'certref'];
+
 export function normalizeOpenVpnClient(raw: Raw): OpenVpnClient {
   return {
     ...normalizeOpenVpnCommon(raw),
+    // Clients have no `use_tls`, and their key is not hidden by the API: only note that there is one.
+    tlsauth_enable: Boolean(raw.tls),
+    tls_type: raw.tls_type === 'auth' || raw.tls_type === 'crypt' ? raw.tls_type : undefined,
     remote_addr: String(raw.server_addr ?? ''),
     remote_port: Number(raw.server_port ?? 1194),
+    auth_user: optStr(raw.auth_user),
+    tunnel_network: optStr(raw.tunnel_network),
+    blank_fields: OPENVPN_CLIENT_NULLABLE.filter((name) => raw[name] === ''),
   };
 }
 
@@ -552,16 +578,16 @@ function toWireOpenVpnCommon(input: Raw): Raw {
   if (input.auth_digest !== undefined) wire.digest = input.auth_digest;
   if (input.certref !== undefined) wire.certref = input.certref;
   if (input.caref !== undefined) wire.caref = input.caref;
-  if (input.tlsauth_enable !== undefined) {
-    wire.use_tls = input.tlsauth_enable;
-    // The API makes a key when none is sent. Only sent with the switch, so `tls-crypt` setups are left alone.
-    if (input.tlsauth_enable) wire.tls_type = 'auth';
-  }
   return wire;
 }
 
 export function toWireOpenVpnServer(input: Partial<OpenVpnServerCreateInput>): Raw {
   const wire = toWireOpenVpnCommon(input as Raw);
+  if (input.tlsauth_enable !== undefined) {
+    wire.use_tls = input.tlsauth_enable;
+    // The API makes a key when none is sent. Only sent with the switch, so `tls-crypt` setups are left alone.
+    if (input.tlsauth_enable) wire.tls_type = 'auth';
+  }
   if (input.local_port !== undefined) wire.local_port = String(input.local_port);
   if (input.maxclients !== undefined) wire.maxclients = input.maxclients;
   if (input.topology !== undefined) wire.topology = input.topology;
@@ -576,6 +602,18 @@ export function toWireOpenVpnClient(input: Partial<OpenVpnClientCreateInput>): R
   const wire = toWireOpenVpnCommon(input as Raw);
   if (input.remote_addr !== undefined) wire.server_addr = input.remote_addr;
   if (input.remote_port !== undefined) wire.server_port = String(input.remote_port);
+  // These take null when there is none, never `''`.
+  if (input.certref !== undefined) wire.certref = input.certref || null;
+  if (input.auth_user !== undefined) wire.auth_user = input.auth_user || null;
+  // Without a user name the API drops the password.
+  if (input.auth_pass) wire.auth_pass = input.auth_pass;
+  if (input.tlsauth_enable === false) wire.tls = null;
+  if (input.tlsauth_enable) {
+    // Unlike for a server the API makes no key: it has to be the one of the server.
+    if (input.tls_key) wire.tls = input.tls_key;
+    wire.tls_type = input.tls_type ?? 'auth';
+  }
+  if (input.tunnel_network !== undefined) wire.tunnel_network = input.tunnel_network;
   return wire;
 }
 
@@ -762,20 +800,36 @@ export async function fetchOpenVpnClient(id: number): Promise<ApiResponse<OpenVp
   return { ...response, data: normalizeOpenVpnClient(response.data) };
 }
 
+/** The answer to a write holds the TLS key in clear text, so it is read like a list entry. */
+const savedOpenVpnClient = (response: ApiResponse<Raw>): ApiResponse<OpenVpnClient> => ({
+  ...response,
+  data: normalizeOpenVpnClient(response.data ?? {}),
+});
+
 export async function createOpenVpnClient(
   input: OpenVpnClientCreateInput,
 ): Promise<ApiResponse<OpenVpnClient>> {
-  return post<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', { dev_mode: 'tun', ...toWireOpenVpnClient(input) });
+  return savedOpenVpnClient(
+    await post<ApiResponse<Raw>>('/vpn/openvpn/client', { mode: 'p2p_tls', dev_mode: 'tun', ...toWireOpenVpnClient(input) }),
+  );
 }
 
 export async function updateOpenVpnClient(
   client: OpenVpnClient,
   input: OpenVpnClientUpdateInput,
 ): Promise<ApiResponse<OpenVpnClient>> {
-  return patch<ApiResponse<OpenVpnClient>>('/vpn/openvpn/client', {
-    id: client.id,
-    ...openVpnChanges(client, toWireOpenVpnClient(client), toWireOpenVpnClient(input)),
-  });
+  const stored = toWireOpenVpnClient(client);
+  // The stored key is not known here; it only has to differ from null for "off" to count as a change.
+  if (client.tlsauth_enable) stored.tls = 'stored';
+  return savedOpenVpnClient(
+    await patch<ApiResponse<Raw>>('/vpn/openvpn/client', {
+      id: client.id,
+      // The API checks the whole object again on every PATCH and refuses the `''` that pfSense itself (and the
+      // API, for a client without TLS key) writes for "not set". Null means the same and is accepted.
+      ...Object.fromEntries(client.blank_fields.map((name) => [name, null])),
+      ...openVpnChanges(client, stored, toWireOpenVpnClient(input)),
+    }),
+  );
 }
 
 export async function deleteOpenVpnClient(id: number): Promise<ApiResponse<null>> {

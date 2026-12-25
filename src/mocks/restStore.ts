@@ -43,6 +43,8 @@ interface Field {
   /** Cannot change after creation. */
   fixed?: boolean;
   check?: (value: string, row: Row) => string | null;
+  /** Null is written to the configuration, and read back, as `''` (the package's Base64Field). */
+  nullAsBlank?: boolean;
 }
 
 interface Collection {
@@ -82,6 +84,8 @@ class ApiFailure extends Error {
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 const isIp = (v: string) => IPV4.test(v) || (v.includes(':') && /^[0-9a-fA-F:.]+$/.test(v));
 const isCidr = (v: string) => /\/\d{1,3}$/.test(v) && isIp(v.replace(/\/\d{1,3}$/, ''));
+/** Two labels at least, like pfSense's `is_fqdn`. */
+const isFqdn = (v: string) => !IPV4.test(v) && /^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i.test(v);
 const isInterface = (v: string) => /^(wan|lan|opt\d+|l2tp|pppoe|openvpn|enc0)$/.test(v);
 
 type Family = 'inet' | 'inet6';
@@ -285,6 +289,18 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     isKeywordNet(v) || (interfaces && isInterface(v)) ? null : `value \`${v}\` is invalid`;
   const phase2Bits = (when: (r: Row) => boolean): Field => ({ kind: 'number', required: true, when });
 
+  /** A field that names an object of another list, which has to exist. */
+  const reference = (many: string, field: string, model: string) => (v: string) => {
+    if (result.find((c) => c.many === many)!.rows.some((r) => r.refid === v)) return null;
+    throw new ApiFailure(404, `Field \`${field}\` could not locate \`${model}\` object with \`refid\` set to \`${v}\``);
+  };
+  const host = (v: string) => (isIp(v) || isFqdn(v) ? null : `must be a valid IPv4 address, IPv6 address, FQDN, received \`${v}\``);
+  const subnet4 = (v: string) => (isCidr(v) && !v.includes(':') ? null : `must be a valid subnet CIDR, received \`${v}\``);
+  const originInterface = (v: string) =>
+    v === 'lo0' || v.startsWith('_vip') || result.find((c) => c.many === '/interfaces')!.rows.some((r) => r.id === v)
+      ? null
+      : `must be one of the interfaces, received \`${v}\``;
+
   const openVpnCommon: Record<string, Field> = {
     vpnid: num(null, { readOnly: true }),
     description: str(),
@@ -297,15 +313,12 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     data_ciphers_fallback: needed(),
     digest: needed(),
     remote_network: list(),
-    use_tls: bool(),
-    tls: { kind: 'string', init: 'generated-key', when: (r) => r.use_tls === true, secret: true },
-    tls_type: needed({ choices: ['auth', 'crypt'], when: (r) => r.use_tls === true }),
   };
   const nextVpnId = (row: Row, rows: Row[]) => {
     row.vpnid = Math.max(0, ...rows.map((r) => Number(r.vpnid ?? 0))) + 1;
   };
 
-  return [
+  const result: Collection[] = [
     {
       one: '/firewall/rule', many: '/firewall/rules', rows: [], applyPath: '/firewall/apply',
       fields: {
@@ -424,6 +437,9 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       one: '/vpn/openvpn/server', many: '/vpn/openvpn/servers', rows: [], onCreate: nextVpnId,
       fields: {
         ...openVpnCommon,
+        use_tls: bool(),
+        tls: { kind: 'string', init: 'generated-key', when: (r) => r.use_tls === true, secret: true },
+        tls_type: needed({ choices: ['auth', 'crypt'], when: (r) => r.use_tls === true }),
         mode: needed({ choices: OPENVPN_MODES }),
         certref: needed(),
         local_port: str('1194', { check: plainPort }),
@@ -438,10 +454,25 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       one: '/vpn/openvpn/client', many: '/vpn/openvpn/clients', rows: [], onCreate: nextVpnId,
       fields: {
         ...openVpnCommon,
-        mode: str('p2p_tls', { choices: ['p2p_tls'] }),
-        certref: optional(),
-        server_addr: needed(),
+        interface: needed({ when: (r) => r.protocol !== 'UDP' && r.protocol !== 'TCP', check: originInterface }),
+        caref: needed({ check: reference('/system/certificate_authorities', 'caref', 'Certificate Authority') }),
+        certref: optional({ check: reference('/system/certificates', 'certref', 'Certificate') }),
+        mode: needed({ choices: ['p2p_tls'] }),
+        server_addr: needed({ check: host }),
         server_port: needed({ check: plainPort }),
+        local_port: optional({ check: plainPort }),
+        proxy_addr: optional({ check: host }),
+        proxy_port: optional({ check: plainPort }),
+        proxy_authtype: { kind: 'string', init: 'none', choices: ['none', 'basic', 'ntlm'] },
+        proxy_user: needed({ when: (r) => r.proxy_authtype !== 'none' }),
+        proxy_passwd: needed({ when: (r) => r.proxy_authtype !== 'none', secret: true }),
+        auth_user: optional(),
+        auth_pass: optional({ when: (r) => r.auth_user !== null, secret: true }),
+        // Not a secret to the package: unlike the server's, this key is in every answer. There is no `use_tls`.
+        tls: optional({ check: (v) => (v.includes('OpenVPN Static key V1-----') ? null : 'must be a valid OpenVPN TLS key'), nullAsBlank: true }),
+        tls_type: needed({ choices: ['auth', 'crypt'], when: (r) => r.tls !== null }),
+        tlsauth_keydir: { kind: 'string', init: 'default', choices: ['default', '0', '1', '2'], when: (r) => r.tls !== null },
+        tunnel_network: str('', { check: subnet4 }),
       },
     },
     {
@@ -636,6 +667,7 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       onCreate: (row, rows) => { row.refid = `ca${rows.length}`; },
     },
   ];
+  return result;
 }
 
 interface Singleton {
@@ -708,6 +740,8 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
         throw new ApiFailure(400, `Field \`${name}\` must be less than or equal to \`${field.max}\`.`);
       }
     }
+    // The whole object is checked again on a PATCH, also the values that were not sent.
+    if (!sent && value === '' && !field.empty) throw new ApiFailure(400, `Field \`${name}\` cannot be empty.`);
     row[name] = value ?? null;
   }
   for (const [name, field] of Object.entries(fields)) {
@@ -726,6 +760,7 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
       if (problem) throw new ApiFailure(400, `Field \`${name}\` ${problem}.`);
     }
   }
+  for (const [name, field] of Object.entries(fields)) if (field.nullAsBlank && row[name] === null) row[name] = '';
   return row;
 }
 

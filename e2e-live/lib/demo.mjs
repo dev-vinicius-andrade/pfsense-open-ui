@@ -248,6 +248,10 @@ export class DemoBackend {
       },
       openvpn: {
         'openvpn-server': all('openvpnServer', (s) => ({ mode: s.mode, protocol: s.protocol, local_port: s.local_port, description: s.description, disable: flag(s.disable), maxclients: s.maxclients, interface: s.interface })),
+        'openvpn-client': all('openvpnClient', (c) => ({
+          mode: c.mode, protocol: c.protocol, interface: c.interface, server_addr: c.server_addr, server_port: c.server_port, description: c.description,
+          disable: flag(c.disable), auth_user: c.auth_user, tls: Buffer.from(c.tls ?? '').toString('base64'), tls_type: c.tls_type, caref: c.caref, certref: c.certref,
+        })),
       },
       ipsec: {
         phase1: all('ipsecPhase1', (p) => ({ iketype: p.iketype, interface: p.interface, 'remote-gateway': p.remote_gateway, lifetime: p.lifetime, descr: p.descr, disabled: flag(p.disabled) })),
@@ -260,6 +264,7 @@ export class DemoBackend {
         })),
       },
       cert: all('certificate', (c) => ({ refid: c.refid, descr: c.descr, crt: Buffer.from(c.crt ?? '').toString('base64') })),
+      ca: all('certificateAuthority', (c) => ({ refid: c.refid, descr: c.descr, crt: Buffer.from(c.crt ?? '').toString('base64') })),
       installedpackages: {
         wireguard: {
           tunnels: { item: all('wireguardTunnel', (t) => ({ name: t.name, descr: t.descr, enabled: t.enabled ? 'yes' : 'no', listenport: t.listenport, mtu: t.mtu })) },

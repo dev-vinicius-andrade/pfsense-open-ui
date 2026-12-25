@@ -171,6 +171,16 @@ export const ENTITIES = {
         : 'the phase 2 would join a phase 1 that is not a disabled test phase 1';
     },
   },
+  openvpnClient: {
+    single: '/vpn/openvpn/client',
+    list: '/vpn/openvpn/clients',
+    xml: 'openvpn/openvpn-client',
+    marks: ['description'],
+    unsafe: (o) => {
+      if (!isOn(o.disable)) return 'the client would be enabled';
+      return TEST_NET.test(o.server_addr) ? undefined : 'a test client only names servers in 192.0.2.0/24';
+    },
+  },
   ipsecPhase1: {
     single: '/vpn/ipsec/phase1',
     list: '/vpn/ipsec/phase1s',
@@ -238,6 +248,14 @@ export const ENTITIES = {
     list: '/system/certificates',
     xml: 'cert',
     marks: ['descr'],
+  },
+  /** Not made in the UI, which has no page for it; the OpenVPN forms need one to choose. */
+  certificateAuthority: {
+    single: '/system/certificate_authority',
+    list: '/system/certificate_authorities',
+    xml: 'ca',
+    marks: ['descr'],
+    unsafe: (o) => (isOn(o.trust) ? 'the firewall itself would trust the test authority' : undefined),
   },
 };
 
