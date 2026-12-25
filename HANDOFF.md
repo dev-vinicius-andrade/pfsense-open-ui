@@ -449,3 +449,25 @@ npm run lint         # oxlint
 ## Starters live in Gallery
 
 UI Preferences > Gallery shows the built-in starters (`StartersTab`, works offline) above the community packs; a failed download only affects the community part. The Starters section is gone; `?tab=starters` still opens Gallery (`LEGACY_SETTINGS_SECTIONS`). Older notes that mention a Starters tab mean this.
+
+## Live test sweep (2026-12-25, branch `fix/live-test-sweep-3`)
+
+`npm run test:live` was run against the lab box (pfSense CE 2.9.2, WAN only, no LAN). Run 1 (full): 105 passed, 5 failed. Run 3 (firewall, interfaces, services and VPN only): 41 passed, 3 failed, all three caused by the box's `/ui/` build being replaced during the run (see below). Run 2 was killed by a restart of the tool driving it. No `uitest_` objects were left on the box after any run.
+
+Fixed (one commit each):
+
+- `01b2a03` The rule form and rule table took `?iface=` from the URL without checking it, so `?iface=lan` on a WAN-only box posted an interface the API refuses (400). `resolveActiveInterfaceTab` (`src/pages/firewall/activeInterfaceTab.ts`) now falls back to the first real interface.
+- `9dc4c20` Create/edit dialogs stayed open and said nothing when the API refused a save; the only error path was a toast outside the dialog. `MutationErrorAlert` and `describeMutationError` (`src/components/shared/`) now show the API's reason inside the dialog, with a plain "Package not installed" notice for `requires the '<pkg>' package` answers. Wired into cron, IPsec, firewall rule, OpenVPN, WireGuard, tunables, users/groups and certificate import. A failed save now shows both the toast and the inline alert; dropping the toast for dialogs is an open UX choice.
+- `8c49d54` `usePolling` used `setInterval` with no first call, so monitoring panels showed "Loading..." for the whole first interval, and slow answers let polls pile up (about 10 requests in flight after one stall). It now calls on mount and schedules the next call only after the previous one finishes. The state table also asks for its size in parallel with the page.
+- `4be761f` Services queries no longer retry 4xx answers (`retryUnlessClientError`), and the DHCP, DNS resolver and DNS forwarder tabs do not fetch tables that are hidden.
+- `6151a04` and `e708245` are test-side fixes in `e2e-live/`: the floating and plain rule steps use interfaces the box has (any number of real options, with the stored check built from what was chosen); the IPsec lifetime step sets 86400 (the form never sends `rekey_time`, so the API keeps the one chosen at create time, which is above 3600). Two more test-side fixes of the same night, skipping cron steps without `pfSense-pkg-Cron` and not expecting an apply prompt after a virtual IP delete, were made independently on `main` in #50 and were dropped from this branch when it was rebased. The virtual IP case was read from the API source (`VirtualIP::_delete` stages nothing), to be confirmed on a box.
+
+Things to know:
+
+- `test:live` drives the UI deployed on the box (`https://<box>/ui/`), not the working tree. `src/` fixes are covered by unit tests only until a build of the branch is deployed there.
+- The lab box stops answering API requests for about 10 s roughly once a minute (seen at 60 to 75 s intervals). It explains the slow GRE page, certificate delete and DNS forwarder host override delete steps. The cause on the box is not known.
+- During run 3 the box's served chunk names changed (`DhcpServerPanel-BSE7AadI.js` requested, `DhcpServerPanel-DvtC7NNu.js` served), so lazy chunks returned 404 and asset requests failed. Treat failures with `Failed to fetch dynamically imported module` as a redeploy during the run, not an app bug.
+- The 52 to 75 s DHCP, NTP and SSH "form reacts to a change" steps in run 1 were not traced to a cause.
+- Not re-run after the fixes: pages, NAT, system, preferences, routes and routing areas. No fully clean run exists yet.
+- The demo mock (`src/mocks/restStore.ts`) and `docker/mock-api` still mark a virtual IP delete as pending apply, which does not match the real box.
+- Tooling: vitest needs Node 22 (it crashes on Node 20), the live test needs Node 20 or newer, and `oxlint` crashes on this CPU ("Illegal instruction"). `npm run test:live:unit` needs Node 22 because the `node --test` glob is not expanded on Node 20. The test needs an interactive terminal; under automation it ran through `script -qec`.
