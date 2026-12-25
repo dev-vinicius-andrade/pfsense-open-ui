@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useForm, useWatch, Controller } from 'react-hook-form';
@@ -23,9 +23,16 @@ import {
   Divider,
   Stack,
 } from '@mui/material';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
-import { fetchInterfaces, fetchInterfacesPending, isPppInterface, updateInterface } from '@/api/modules/interfaces';
+import {
+  fetchInterfaces,
+  fetchInterfacesPending,
+  isPppInterface,
+  settingsLostOnSave,
+  updateInterface,
+} from '@/api/modules/interfaces';
 import type { Ipv6ConfigType } from '@/api/modules/interfaces';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import { getErrorMessage } from '@/utils/errorMessage';
@@ -78,6 +85,8 @@ export function InterfaceConfigPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
+  /** A save that waits for an answer, because it may delete settings the API does not show. */
+  const [unconfirmed, setUnconfirmed] = useState<FormValues | null>(null);
   const isNew = id === 'new';
 
   const { data: interfaces, isLoading, error } = useQuery({
@@ -154,8 +163,13 @@ export function InterfaceConfigPage() {
     },
   });
 
+  const lost = existingInterface
+    ? settingsLostOnSave(existingInterface, { ipv4_type: ipv4Type, ipv6_type: ipv6Type })
+    : { certain: [], possible: [] };
+
   const onSubmit = (data: FormValues) => {
-    void saveMutation.mutateAsync(data);
+    if (lost.possible.length > 0) setUnconfirmed(data);
+    else void saveMutation.mutateAsync(data);
   };
 
   if (isLoading) {
@@ -230,6 +244,13 @@ export function InterfaceConfigPage() {
         Applying interface changes may cause brief connectivity loss. Ensure you have
         alternative access to the appliance before applying.
       </Alert>
+
+      {lost.certain.length > 0 && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          This interface cannot be saved from here, because the pfSense REST API would delete these settings:{' '}
+          {lost.certain.join('; ')}. Change it in the pfSense web interface.
+        </Alert>
+      )}
 
       <PendingChangesBanner
         hasChanges={hasPendingChanges}
@@ -531,7 +552,7 @@ export function InterfaceConfigPage() {
                 <Button
                   type="submit"
                   variant="contained"
-                  disabled={saveMutation.isPending}
+                  disabled={saveMutation.isPending || lost.certain.length > 0}
                 >
                   {saveMutation.isPending ? 'Saving...' : 'Save'}
                 </Button>
@@ -540,6 +561,19 @@ export function InterfaceConfigPage() {
           </form>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={unconfirmed !== null}
+        title="Save interface?"
+        message={`The pfSense REST API cannot show these settings, and saving from here deletes them if they are set: ${lost.possible.join('; ')}. Check them in the pfSense web interface before you save.`}
+        confirmLabel="Save anyway"
+        destructive
+        onConfirm={() => {
+          if (unconfirmed) void saveMutation.mutateAsync(unconfirmed);
+          setUnconfirmed(null);
+        }}
+        onCancel={() => setUnconfirmed(null)}
+      />
     </Box>
   );
 }

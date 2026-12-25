@@ -34,6 +34,8 @@ export interface InterfaceConfig {
   spoofmac?: string;
   blockpriv: boolean;
   blockbogons: boolean;
+  /** The stock GUI's advanced DHCP client options are filled in. Whether they are switched on cannot be read. */
+  has_advanced_dhcp?: boolean;
   status?: InterfaceStatus;
 }
 
@@ -135,6 +137,13 @@ export function isPppInterface(iface: Pick<InterfaceConfig, 'ipv4_type'>): boole
   return PPP_TYPE.test(iface.ipv4_type);
 }
 
+/** `adv_dhcp_pt_values` is not here: the stock GUI fills it in on every save. */
+const ADVANCED_DHCP_FIELDS = [
+  'adv_dhcp_pt_timeout', 'adv_dhcp_pt_retry', 'adv_dhcp_pt_select_timeout', 'adv_dhcp_pt_reboot',
+  'adv_dhcp_pt_backoff_cutoff', 'adv_dhcp_pt_initial_interval', 'adv_dhcp_send_options', 'adv_dhcp_request_options',
+  'adv_dhcp_required_options', 'adv_dhcp_option_modifiers', 'adv_dhcp_config_file_override_path',
+];
+
 const IPV6_TYPES: Ipv6ConfigType[] = ['none', 'static', 'slaac', 'dhcp6', '6rd', '6to4', 'track6'];
 
 interface LiveInterface {
@@ -198,6 +207,7 @@ export function normalizeInterfaceConfig(raw: Record<string, unknown>, live?: Li
     spoofmac: text(raw.spoofmac),
     blockpriv: Boolean(raw.blockpriv),
     blockbogons: Boolean(raw.blockbogons),
+    has_advanced_dhcp: ADVANCED_DHCP_FIELDS.some((name) => raw[name] != null && raw[name] !== ''),
     status: (['up', 'down', 'no carrier'].includes(status) ? status : 'unknown') as InterfaceStatus,
   };
 }
@@ -216,7 +226,43 @@ export async function fetchInterfaces(): Promise<InterfaceConfig[]> {
   return (response.data ?? []).map((raw) => normalizeInterfaceConfig(raw, live[String(raw.id)]));
 }
 
-export type UpdateInterfacePayload = Omit<InterfaceConfig, 'id' | 'if' | 'macaddr' | 'status'>;
+export type UpdateInterfacePayload = Omit<InterfaceConfig, 'id' | 'if' | 'macaddr' | 'has_advanced_dhcp' | 'status'>;
+
+export interface SaveLosses {
+  /** Settings that are there and would be deleted. `updateInterface` refuses such a save. */
+  certain: string[];
+  /** Settings the API does not show, so the UI cannot tell whether there is anything to lose. */
+  possible: string[];
+}
+
+/**
+ * What a save would delete although nobody asked for it. Whatever a PATCH holds, the package (2.11.1) writes the
+ * whole interface again from the fields it knows (`update_strategy = 'replace'` in `NetworkInterface.inc`). Fields it
+ * does not know are gone. So are the on/off fields that depend on the address type: they are read before the type is
+ * worked out, come out as null and are written as "off", and the options behind them go too. They cannot be sent
+ * along, because GET gives null for them as well. Changing the address type drops the old type's settings anyway,
+ * like in the stock GUI. PPP links are refused before this, see `isPppInterface`.
+ */
+export function settingsLostOnSave(
+  iface: InterfaceConfig,
+  next: Pick<UpdateInterfacePayload, 'ipv4_type' | 'ipv6_type'>,
+): SaveLosses {
+  const keeps4 = (type: Ipv4ConfigType) => iface.ipv4_type === type && next.ipv4_type === type;
+  const keeps6 = (type: Ipv6ConfigType) => iface.ipv6_type === type && next.ipv6_type === type;
+  const certain: string[] = [];
+  const possible: string[] = [];
+  if (keeps4('dhcp') && iface.has_advanced_dhcp) certain.push('advanced DHCP client options');
+  // pfSense keeps the ID in `track6-prefix-id`, the package reads and writes `track6-prefix-id--hex`.
+  if (keeps6('track6')) certain.push('IPv6 prefix ID (without it the interface gets no IPv6 prefix)');
+  if (/_wlan\d+$/.test(iface.if)) certain.push('wireless settings');
+  if (keeps4('dhcp') && /\.\d+$/.test(iface.if)) possible.push('DHCP VLAN priority');
+  if (keeps6('dhcp6')) {
+    possible.push(
+      'DHCPv6 "Request only an IPv6 prefix", "Send IPv6 prefix hint", "Do not wait for a RA", "Use IPv4 connectivity as parent interface", VLAN priority, and the advanced and override options',
+    );
+  }
+  return { certain, possible };
+}
 
 /**
  * Wire form of everything the edit form shows. Fields that do not belong to the chosen address type are left out;
@@ -250,9 +296,11 @@ export function toWireInterface(p: UpdateInterfacePayload): Record<string, unkno
   return wire;
 }
 
-/** Sends only what changed, so settings the form does not know (6rd, DHCP options...) are never part of the save. */
+/** Sends only what changed. The package still rewrites the rest, see `settingsLostOnSave`. */
 export async function updateInterface(iface: InterfaceConfig, payload: UpdateInterfacePayload): Promise<void> {
   if (isPppInterface(iface)) throw new Error('This pfSense REST API cannot edit PPP interfaces.');
+  const { certain } = settingsLostOnSave(iface, payload);
+  if (certain.length > 0) throw new Error(`Not saved: the pfSense REST API would delete these settings: ${certain.join('; ')}.`);
   await patch('/interface', { id: iface.id, ...changedFields(toWireInterface(iface), toWireInterface(payload)) });
 }
 

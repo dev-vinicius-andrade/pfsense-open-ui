@@ -65,12 +65,17 @@ export const SEED_VIRTUAL_IPS: Row[] = [
 const iface = (over: Row): Row => ({
   enable: true, descr: '', spoofmac: '', mtu: null, mss: null, media: '', mediaopt: '', blockpriv: false, blockbogons: false,
   typev4: 'none', ipaddr: null, subnet: null, gateway: null, typev6: 'none', ipaddrv6: null, subnetv6: null, gatewayv6: null,
-  track6_interface: null, track6_prefix_id_hex: null, prefix_6rd: null, gateway_6rd: null, prefix_6rd_v4plen: null, ...over,
+  track6_interface: null, track6_prefix_id_hex: null, prefix_6rd: null, gateway_6rd: null, prefix_6rd_v4plen: null,
+  dhcphostname: null, alias_address: null, alias_subnet: null, dhcprejectfrom: null, adv_dhcp_config_advanced: null,
+  adv_dhcp_pt_values: null, adv_dhcp_pt_timeout: null, adv_dhcp_pt_retry: null, adv_dhcp_pt_select_timeout: null, adv_dhcp_pt_reboot: null,
+  adv_dhcp_pt_backoff_cutoff: null, adv_dhcp_pt_initial_interval: null, adv_dhcp_send_options: null, adv_dhcp_request_options: null,
+  adv_dhcp_required_options: null, adv_dhcp_option_modifiers: null, adv_dhcp_config_file_override: null, adv_dhcp_config_file_override_path: null,
+  ipv6usev4iface: null, slaacusev4iface: null, dhcp6prefixonly: null, dhcp6_ia_pd_len: null, ...over,
 });
 
 /** `/interfaces` has no link state: the UI takes it from `/status/interfaces`. */
 export const SEED_INTERFACES: Row[] = [
-  iface({ id: 'wan', if: 'em0', descr: 'WAN', typev4: 'dhcp', ipaddr: 'dhcp', blockbogons: true }),
+  iface({ id: 'wan', if: 'em0', descr: 'WAN', typev4: 'dhcp', ipaddr: 'dhcp', dhcphostname: '', alias_address: '', alias_subnet: 32, dhcprejectfrom: [], blockbogons: true }),
   iface({ id: 'lan', if: 'em1', descr: 'LAN', typev4: 'static', ipaddr: '192.168.1.1', subnet: 24, typev6: 'staticv6', ipaddrv6: 'fd00:1::1', subnetv6: 64, blockpriv: true }),
   iface({ id: 'opt1', if: 'em2', descr: 'DMZ', typev4: 'static', ipaddr: '10.10.10.1', subnet: 24 }),
   iface({ id: 'opt2', if: 'em3', descr: 'IOT', typev4: 'static', ipaddr: '172.16.0.1', subnet: 24, blockpriv: true }),
