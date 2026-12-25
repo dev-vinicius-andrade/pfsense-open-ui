@@ -35,6 +35,7 @@ import {
   createDnsForwarderHostOverride,
   updateDnsForwarderHostOverride,
   deleteDnsForwarderHostOverride,
+  retryUnlessClientError,
   servicesQueryKeys,
   type DnsForwarderSettings,
   type DnsForwarderHostOverride,
@@ -154,6 +155,7 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.dnsForwarderSettings,
     queryFn: fetchDnsForwarderSettings,
+    retry: retryUnlessClientError,
   });
 
   const settings = settingsData?.data;
@@ -164,6 +166,9 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.dnsForwarderHostOverrides,
     queryFn: fetchDnsForwarderHostOverrides,
+    // Only the table shows them: a hidden table needs no request.
+    enabled: showHostOverrides,
+    retry: retryUnlessClientError,
   });
 
   const hostOverrides = overridesData?.data ?? [];

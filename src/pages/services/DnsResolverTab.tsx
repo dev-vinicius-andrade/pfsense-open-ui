@@ -35,6 +35,7 @@ import {
   createDnsHostOverride,
   updateDnsHostOverride,
   deleteDnsHostOverride,
+  retryUnlessClientError,
   servicesQueryKeys,
   type DnsResolverSettings,
   type DnsHostOverride,
@@ -154,6 +155,7 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.dnsResolverSettings,
     queryFn: fetchDnsResolverSettings,
+    retry: retryUnlessClientError,
   });
 
   const settings = settingsData?.data;
@@ -164,6 +166,9 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.dnsHostOverrides,
     queryFn: fetchDnsHostOverrides,
+    // Only the table shows them: a hidden table needs no request.
+    enabled: showHostOverrides,
+    retry: retryUnlessClientError,
   });
 
   const hostOverrides = overridesData?.data ?? [];

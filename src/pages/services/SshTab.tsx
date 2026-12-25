@@ -18,6 +18,7 @@ import SaveIcon from '@mui/icons-material/Save';
 import {
   fetchSshSettings,
   updateSshSettings,
+  retryUnlessClientError,
   servicesQueryKeys,
   type SshSettings,
 } from '@/api/modules/services';
@@ -37,6 +38,7 @@ export function SshTab({ config: _config }: SshTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.sshSettings,
     queryFn: fetchSshSettings,
+    retry: retryUnlessClientError,
   });
 
   const settings = settingsData?.data;

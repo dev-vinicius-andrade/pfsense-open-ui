@@ -214,6 +214,17 @@ export const servicesQueryKeys = {
   cronJobs: ['services', 'cronJobs'] as const,
 };
 
+/**
+ * Retry policy for the services queries. A 4xx answer (no such endpoint or package, no permission,
+ * a bad request) is the same on a second try, so it is shown at once; a network or server error is
+ * retried once, as the app's default does.
+ */
+export function retryUnlessClientError(failureCount: number, error: unknown): boolean {
+  const status = (error as { response?: { status?: number } } | null | undefined)?.response?.status;
+  if (status !== undefined && status >= 400 && status < 500) return false;
+  return failureCount < 1;
+}
+
 // --- DHCP Server API Functions ---
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));

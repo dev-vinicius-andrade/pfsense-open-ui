@@ -21,6 +21,7 @@ import {
   fetchNtpSettings,
   updateNtpSettings,
   fetchNtpTimeServers,
+  retryUnlessClientError,
   servicesQueryKeys,
   type NtpSettings,
 } from '@/api/modules/services';
@@ -43,6 +44,7 @@ export function NtpTab({ config }: NtpTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.ntpSettings,
     queryFn: fetchNtpSettings,
+    retry: retryUnlessClientError,
   });
 
   const settings = settingsData?.data;
@@ -53,6 +55,9 @@ export function NtpTab({ config }: NtpTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.ntpTimeServers,
     queryFn: fetchNtpTimeServers,
+    // Only the table shows them: a hidden table needs no request.
+    enabled: showTimeServers,
+    retry: retryUnlessClientError,
   });
 
   const timeServers = serversData?.data ?? [];

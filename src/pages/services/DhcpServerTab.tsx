@@ -42,6 +42,7 @@ import {
   updateDhcpStaticMapping,
   deleteDhcpStaticMapping,
   fetchDhcpLeases,
+  retryUnlessClientError,
   servicesQueryKeys,
   type DhcpServerConfig,
   type DhcpStaticMapping,
@@ -148,6 +149,7 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.dhcpServers,
     queryFn: fetchDhcpServers,
+    retry: retryUnlessClientError,
   });
 
   const servers = serversData?.data ?? [];
@@ -161,6 +163,9 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
   } = useQuery({
     queryKey: servicesQueryKeys.dhcpStaticMappings,
     queryFn: fetchDhcpStaticMappings,
+    // Only the table shows them: a hidden table needs no request.
+    enabled: showStaticMappings,
+    retry: retryUnlessClientError,
   });
 
   const staticMappings = (mappingsData?.data ?? []).filter(
@@ -175,6 +180,9 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
     queryKey: servicesQueryKeys.dhcpLeases,
     queryFn: fetchDhcpLeases,
     refetchInterval: 30000,
+    // No polling for a table that is not shown.
+    enabled: showLeases,
+    retry: retryUnlessClientError,
   });
 
   const activeLeases = (leasesData?.data ?? []).filter(
