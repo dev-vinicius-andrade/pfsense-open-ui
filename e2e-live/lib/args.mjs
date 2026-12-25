@@ -3,7 +3,7 @@ import path from 'node:path';
 
 export const DEFAULT_BASE_URL = 'https://10.50.0.70/ui/';
 
-export const HELP = `End-to-end tests against a live pfSense lab box. You run it; it asks for the sign-in.
+export const HELP = `End-to-end tests against a live pfSense lab box. You run it; the sign-in comes from e2e-live/.env.local or the terminal.
 
   npm run test:live -- [options]        (or: node e2e-live/run.mjs [options])
 
@@ -17,7 +17,8 @@ export const HELP = `End-to-end tests against a live pfSense lab box. You run it
   --list             list the areas and stop
   --help             this text
 
-The username and password are asked in the terminal and are never accepted as an option.`;
+The username and password come from e2e-live/.env.local (see .env.example) or are asked in the
+terminal. They are never accepted as an option.`;
 
 const VALUE_OPTIONS = new Set(['--base-url', '--only', '--slow', '--ssh-user', '--ssh-key']);
 const FLAGS = new Set(['--read-only', '--headless', '--list', '--help']);

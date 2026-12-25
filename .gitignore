@@ -55,3 +55,6 @@ __pycache__/
 
 # Live end-to-end test reports, videos and traces
 e2e-live/results/
+
+# Live test sign-in, never committed
+e2e-live/.env.local

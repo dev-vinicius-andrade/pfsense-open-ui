@@ -1,6 +1,7 @@
 import './lib/quiet.mjs';
 import { HELP, UsageError, isLocalHost, parseArgs } from './lib/args.mjs';
 import { PromptCancelled, askHidden, askYes, isInteractive } from './lib/prompt.mjs';
+import { readCredentials } from './lib/env-file.mjs';
 import { Secrets } from './lib/secrets.mjs';
 import { LabBackend, Session, SignInRefused, readServerCertificate } from './lib/session.mjs';
 import { LabBox } from './lib/box.mjs';
@@ -34,7 +35,7 @@ async function main() {
   const local = isLocalHost(new URL(options.baseUrl).hostname);
   // Before any connection: without a terminal there is nobody to type the password or to watch.
   if (!local && !isInteractive()) {
-    throw new Stop('This needs an interactive terminal: it asks for the pfSense sign-in and never reads it from anywhere else.');
+    throw new Stop('This needs an interactive terminal: it asks for the pfSense sign-in unless e2e-live/.env.local holds it.');
   }
   if (local && !(await isDemoBuild(options.baseUrl))) {
     throw new Stop('A local address is only accepted when it serves the demo build. Start it with: VITE_DEMO_MODE=true npx vite');
@@ -84,8 +85,10 @@ async function labTarget(options) {
   else if (!(await askYes('              It is self-signed and could not be matched with the box. Is this the right firewall?'))) throw new Stop('Stopped before asking for a password.');
   say(options.readOnly ? 'Mode:         read-only, nothing is changed\n' : 'Mode:         creates, edits and deletes test objects named uitest_...\n');
 
-  const username = await askHidden('Username');
-  const password = await askHidden('Password');
+  const saved = await readCredentials();
+  if (saved) say('Sign-in:      read from e2e-live/.env.local');
+  const username = saved?.username ?? (await askHidden('Username'));
+  const password = saved?.password ?? (await askHidden('Password'));
   if (!username || !password) throw new Stop('No username or password was entered.');
   return { backend: new LabBackend(options.baseUrl, certificate), box: sshProblem ? undefined : box, certificate, credentials: { username, password }, notes: [] };
 }

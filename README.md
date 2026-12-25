@@ -312,9 +312,9 @@ npm run test:live -- --read-only --headless     # look at every page, change not
 npm run test:live -- --help                     # all options
 ```
 
-- **Sign-in**: username and password are asked in the terminal, with hidden input. They stay in memory
-  and are never accepted as an option, an environment variable or a file. Recording starts after the
-  sign-in, and the recorded browser never holds the API token.
+- **Sign-in**: put `PFSENSE_USER` and `PFSENSE_PASSWORD` in `e2e-live/.env.local` (copy `e2e-live/.env.example`;
+  git ignores it, and the password is plain text there), or leave it out and the terminal asks with hidden input.
+  The test still needs an interactive terminal. Credentials are never accepted as options.
 - **SSH**: needs key access as `admin` (`--ssh-user`, `--ssh-key`), unless `--read-only`.
 - **Safety**: test objects are named `uitest_...`, and a filter refuses every other write. `config.xml` is
   first copied to `/root/config.before-ui-tests-<time>.xml`. Test objects are removed at the end, also
