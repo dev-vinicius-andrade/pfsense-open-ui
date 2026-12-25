@@ -27,6 +27,8 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import {
+  createInterface,
+  fetchAvailableInterfaces,
   fetchInterfaces,
   fetchInterfacesPending,
   isPppInterface,
@@ -54,6 +56,8 @@ const ipv6ConfigTypes: { value: Ipv6ConfigType; label: string }[] = [
 ];
 
 const formSchema = z.object({
+  /** Only asked for a new interface. */
+  port: z.string().optional(),
   descr: z.string().min(1, 'Description is required'),
   enable: z.boolean(),
   ipv4_type: z.enum(['none', 'static', 'dhcp']),
@@ -73,6 +77,10 @@ const formSchema = z.object({
   blockpriv: z.boolean(),
   blockbogons: z.boolean(),
 }).superRefine((data, ctx) => {
+  if (data.ipv4_type === 'static') {
+    if (!data.ipv4_address) ctx.addIssue({ code: 'custom', message: 'Enter the address', path: ['ipv4_address'] });
+    if (!data.ipv4_subnet) ctx.addIssue({ code: 'custom', message: 'Enter the subnet size', path: ['ipv4_subnet'] });
+  }
   if (data.ipv6_type === 'track6' && !data.track6_interface) {
     ctx.addIssue({ code: 'custom', message: 'Choose the interface to track', path: ['track6_interface'] });
   }
@@ -87,7 +95,10 @@ export function InterfaceConfigPage() {
   const { enqueueSnackbar } = useSnackbar();
   /** A save that waits for an answer, because it may delete settings the API does not show. */
   const [unconfirmed, setUnconfirmed] = useState<FormValues | null>(null);
-  const isNew = id === 'new';
+  /** A new interface that waits for an answer, because it takes pfSense's anti-lockout rule off WAN. */
+  const [lockoutPending, setLockoutPending] = useState<FormValues | null>(null);
+  // `/interfaces/new` is a route of its own, without an `:id`.
+  const isNew = id === undefined;
 
   const { data: interfaces, isLoading, error } = useQuery({
     queryKey: ['interfaces'],
@@ -102,11 +113,21 @@ export function InterfaceConfigPage() {
 
   const existingInterface = interfaces?.find((i) => i.id === id);
 
+  const { data: ports, error: portsError } = useQuery({
+    queryKey: ['interfaces', 'available'],
+    queryFn: fetchAvailableInterfaces,
+    enabled: isNew,
+  });
+  const freePorts = (ports ?? []).filter((p) => !p.inUseBy);
+  const onlyWan = isNew && interfaces?.length === 1;
+
   const { control, handleSubmit, reset } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      port: '',
       descr: '',
-      enable: true,
+      // Like the stock GUI, a new assignment starts switched off.
+      enable: !isNew,
       ipv4_type: 'none',
       ipv6_type: 'none',
       blockpriv: false,
@@ -148,12 +169,7 @@ export function InterfaceConfigPage() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: FormValues) => {
-      if (!existingInterface) {
-        throw new Error('Creating new interfaces is not yet supported');
-      }
-      return updateInterface(existingInterface, data);
-    },
+    mutationFn: (data: FormValues) => updateInterface(existingInterface!, data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['interfaces'] });
       enqueueSnackbar('Interface configuration saved', { variant: 'success' });
@@ -163,12 +179,28 @@ export function InterfaceConfigPage() {
     },
   });
 
+  const createMutation = useMutation({
+    mutationFn: (data: FormValues) => createInterface(data.port ?? '', data),
+    onSuccess: (created) => {
+      void queryClient.invalidateQueries({ queryKey: ['interfaces'] });
+      enqueueSnackbar('Interface assigned', { variant: 'success' });
+      navigate(created ? `/interfaces/${created}/edit` : '/interfaces');
+    },
+    onError: (error: unknown) => {
+      enqueueSnackbar(getErrorMessage(error, 'Failed to assign interface'), { variant: 'error' });
+    },
+  });
+  const saving = saveMutation.isPending || createMutation.isPending;
+
   const lost = existingInterface
     ? settingsLostOnSave(existingInterface, { ipv4_type: ipv4Type, ipv6_type: ipv6Type })
     : { certain: [], possible: [] };
 
   const onSubmit = (data: FormValues) => {
-    if (lost.possible.length > 0) setUnconfirmed(data);
+    if (isNew) {
+      if (onlyWan) setLockoutPending(data);
+      else createMutation.mutate(data);
+    } else if (lost.possible.length > 0) setUnconfirmed(data);
     else void saveMutation.mutateAsync(data);
   };
 
@@ -225,8 +257,11 @@ export function InterfaceConfigPage() {
     );
   }
 
-  // The form has no 6rd settings, so 6rd can be kept but not chosen.
-  const ipv6Options = ipv6ConfigTypes.filter((t) => t.value !== '6rd' || existingInterface?.ipv6_type === '6rd');
+  // The form has no 6rd settings, so 6rd can be kept but not chosen. The API stores the tracked prefix ID under a key
+  // pfSense does not read, so a new interface is not offered "Track Interface" either.
+  const ipv6Options = ipv6ConfigTypes.filter(
+    (t) => (t.value !== '6rd' || existingInterface?.ipv6_type === '6rd') && !(isNew && t.value === 'track6'),
+  );
   const trackable = (interfaces ?? []).filter((i) => i.id !== id && i.ipv6_type !== 'none');
 
   return (
@@ -244,6 +279,29 @@ export function InterfaceConfigPage() {
         Applying interface changes may cause brief connectivity loss. Ensure you have
         alternative access to the appliance before applying.
       </Alert>
+
+      {portsError && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          {getErrorMessage(portsError, 'Failed to load the network ports.')}
+        </Alert>
+      )}
+
+      {isNew && ports && freePorts.length === 0 && (
+        <Alert
+          severity="info"
+          sx={{ mb: 3 }}
+          action={<Button color="inherit" onClick={() => navigate('/interfaces/vlans')}>VLANs</Button>}
+        >
+          Every network port is assigned already. Add a network card or create a VLAN first.
+        </Alert>
+      )}
+
+      {onlyWan && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          WAN is the only interface. As soon as there is a second one, pfSense no longer adds its anti-lockout rule to
+          WAN. If you reach this page through WAN, add a WAN firewall rule that allows it first, or you will be locked out.
+        </Alert>
+      )}
 
       {lost.certain.length > 0 && (
         <Alert severity="error" sx={{ mb: 3 }}>
@@ -265,6 +323,30 @@ export function InterfaceConfigPage() {
             <Stack spacing={3}>
               <Typography variant="h6">General</Typography>
 
+              {isNew && (
+                <Controller
+                  name="port"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      value={freePorts.some((p) => p.port === field.value) ? field.value : ''}
+                      select
+                      label="Network Port"
+                      fullWidth
+                      required
+                      helperText="A port or VLAN that no interface uses yet"
+                    >
+                      {freePorts.map((p) => (
+                        <MenuItem key={p.port} value={p.port}>
+                          {p.macaddr ? `${p.port} (${p.macaddr})` : p.port}
+                        </MenuItem>
+                      ))}
+                    </TextField>
+                  )}
+                />
+              )}
+
               <Controller
                 name="descr"
                 control={control}
@@ -275,7 +357,7 @@ export function InterfaceConfigPage() {
                     fullWidth
                     required
                     error={!!fieldState.error}
-                    helperText={fieldState.error?.message}
+                    helperText={fieldState.error?.message ?? (isNew ? 'Letters, numbers and underscores' : undefined)}
                   />
                 )}
               />
@@ -552,15 +634,28 @@ export function InterfaceConfigPage() {
                 <Button
                   type="submit"
                   variant="contained"
-                  disabled={saveMutation.isPending || lost.certain.length > 0}
+                  disabled={saving || lost.certain.length > 0 || (isNew && freePorts.length === 0)}
                 >
-                  {saveMutation.isPending ? 'Saving...' : 'Save'}
+                  {saving ? 'Saving...' : isNew ? 'Assign' : 'Save'}
                 </Button>
               </Box>
             </Stack>
           </form>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={lockoutPending !== null}
+        title="Assign a second interface?"
+        message="pfSense stops adding its anti-lockout rule to WAN. Without your own WAN rule that allows this web interface, you lose access once the firewall reloads its rules."
+        confirmLabel="Assign anyway"
+        destructive
+        onConfirm={() => {
+          if (lockoutPending) createMutation.mutate(lockoutPending);
+          setLockoutPending(null);
+        }}
+        onCancel={() => setLockoutPending(null)}
+      />
 
       <ConfirmDialog
         open={unconfirmed !== null}

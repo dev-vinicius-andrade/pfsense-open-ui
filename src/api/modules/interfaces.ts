@@ -304,8 +304,18 @@ export async function updateInterface(iface: InterfaceConfig, payload: UpdateInt
   await patch('/interface', { id: iface.id, ...changedFields(toWireInterface(iface), toWireInterface(payload)) });
 }
 
+/**
+ * Assigns a port that carries no interface yet and returns the new interface id. The firewall names it (`lan` when
+ * there is none, else `optN`). Empty settings are left out, the model has defaults for them.
+ */
+export async function createInterface(port: string, payload: UpdateInterfacePayload): Promise<string> {
+  const wire = Object.entries(toWireInterface(payload)).filter(([, value]) => value !== null && value !== '' && value !== undefined);
+  const response = await post<ApiResponse<{ id?: string }>>('/interface', { if: port, ...Object.fromEntries(wire) });
+  return String(response.data?.id ?? '');
+}
+
 export async function deleteInterface(id: string): Promise<void> {
-  await del(`/interfaces?id=${encodeURIComponent(id)}`);
+  await del('/interface', { params: { id } });
 }
 
 // --- Available Interfaces ---

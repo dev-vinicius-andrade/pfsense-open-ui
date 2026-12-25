@@ -96,7 +96,12 @@ describe('LAGGs', () => {
     rest.handle('PATCH', '/interface/lagg', { id: 0, proto: 'failover', failovermaster: 'em7' });
     show(<LaggPanel panelId="lagg-list" />);
     fireEvent.click((await rowOf('lagg0')).getByRole('button', { name: 'Edit' }));
-    const chip = (await dialog().findByText(/^em7 \(/, {}, LOAD)).closest('.MuiChip-root')!;
+    // The API does not list the ports inside a LAGG, so a member chip has no MAC address.
+    const chip = await waitFor(() => {
+      const found = [...screen.getByRole('dialog').querySelectorAll('.MuiChip-root')].find((c) => c.textContent?.startsWith('em7'));
+      expect(found).toBeTruthy();
+      return found!;
+    }, LOAD);
     fireEvent.click(chip.querySelector('.MuiChip-deleteIcon')!);
     press('Save');
     await closed();

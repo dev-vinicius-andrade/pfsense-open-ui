@@ -387,6 +387,26 @@ const assignedDevice = (message: (id: string) => string, name: string) => (row: 
   return user ? message(String(user.id)) : null;
 };
 
+/** A port carries one interface, and its description names it. */
+function validateInterface(row: Row, current: Row | null, rowsOf: RowsOf): string | null {
+  for (const name of ['if', 'descr']) {
+    const other = sameAs(row, current, rowsOf('/interfaces'), [name]);
+    if (other) return notUnique(name, other);
+  }
+  if (current) return null;
+  return devices(rowsOf).some((d) => d.if === row.if) || deviceExists(String(row.if), rowsOf)
+    ? null
+    : `Field \`if\` must be one of [${devices(rowsOf).map((d) => d.if).join(', ')}]`;
+}
+
+const nextInterfaceId = (rows: Row[]) => {
+  const ids = new Set(rows.map((r) => r.id));
+  if (!ids.has('lan')) return 'lan';
+  let n = 1;
+  while (ids.has(`opt${n}`)) n += 1;
+  return `opt${n}`;
+};
+
 function interfaceInUse(row: Row, rowsOf: RowsOf): null {
   if (row.id === 'wan') throw new ApiFailure(400, 'Interface `wan` cannot be deleted.');
   const refuse = (user: string) => {
@@ -812,6 +832,8 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
         gateway_6rd: needed({ when: (r) => r.typev6 === '6rd' }),
         prefix_6rd_v4plen: num(0, { when: (r) => r.typev6 === '6rd' }),
       },
+      validate: validateInterface,
+      onCreate: (row, rows) => { row.id = nextInterfaceId(rows); },
       inUse: interfaceInUse,
     },
     {
@@ -1214,7 +1236,11 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       return { status: 200, data: { applied: !pending.has(path) } };
     }
 
-    if (path === DEVICES) return method === 'GET' ? { status: 200, data: devices(rowsOf) } : null;
+    if (path === DEVICES) {
+      // Like the API, a port inside a LAGG is not listed.
+      const bundled = new Set(rowsOf('/interface/laggs').flatMap((l) => l.members as string[]));
+      return method === 'GET' ? { status: 200, data: devices(rowsOf).filter((d) => !bundled.has(String(d.if))) } : null;
+    }
 
     const settings = single[path];
     if (settings) {

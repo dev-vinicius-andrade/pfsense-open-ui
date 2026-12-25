@@ -561,6 +561,15 @@ All three can be listed, created, edited and deleted (`src/pages/interfaces/dial
 - **Groups:** the name cannot be changed. The API does not check for a digit at the start or end or for an alias with the same name; the form does, like the stock GUI. By the pfSense master source, a group named all in capitals can be created but then never edited through the API; not confirmed on 2.9.2.
 - **Live test:** the group step uses no members, so it runs on a WAN-only box. The LAGG step needs a port that carries nothing and the GRE step an interface with an address besides WAN and LAN; without one they skip. The guard refuses the same things.
 
+## Interface assignment (2026-12-25)
+
+`/interfaces/new` assigns a free port or VLAN (`createInterface`, `POST /interface`); delete uses `DELETE /interface?id=`. Read from the package source on the box (2.11.1) and `filter.inc`; not run on the appliance.
+
+- The firewall names the new interface: `lan` when there is none, else `optN`. It starts switched off.
+- **Lockout hazard:** pfSense counts every assigned interface, switched off ones too. With a second one it no longer puts the anti-lockout rule on WAN. On a WAN-only box the form warns and asks first, and the live suite skips the step there.
+- "Track Interface" is not offered for a new interface (see the open point below).
+- Live test: needs a box with two or more interfaces and a spare port.
+
 ## Interface saves that lose settings (2026-12-25)
 
 Read from the package source, tag v2.11.1 (`NetworkInterface.inc`, `Core/Model.inc`, `Core/Field.inc`), and the pfSense master source; not run on the appliance. Any `PATCH /interface`, whatever it holds, writes the whole interface again:

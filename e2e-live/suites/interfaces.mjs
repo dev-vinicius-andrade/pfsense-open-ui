@@ -99,9 +99,47 @@ export async function run(t) {
     return 'never saved: a wrong address would cut the box off';
   });
 
+  await assignment(t, assigned);
   await lagg(t);
   await greTunnel(t, assigned.filter((i) => spare.includes(i.id)));
   await interfaceGroup(t, spare[0]);
+}
+
+/**
+ * A spare port, assigned switched off and without an address. Not on a box with WAN only: a second interface, even a
+ * switched off one, takes pfSense's anti-lockout rule away from WAN and can lock this computer out.
+ */
+async function assignment(t, assigned) {
+  const { ui } = t;
+  const [port] = await sparePorts((path) => t.session.list(path)).catch(() => []);
+  const reason =
+    assigned.length < 2
+      ? 'the box has WAN only, and a second interface removes the anti-lockout rule this test relies on'
+      : !port && 'the box has no port that is certainly free';
+  if (reason) {
+    await t.step('assign and remove an interface', {}, () => t.skip(reason));
+    return;
+  }
+
+  await t.write('assign interface (switched off)', { id: 'interface' }, async () => {
+    await ui.open('/interfaces/new');
+    await ui.choose(ui.main(), 'Network Port', new RegExp(`^${escape(port)}\\b`));
+    await ui.fill(ui.main(), 'Description', 'uitest_if');
+    await ui.button(ui.main(), 'Assign').click();
+    await t.visible(ui.main().getByText('Edit Interface: uitest_if'), 'the form of the new interface');
+    const stored = await t.inConfig('interface', { descr: 'uitest_if', if: port, enable: undefined });
+    await ui.apply(ui.main());
+    return `${port} with no address; ${stored}`;
+  });
+
+  await t.write('delete interface', { needs: ['interface'] }, async () => {
+    await ui.open('/interfaces');
+    await ui.button(ui.main(), 'Delete uitest_if').click();
+    await ui.confirmDelete();
+    const gone = await t.notInConfig('interface');
+    await t.hidden(ui.button(ui.main(), 'Delete uitest_if'), 'the deleted interface');
+    return gone;
+  });
 }
 
 /** WAN's port in a LAGG cuts the box off, so this needs a port that carries nothing at all. */

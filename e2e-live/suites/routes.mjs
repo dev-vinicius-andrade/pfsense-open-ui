@@ -14,7 +14,7 @@ export const ROUTES = [
   { path: '/firewall/advanced' },
   { path: '/nat', pattern: '/nat/*', panels: ['port-forwards', 'outbound-nat', 'one-to-one-nat'] },
   { path: '/interfaces', panels: ['interface-list'], shows: ['/interfaces'] },
-  { path: '/interfaces/new', says: 'Interface not found', gap: 'the page only says "Interface not found"; a new interface cannot be assigned in the UI' },
+  { path: '/interfaces/new' },
   { path: '/interfaces/wan/edit', pattern: '/interfaces/:id/edit' },
   { path: '/interfaces/vlans', shows: ['/interface/vlans'] },
   { path: '/interfaces/bridges', shows: ['/interface/bridges'] },

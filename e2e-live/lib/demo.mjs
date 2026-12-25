@@ -190,6 +190,7 @@ export class DemoBackend {
     const net = (kind, value, port) => ({ [value === 'any' ? 'any' : kind]: value === 'any' ? '' : value, port });
     const flag = (value) => (value ? '' : undefined);
     const tree = {
+      interfaces: Object.fromEntries(all('interface', (i) => [i.id, { if: i.if, descr: i.descr, enable: flag(i.enable) }]).filter(Boolean)),
       system: {
         user: all('user', (u) => ({ name: u.name, descr: u.descr, scope: u.scope ?? 'user', 'bcrypt-hash': 'x' })),
         group: all('group', (g) => ({ name: g.name, description: g.description })),
