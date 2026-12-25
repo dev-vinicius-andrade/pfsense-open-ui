@@ -414,6 +414,16 @@ describe('IPsec phase 2', () => {
     });
   });
 
+  it('reads the entry it edits by its id through the demo client, which refuses a GET without one', async () => {
+    const { vpn, stored } = await box(phase2Row({ descr: 'first' }), phase2Row({ descr: 'second' }));
+    expect((await vpn.fetchIpsecPhase2(1)).data).toMatchObject({ uniqid: 1, description: 'second' });
+    const { mockFetch } = await import('@/mocks/mockClient');
+    await expect(mockFetch('GET', '/vpn/ipsec/phase2')).rejects.toMatchObject(refused());
+    const second = (await vpn.fetchIpsecPhase2s()).data[1];
+    await vpn.updateIpsecPhase2(second, { ...second, description: 'renamed' });
+    expect(stored().map((row) => row.descr)).toEqual(['first', 'renamed']);
+  });
+
   it('keeps NAT that the stock GUI added while the list was on screen', async () => {
     const { vpn, demoStore, first, stored } = await box(phase2Row({ natlocalid_type: '', natlocalid_address: null, natlocalid_netbits: null }));
     const nat = { natlocalid_type: 'network', natlocalid_address: '203.0.113.0', natlocalid_netbits: 25 };

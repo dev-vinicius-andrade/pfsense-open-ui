@@ -38,11 +38,14 @@ export async function installDemoBridge(context) {
   );
 }
 
-const bridgeModule = (original) => `
+export const bridgeModule = (original) => `
 import { mockFetch as original } from ${JSON.stringify(original)};
 export const IS_DEMO = true;
 export async function mockFetch(method, url, body) {
-  const response = await fetch(url.startsWith('/api/v2') ? url : '/api/v2' + url, {
+  const path = url.startsWith('/api/v2') ? url : '/api/v2' + url;
+  // The app hands the parameters of a GET over as the body; like axios, send them in the address.
+  const given = method === 'GET' ? Object.entries(body ?? {}).filter(([, value]) => value !== undefined && value !== null) : [];
+  const response = await fetch(given.length > 0 ? path + '?' + new URLSearchParams(given) : path, {
     method,
     headers: { accept: 'application/json', 'content-type': 'application/json' },
     body: method === 'GET' || body === undefined ? undefined : JSON.stringify(body),
