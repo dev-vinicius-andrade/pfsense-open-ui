@@ -1,5 +1,6 @@
 import { get, post, patch, del } from '@/api/client';
 import type { ApiResponse } from '@/api/types';
+import { adviseOnBlank, blankFields, clearBlanks } from '@/api/blankStored';
 import { changedFields } from '@/api/wireDiff';
 import { derivePublicKey } from '@/utils/wireguard';
 
@@ -548,8 +549,11 @@ export function normalizeOpenVpnServer(raw: Raw): OpenVpnServer {
   };
 }
 
-/** Client fields that take null but not `''`. */
-const OPENVPN_CLIENT_NULLABLE = ['local_port', 'proxy_addr', 'proxy_port', 'auth_user', 'tls', 'certref'];
+/**
+ * Client fields that take null but not `''`. `auth_pass` only counts when the API is set to expose sensitive
+ * fields; normally it is missing from the answer, and null would erase a password that may be there.
+ */
+const OPENVPN_CLIENT_NULLABLE = ['local_port', 'proxy_addr', 'proxy_port', 'auth_user', 'auth_pass', 'tls', 'certref'];
 
 export function normalizeOpenVpnClient(raw: Raw): OpenVpnClient {
   return {
@@ -561,7 +565,7 @@ export function normalizeOpenVpnClient(raw: Raw): OpenVpnClient {
     remote_port: Number(raw.server_port ?? 1194),
     auth_user: optStr(raw.auth_user),
     tunnel_network: optStr(raw.tunnel_network),
-    blank_fields: OPENVPN_CLIENT_NULLABLE.filter((name) => raw[name] === ''),
+    blank_fields: blankFields(raw, OPENVPN_CLIENT_NULLABLE),
   };
 }
 
@@ -754,6 +758,11 @@ function openVpnChanges(stored: { data_ciphers: string[] }, before: Raw, after: 
 
 // --- OpenVPN Server API ---
 
+/** Optional in the pfSense web interface, where blank means the DHCP of the bridged network is used. */
+const BRIDGE_RANGE_ADVICE =
+  'This server bridges DHCP without an address range, and the REST API cannot save it like that. In the pfSense web interface, ' +
+  'open VPN > OpenVPN > Servers and fill in "Server Bridge DHCP Start" and "Server Bridge DHCP End", or make this change there.';
+
 export async function fetchOpenVpnServers(): Promise<ApiResponse<OpenVpnServer[]>> {
   const response = await get<ApiResponse<Raw[]>>('/vpn/openvpn/servers');
   return { ...response, data: (response.data ?? []).map(normalizeOpenVpnServer) };
@@ -779,10 +788,11 @@ export async function updateOpenVpnServer(
   server: OpenVpnServer,
   input: OpenVpnServerUpdateInput,
 ): Promise<ApiResponse<OpenVpnServer>> {
-  return patch<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', {
+  const request = patch<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', {
     id: server.id,
     ...openVpnChanges(server, toWireOpenVpnServer(server), toWireOpenVpnServer(input)),
   });
+  return adviseOnBlank(request, { serverbridge_dhcp_start: BRIDGE_RANGE_ADVICE, serverbridge_dhcp_end: BRIDGE_RANGE_ADVICE });
 }
 
 export async function deleteOpenVpnServer(id: number): Promise<ApiResponse<null>> {
@@ -822,13 +832,17 @@ export async function updateOpenVpnClient(
   const stored = toWireOpenVpnClient(client);
   // The stored key is not known here; it only has to differ from null for "off" to count as a change.
   if (client.tlsauth_enable) stored.tls = 'stored';
+  const request = patch<ApiResponse<Raw>>('/vpn/openvpn/client', {
+    id: client.id,
+    // Besides the pfSense web interface, the API itself writes `''` for a client without TLS key.
+    ...clearBlanks(client.blank_fields),
+    ...openVpnChanges(client, stored, toWireOpenVpnClient(input)),
+  });
   return savedOpenVpnClient(
-    await patch<ApiResponse<Raw>>('/vpn/openvpn/client', {
-      id: client.id,
-      // The API checks the whole object again on every PATCH and refuses the `''` that pfSense itself (and the
-      // API, for a client without TLS key) writes for "not set". Null means the same and is accepted.
-      ...Object.fromEntries(client.blank_fields.map((name) => [name, null])),
-      ...openVpnChanges(client, stored, toWireOpenVpnClient(input)),
+    await adviseOnBlank(request, {
+      auth_pass:
+        'The stored password of this client is empty, and the REST API cannot save a username without one. ' +
+        'Enter the password, or clear the username if the server does not ask for it.',
     }),
   );
 }
@@ -941,6 +955,10 @@ export async function createIpsecPhase1(
   }));
 }
 
+const identifierAdvice = (label: string) =>
+  `This tunnel has no value for "${label}", and the REST API cannot save it like that. In the pfSense web interface, ` +
+  'open VPN > IPsec, edit the phase 1 and enter one, or make this change there.';
+
 export async function updateIpsecPhase1(
   phase1: IpsecPhase1,
   input: IpsecPhase1UpdateInput,
@@ -950,7 +968,10 @@ export async function updateIpsecPhase1(
     changes.encryption = replaceFirstProposal(phase1.encryption, (changes.encryption as Raw[])[0]);
   }
   fitTimers(changes, phase1.rekey_time, phase1.reauth_time);
-  return patch<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', { id: phase1.id, ...changes });
+  return adviseOnBlank(patch<ApiResponse<IpsecPhase1>>('/vpn/ipsec/phase1', { id: phase1.id, ...changes }), {
+    myid_data: identifierAdvice('My identifier'),
+    peerid_data: identifierAdvice('Peer identifier'),
+  });
 }
 
 export async function deleteIpsecPhase1(id: number): Promise<ApiResponse<null>> {

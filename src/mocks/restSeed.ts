@@ -44,7 +44,7 @@ export const SEED_PORT_FORWARDS: Row[] = [
 
 const outbound = (over: Row): Row => ({
   interface: 'wan', protocol: null, disabled: false, nonat: false, nosync: false, source: 'any', source_port: null, destination: 'any',
-  destination_port: null, target: '', target_subnet: null, static_nat_port: false, nat_port: '', descr: '', ...over,
+  destination_port: null, target: '', target_subnet: null, static_nat_port: false, nat_port: '', poolopts: null, source_hash_key: null, descr: '', ...over,
 });
 
 export const SEED_OUTBOUND_MAPPINGS: Row[] = [
