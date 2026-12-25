@@ -94,7 +94,11 @@ export function FirewallRuleDialogs() {
  // Same fallback as the rules table: without ?iface= the first interface tab is the active one.
  const { data: interfacesData } = useQuery({ queryKey: ['interfaces'], queryFn: fetchInterfaces });
  const isFloatingTab = activeTabKey === FLOATING_TAB_KEY;
- const defaultInterfaceForForm = isFloatingTab ? '' : activeTabKey || (interfacesData?.[0]?.id ?? '');
+ // An address or bookmark can name an interface this box does not have; pfSense refuses a rule on it.
+  const tabExists = !interfacesData || interfacesData.some((i) => i.id === activeTabKey);
+  const defaultInterfaceForForm = isFloatingTab
+    ? ''
+    : (tabExists && activeTabKey) || (interfacesData?.[0]?.id ?? '');
 
  // Memoized: the form resets whenever initialData changes identity, which would wipe what is typed.
  const newRuleDefaults = useMemo(

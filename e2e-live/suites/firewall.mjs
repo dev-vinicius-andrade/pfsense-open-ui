@@ -56,7 +56,7 @@ export async function run(t) {
     deleteButton: 'Delete schedule uitest_sched',
   });
 
-  const rules = { open: () => ui.open('/firewall?iface=lan'), scope: () => ui.main() };
+  const rules = { open: () => ui.open('/firewall?iface=wan'), scope: () => ui.main() };
   await crud(t, {
     ...rules,
     name: 'firewall rule (disabled)',
@@ -108,7 +108,11 @@ export async function run(t) {
       await ui.toggle(dialog, 'Enabled', false);
       await ui.control(dialog, 'Interface').getByRole('combobox').first().click();
       const list = t.page.getByRole('listbox').last();
-      for (const name of ['lan', 'wan']) await list.locator(`[data-value="${name}"]`).click();
+      // A box may have only WAN.
+      for (const name of ['lan', 'wan']) {
+        const option = list.locator(`[data-value="${name}"]`);
+        if ((await option.count()) > 0) await option.click();
+      }
       await t.page.keyboard.press('Escape');
       await list.waitFor({ state: 'hidden' });
       await ui.choose(dialog, 'Source Type', /host/i);
