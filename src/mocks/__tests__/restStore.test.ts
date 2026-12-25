@@ -245,3 +245,92 @@ describe('rest store: routing', () => {
     expect(s.handle('POST', '/routing/gateway/group', { name: 'MIX', priorities: mixed })).toMatchObject({ status: 200 });
   });
 });
+
+describe('LAGGs, GRE tunnels and interface groups', () => {
+  const refusal = (s: ReturnType<typeof store>, method: string, path: string, body: unknown) => {
+    const result = s.handle(method, path, body)!;
+    return `${result.status} ${result.body.message}`;
+  };
+  const lagg = { members: ['em4', 'em5'], proto: 'lacp' };
+  const gre = { if: 'opt1', remote_addr: '198.51.100.9', tunnel_local_addr: '10.9.0.1', tunnel_remote_addr: '10.9.0.2' };
+  const group = { ifname: 'Guests', members: ['opt1'] };
+
+  it('fills in what was not sent, and names the devices', () => {
+    const s = store();
+    expect(s.handle('POST', '/interface/lagg', lagg)!.body.data).toEqual({
+      id: 1, laggif: 'lagg1', descr: '', members: ['em4', 'em5'], proto: 'lacp', lacptimeout: 'slow', lagghash: 'l2,l3,l4', failovermaster: null,
+    });
+    expect(s.handle('POST', '/interface/gre', gre)!.body.data).toMatchObject({
+      greif: 'gre2', add_static_route: false, tunnel_remote_net: 32, tunnel_local_addr6: null, tunnel_remote_addr6: null, tunnel_remote_net6: null,
+    });
+    expect(s.handle('POST', '/interface/group', { ifname: 'Empty' })!.body.data).toEqual({ id: 2, ifname: 'Empty', members: [], descr: '' });
+  });
+
+  it.each([
+    ['/interface/lagg', { ...lagg, members: undefined }, /400 .*`members` is required/],
+    ['/interface/lagg', { ...lagg, members: [] }, /400 .*`members`/],
+    ['/interface/lagg', { ...lagg, members: 'em4' }, /400 .*type/],
+    ['/interface/lagg', { ...lagg, members: ['opt1'] }, /400 Member interface `opt1` does not exist/],
+    ['/interface/lagg', { ...lagg, proto: 'LACP' }, /400 .*`proto` must be one of/],
+    ['/interface/lagg', { ...lagg, lacptimeout: 'medium' }, /400 .*`lacptimeout`/],
+    ['/interface/lagg', { ...lagg, proto: 'failover', failovermaster: 'em3' }, /400 .*not a member/],
+    ['/interface/gre', { ...gre, if: 'em2' }, /400 .*`if` must be one of/],
+    ['/interface/gre', { ...gre, remote_addr: 'gw.example.com' }, /400 .*`remote_addr`/],
+    ['/interface/gre', { ...gre, tunnel_local_addr: null }, /400 GRE tunnel must have/],
+    ['/interface/gre', { ...gre, tunnel_local_addr6: '' }, /400 .*cannot be empty/],
+    ['/interface/gre', { ...gre, tunnel_local_addr6: 'fd00::1' }, /400 .*`tunnel_remote_addr6` is required/],
+    ['/interface/gre', { ...gre, tunnel_remote_addr: 'fd00::1' }, /400 .*IPv4/],
+    ['/interface/gre', { ...gre, tunnel_remote_addr: '10.255.0.2' }, /400 .*must be unique/],
+    ['/interface/gre', { ...gre, tunnel_remote_net: 33 }, /400 .*less than or equal/],
+    ['/interface/group', { ...group, ifname: undefined }, /400 .*`ifname` is required/],
+    ['/interface/group', { ...group, ifname: 'sixteen_letters_' }, /400 .*15 characters/],
+    ['/interface/group', { ...group, ifname: 'my-group' }, /400 .*invalid characters/],
+    ['/interface/group', { ...group, ifname: 'Trusted' }, /400 .*must be unique/],
+    ['/interface/group', { ...group, ifname: 'lan' }, /400 .*existing interface/],
+    ['/interface/group', { ...group, ifname: 'LAN' }, /400 .*reserved/],
+    ['/interface/group', { ...group, ifname: 'queue' }, /400 .*reserved/],
+    ['/interface/group', { ...group, members: ['em2'] }, /400 .*`members` must be one of/],
+  ])('refuses at %s: %j', (path, body, reason) => {
+    expect(refusal(store(), 'POST', path, body)).toMatch(reason);
+  });
+
+  it('forgets the settings of the old protocol', () => {
+    const s = store();
+    expect(s.handle('PATCH', '/interface/lagg', { id: 0, proto: 'failover', failovermaster: 'em7' })!.body.data)
+      .toMatchObject({ lacptimeout: null, lagghash: null, failovermaster: 'em7', laggif: 'lagg0' });
+    expect(refusal(s, 'PATCH', '/interface/lagg', { id: 0, members: ['em6'] })).toMatch(/400 .*not a member/);
+  });
+
+  it('refuses a change of a tunnel of the stock GUI until its empty family is null', () => {
+    const s = store();
+    expect(refusal(s, 'PATCH', '/interface/gre', { id: 0, descr: 'x' })).toMatch(/400 .*`tunnel_local_addr6` cannot be empty/);
+    expect(s.handle('PATCH', '/interface/gre', { id: 0, descr: 'x', tunnel_local_addr6: null })!.body.data).toMatchObject({ descr: 'x', tunnel_remote_addr6: null });
+  });
+
+  it('keeps the name of a group, and refuses any change of one in capitals', () => {
+    const s = store();
+    expect(refusal(s, 'PATCH', '/interface/group', { id: 1, ifname: 'Other' })).toMatch(/400 .*cannot be changed/);
+    expect(s.handle('PATCH', '/interface/group', { id: 1, members: [] })).toMatchObject({ status: 200 });
+    expect(s.handle('POST', '/interface/group', { ...group, ifname: 'GUESTS' })).toMatchObject({ status: 200 });
+    expect(refusal(s, 'PATCH', '/interface/group', { id: 2, descr: 'x' })).toMatch(/400 .*reserved/);
+  });
+
+  it('keeps what is in use', () => {
+    const s = store();
+    s.handle('PATCH', '/interface', { id: 'opt2', if: 'lagg0' });
+    expect(refusal(s, 'DELETE', '/interface/lagg', { id: 0 })).toMatch(/409 .*`opt2`/);
+    s.handle('PATCH', '/interface', { id: 'opt2', if: 'gre1' });
+    expect(refusal(s, 'DELETE', '/interface/gre', { id: 1 })).toMatch(/409 /);
+    expect(refusal(s, 'DELETE', '/interface', { id: 'opt1' })).toMatch(/400 .*interface group/);
+    expect(refusal(s, 'DELETE', '/interface', { id: 'wan' })).toMatch(/400 /);
+  });
+
+  it('lists every device with the interface that uses it, and takes no writes there', () => {
+    const s = store();
+    const devices = s.handle('GET', '/interface/available_interfaces')!.body.data as Record<string, unknown>[];
+    expect(devices.find((d) => d.if === 'em0')).toMatchObject({ in_use_by: 'wan', mac: '52:54:00:12:34:00' });
+    expect(devices.find((d) => d.if === 'em4')).toMatchObject({ in_use_by: null });
+    expect(devices.find((d) => d.if === 'lagg0')).toMatchObject({ in_use_by: null, mac: null });
+    expect(s.handle('PUT', '/interface/available_interfaces', [])).toBeNull();
+  });
+});

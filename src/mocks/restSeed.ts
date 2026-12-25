@@ -89,6 +89,39 @@ export const SEED_INTERFACE_STATUS: Row[] = [
   link('opt2', 'IOT', 'em3', { status: 'down', ipaddr: '172.16.0.1', subnet: '255.255.255.0', media: 'autoselect' }),
 ];
 
+const port = (name: string): Row => ({
+  id: name, if: name, mac: `52:54:00:12:34:0${name.slice(-1)}`, dmesg: 'Intel(R) PRO/1000 Network Connection', in_use_by: null,
+});
+
+/** Physical ports: em4 and em5 are free, em6 and em7 are in the LAGG. Who uses a port is worked out when it is asked for. */
+export const SEED_PORTS: Row[] = ['em0', 'em1', 'em2', 'em3', 'em4', 'em5', 'em6', 'em7'].map(port);
+
+export const SEED_LAGGS: Row[] = [
+  { laggif: 'lagg0', descr: 'Core switch uplink', members: ['em6', 'em7'], proto: 'lacp', lacptimeout: 'fast', lagghash: 'l2,l3,l4', failovermaster: null },
+];
+
+const gre = (over: Row): Row => ({
+  descr: '', add_static_route: false, tunnel_local_addr: null, tunnel_remote_addr: null, tunnel_remote_net: null,
+  tunnel_local_addr6: null, tunnel_remote_addr6: null, tunnel_remote_net6: null, ...over,
+});
+
+/** The first one is what the stock GUI saves: `''` where the API has null. */
+export const SEED_GRES: Row[] = [
+  gre({
+    if: 'wan', greif: 'gre0', descr: 'Site-to-Site GRE', remote_addr: '198.51.100.50', tunnel_local_addr: '10.255.0.1',
+    tunnel_remote_addr: '10.255.0.2', tunnel_remote_net: 30, tunnel_local_addr6: '', tunnel_remote_addr6: '',
+  }),
+  gre({
+    if: 'wan', greif: 'gre1', descr: 'Branch Office Tunnel', remote_addr: '198.51.100.60',
+    tunnel_local_addr6: 'fd00:255::1', tunnel_remote_addr6: 'fd00:255::2', tunnel_remote_net6: 128,
+  }),
+];
+
+export const SEED_INTERFACE_GROUPS: Row[] = [
+  { ifname: 'Uplinks', members: ['wan'], descr: 'Interfaces with a way out' },
+  { ifname: 'Trusted', members: ['lan', 'opt1'], descr: 'Internal networks' },
+];
+
 const dhcpServer = (id: string, range_from: string, range_to: string): Row => ({
   id, interface: id, enable: true, range_from, range_to, domain: '', dnsserver: [], gateway: '', defaultleasetime: 7200,
   maxleasetime: 86400, denyunknown: null,
@@ -212,6 +245,10 @@ export const REST_SEED: Record<string, Row[]> = {
   '/system/package/available': SEED_AVAILABLE_PACKAGES,
   '/system/packages': SEED_PACKAGES,
   '/interfaces': SEED_INTERFACES,
+  '/interface/available_interfaces': SEED_PORTS,
+  '/interface/laggs': SEED_LAGGS,
+  '/interface/gres': SEED_GRES,
+  '/interface/groups': SEED_INTERFACE_GROUPS,
   '/routing/gateways': SEED_GATEWAYS,
   '/routing/static_routes': SEED_STATIC_ROUTES,
   '/services/dhcp_servers': SEED_DHCP_SERVERS,

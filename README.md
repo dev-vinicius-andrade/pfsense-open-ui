@@ -18,7 +18,7 @@ A modern React + Material UI web interface for [pfSense](https://www.pfsense.org
 
 - **Dashboard** — System stats (CPU/memory/disk gauges), gateway status, interface overview, service status
 - **Firewall Rules** — Full CRUD with drag-to-reorder, optimistic enable/disable toggle, alias support
-- **Interfaces** — WAN/LAN/OPT configuration, VLANs, bridges, with connectivity-loss warnings
+- **Interfaces** — WAN/LAN/OPT configuration, VLANs, bridges, LAGGs, GRE tunnels and interface groups, with connectivity-loss warnings
 - **NAT** — Port forwarding, outbound NAT, 1:1 NAT with tabbed interface
 - **VPN** — OpenVPN, WireGuard, IPsec management with live status indicators
 - **Services** — DHCP server, DNS resolver, NTP, SSH, cron jobs

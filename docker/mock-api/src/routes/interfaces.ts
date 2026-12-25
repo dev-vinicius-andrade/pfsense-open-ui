@@ -2,34 +2,6 @@ import { Router } from 'express';
 
 const router = Router();
 
-// --- Mock Data (copied from src/mocks/mockClient.ts) ---
-
-const MOCK_LAGGS = [
-  { id: 'lagg0', members: ['em0', 'em1'], proto: 'lacp', descr: 'WAN LAGG', lacptimeout: 'fast' },
-  { id: 'lagg1', members: ['em2', 'em3'], proto: 'failover', descr: 'LAN Failover' },
-];
-
-const MOCK_GRES = [
-  { id: 'gre0', localaddr: '192.168.1.1', remoteaddr: '10.0.0.1', address: '172.16.0.1', subnet: 30, descr: 'Site-to-Site GRE' },
-  { id: 'gre1', localaddr: '192.168.1.1', remoteaddr: '10.0.0.2', address: '172.16.0.5', subnet: 30, descr: 'Branch Office Tunnel' },
-];
-
-const MOCK_GROUPS = [
-  { id: 'grp0', name: 'WANGROUP', members: ['wan', 'opt1'], descr: 'WAN Interfaces Group' },
-  { id: 'grp1', name: 'LANGROUP', members: ['lan', 'opt2'], descr: 'LAN Interfaces Group' },
-];
-
-// Mutable copies for delete operations
-let laggs = [...MOCK_LAGGS];
-let gres = [...MOCK_GRES];
-let groups = [...MOCK_GROUPS];
-
-// --- Available Interfaces ---
-
-router.get('/interface/available_interfaces', (_req, res) => {
-  res.json({ status: 'ok', data: [] });
-});
-
 // --- VLANs & bridges (array-index ids, like the real API) ---
 
 let vlans: Record<string, unknown>[] = [];
@@ -88,42 +60,6 @@ router.delete('/interface/bridge', (req, res) => {
   if (!bridges[id]) return res.status(404).json({ status: 'not found', message: 'Bridge not found' });
   bridges.splice(id, 1);
   reindex(bridges);
-  res.json({ status: 'ok', data: null });
-});
-
-// --- LAGGs ---
-
-router.get('/interface/laggs', (_req, res) => {
-  res.json({ status: 'ok', data: laggs });
-});
-
-router.delete('/interface/laggs', (req, res) => {
-  const id = req.query.id as string;
-  laggs = laggs.filter((l) => l.id !== id);
-  res.json({ status: 'ok', data: null });
-});
-
-// --- GRE Tunnels ---
-
-router.get('/interface/gres', (_req, res) => {
-  res.json({ status: 'ok', data: gres });
-});
-
-router.delete('/interface/gres', (req, res) => {
-  const id = req.query.id as string;
-  gres = gres.filter((g) => g.id !== id);
-  res.json({ status: 'ok', data: null });
-});
-
-// --- Interface Groups ---
-
-router.get('/interface/groups', (_req, res) => {
-  res.json({ status: 'ok', data: groups });
-});
-
-router.delete('/interface/groups', (req, res) => {
-  const id = req.query.id as string;
-  groups = groups.filter((g) => g.id !== id);
   res.json({ status: 'ok', data: null });
 });
 

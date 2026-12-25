@@ -22,7 +22,38 @@ const TEST_ROUTE = /^(192\.0\.2|198\.51\.100)\.\d{1,3}(\/(2[4-9]|3[0-2]))?$/;
 
 const isOn = (value) => value === true || value === 'yes' || value === 'enabled';
 const has = (list) => Array.isArray(list) && list.length > 0;
+/** RFC 3849, the same for IPv6. */
+const TEST_NET6 = /^2001:db8:[0-9a-f:]*$/i;
 const mustBeDisabled = (o) => (isOn(o.disabled) ? undefined : 'it would be enabled');
+
+/** Why these are not ids of interfaces a test may use: unknown ones are refused too, they could be WAN by another name. */
+async function notFree(ids, { protectedInterfaces, fetchList }) {
+  const assigned = await fetchList('/interfaces');
+  const free = (id) => assigned.some((i) => i.id === id && !protectedInterfaces.has(i.id) && !protectedInterfaces.has(i.if));
+  return !ids.every(free);
+}
+
+/** Devices whose traffic can be followed to interfaces the API lists. PPP links are not among them: their port is not told. */
+const TRACEABLE = /^(lagg|bridge|gre|gif|ovpns|ovpnc|tun_wg|ipsec)\d+$/;
+
+/**
+ * Physical ports that carry nothing: no interface, no VLAN and no LAGG but a test one. Empty when that cannot be told.
+ * A LAGG takes its ports over completely, so WAN's port in one cuts the box off.
+ */
+export async function sparePorts(fetchList) {
+  const [devices, assigned, vlans, laggs] = await Promise.all(
+    ['/interface/available_interfaces', '/interfaces', '/interface/vlans', '/interface/laggs'].map((path) => fetchList(path)),
+  );
+  const ports = devices.filter((d) => d.mac).map((d) => d.if);
+  const isOn = (used, port) => used === port || String(used).startsWith(`${port}.`);
+  const inUse = assigned.map((i) => i.if);
+  if (inUse.length === 0 || !inUse.every((used) => TRACEABLE.test(used) || ports.some((port) => isOn(used, port)))) return [];
+  const others = laggs.filter((lagg) => !isTestObject(ENTITIES.lagg, lagg));
+  const used = [...inUse, ...vlans.map((v) => v.if), ...others.flatMap((l) => l.members ?? [])];
+  return devices
+    .filter((d) => d.mac && !d.in_use_by && !used.some((one) => isOn(one, d.if)))
+    .map((d) => d.if);
+}
 
 export const ENTITIES = {
   rule: {
@@ -150,6 +181,45 @@ export const ENTITIES = {
     xml: 'vlans/vlan',
     marks: ['descr'],
     unsafe: (o) => (Number(o.tag) >= 4000 ? undefined : 'test VLANs use tags from 4000 up'),
+  },
+  lagg: {
+    single: '/interface/lagg',
+    list: '/interface/laggs',
+    xml: 'laggs/lagg',
+    marks: ['descr'],
+    unsafe: async (o, { protectedInterfaces, fetchList }) => {
+      if (o.proto !== 'none') return 'a test LAGG uses the protocol that passes no traffic';
+      const spare = await sparePorts(fetchList);
+      return has(o.members) && o.members.every((m) => spare.includes(m) && !protectedInterfaces.has(m))
+        ? undefined
+        : 'a LAGG may only take ports that carry nothing';
+    },
+  },
+  greTunnel: {
+    single: '/interface/gre',
+    list: '/interface/gres',
+    xml: 'gres/gre',
+    marks: ['descr'],
+    unsafe: async (o, context) => {
+      if (await notFree([o.if], context)) return 'the tunnel would start at WAN, LAN or the interface this test comes in on';
+      if (isOn(o.add_static_route)) return 'the tunnel would add a route';
+      const isTest = (address, net) => !address || (net.test(address) && !String(address).includes('/'));
+      const inTestNets =
+        o.remote_addr && isTest(o.remote_addr, TEST_ROUTE) && isTest(o.tunnel_local_addr, TEST_ROUTE) && isTest(o.tunnel_remote_addr, TEST_ROUTE) &&
+        isTest(o.tunnel_local_addr6, TEST_NET6) && isTest(o.tunnel_remote_addr6, TEST_NET6);
+      return inTestNets ? undefined : 'the tunnel addresses could be real ones';
+    },
+  },
+  interfaceGroup: {
+    single: '/interface/group',
+    list: '/interface/groups',
+    xml: 'ifgroups/ifgroupentry',
+    marks: ['ifname'],
+    // Without members it is only a name in the configuration.
+    unsafe: async (o, context) => {
+      if (o.members !== undefined && !Array.isArray(o.members)) return 'the members are not a list';
+      return (await notFree(o.members ?? [], context)) ? 'a group must not include WAN, LAN or the interface this test comes in on' : undefined;
+    },
   },
   wireguardPeer: {
     single: '/vpn/wireguard/peer',

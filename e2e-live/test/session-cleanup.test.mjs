@@ -132,6 +132,9 @@ test('cleanup removes every test object and nothing else', async () => {
   for (const n of [1, 2]) await session.call('POST', '/firewall/alias', { body: { name: `uitest_${n}`, type: 'host', address: ['192.0.2.1'] } });
   await session.call('POST', '/firewall/rule', { body: { type: 'pass', descr: 'uitest_r', disabled: true, interface: ['lan'], ipprotocol: 'inet', source: 'any', destination: 'any' } });
   await session.call('POST', '/system/certificate', { body: { descr: 'uitest_c', crt: 'x', prv: 'y' } });
+  await session.call('POST', '/interface/lagg', { body: { descr: 'uitest_l', members: ['em4'], proto: 'none' } });
+  await session.call('POST', '/interface/gre', { body: { descr: 'uitest_g', if: 'opt1', remote_addr: '192.0.2.90', tunnel_local_addr: '198.51.100.1', tunnel_remote_addr: '198.51.100.2' } });
+  await session.call('POST', '/interface/group', { body: { ifname: 'uitest_ifgroup' } });
   // The route and the group use the gateway, so they have to go first.
   await session.call('POST', '/routing/gateway', { body: { name: 'uitest_gw', disabled: true, ipprotocol: 'inet', interface: 'wan', gateway: '192.0.2.1' } });
   await session.call('POST', '/routing/static_route', { body: { network: '198.51.100.0/24', gateway: 'uitest_gw', descr: 'uitest_route', disabled: true } });
@@ -147,7 +150,7 @@ test('cleanup removes every test object and nothing else', async () => {
   const result = await cleanup({ session, guard, box: backend });
   assert.deepEqual(result.problems, []);
   assert.deepEqual(result.removed.slice(-2), ['certificate', 'certificateAuthority']);
-  assert.equal(result.removed.length, 9);
+  assert.equal(result.removed.length, 12);
   assert.equal(backend.renderConfig(), before);
 });
 
