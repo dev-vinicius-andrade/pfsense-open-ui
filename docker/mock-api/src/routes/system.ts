@@ -56,16 +56,6 @@ router.patch('/timezone', (req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: { ...timezoneState } });
 });
 
-// GET /api/v2/system/packages
-router.get('/packages', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: [] });
-});
-
-// DELETE /api/v2/system/packages?name=X
-router.delete('/packages', (_req: AuthRequest, res: Response) => {
-  res.json({ status: 'ok', data: null });
-});
-
 // GET /api/v2/system/tunables
 router.get('/tunables', (_req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: [] });

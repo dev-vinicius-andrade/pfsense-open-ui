@@ -56,13 +56,41 @@ export interface SystemDns {
   dns_allow_override: boolean;
 }
 
+/** What a signing request is made from (model `CertificateSigningRequest`); the firewall makes the key pair and keeps it. */
+export type CertificateSigningRequestInput = {
+  descr: string;
+  type: 'server' | 'user';
+  digest_alg: string;
+  dn_commonname: string;
+  dn_country?: string;
+  dn_state?: string;
+  dn_city?: string;
+  dn_organization?: string;
+  dn_organizationalunit?: string;
+  dn_dns_sans: string[];
+  dn_ip_sans: string[];
+} & ({ keytype: 'RSA'; keylen: number } | { keytype: 'ECDSA'; ecname: string });
+
+/** Model `Package`. */
 export interface InstalledPackage {
   name: string;
+  shortname: string;
+  descr: string;
+  installed_version: string;
+  /** Null when the package is not in the repository of the firewall. */
+  latest_version: string | null;
+  update_available: boolean;
+}
+
+/** Model `AvailablePackage`; the firewall refreshes this list from the repository about once an hour. */
+export interface AvailablePackage {
+  name: string;
+  shortname: string;
+  descr: string;
   version: string;
-  category: string;
-  summary: string;
-  website?: string;
-  maintainer?: string;
+  installed: boolean;
+  /** `<name>-<version>` of what is installed along with it. */
+  deps: string[];
 }
 
 export interface Tunable {
@@ -124,6 +152,7 @@ export const systemQueryKeys = {
   certificate: (refid: string) => ['system', 'certificate', refid] as const,
   version: ['system', 'version'] as const,
   packages: ['system', 'packages'] as const,
+  availablePackages: ['system', 'availablePackages'] as const,
   tunables: ['system', 'tunables'] as const,
   tunable: (name: string) => ['system', 'tunable', name] as const,
   firmwareUpdate: ['system', 'firmwareUpdate'] as const,
@@ -295,8 +324,21 @@ export async function updateDns(input: Partial<SystemDns>): Promise<ApiResponse<
 
 // --- Certificate API Functions ---
 
+/** The API returns private keys when "expose sensitive fields" is on; they are dropped before anything can keep them. */
+function withoutKey<T extends object>(certificate: T): Omit<T, 'prv'> {
+  const { prv: _prv, ...rest } = certificate as T & { prv?: unknown };
+  return rest;
+}
+
 export async function fetchCertificates(): Promise<ApiResponse<Certificate[]>> {
-  return get<ApiResponse<Certificate[]>>('/system/certificates');
+  const response = await get<ApiResponse<Certificate[]>>('/system/certificates');
+  return { ...response, data: (response.data ?? []).map(withoutKey) };
+}
+
+/** Makes a key pair and a request on the firewall, and returns the request (PEM). The key stays there. */
+export async function createCertificateSigningRequest(input: CertificateSigningRequestInput): Promise<string> {
+  const response = await post<ApiResponse<{ csr?: string | null }>>('/system/certificate/signing_request', input);
+  return response.data?.csr ?? '';
 }
 
 export async function fetchCertificate(refid: string): Promise<ApiResponse<Certificate>> {
@@ -304,7 +346,8 @@ export async function fetchCertificate(refid: string): Promise<ApiResponse<Certi
 }
 
 export async function createCertificate(input: Partial<Certificate>): Promise<ApiResponse<Certificate>> {
-  return post<ApiResponse<Certificate>>('/system/certificate', input);
+  const response = await post<ApiResponse<Certificate>>('/system/certificate', input);
+  return { ...response, data: withoutKey(response.data) };
 }
 
 export async function updateCertificate(
@@ -349,8 +392,53 @@ export async function fetchPackages(): Promise<ApiResponse<InstalledPackage[]>> 
   return get<ApiResponse<InstalledPackage[]>>('/system/packages');
 }
 
-export async function deletePackage(name: string): Promise<ApiResponse<null>> {
-  return del<ApiResponse<null>>('/system/packages', { params: { name } });
+export async function fetchAvailablePackages(): Promise<ApiResponse<AvailablePackage[]>> {
+  return get<ApiResponse<AvailablePackage[]>>('/system/package/available');
+}
+
+/** The package that answers every request of this UI. The API itself would remove it without a question. */
+export function isRestApiPackage(name: string): boolean {
+  return /^(pfsense-pkg-)?restapi\b/i.test(name.trim());
+}
+
+/** A proxy gave up waiting, or the connection broke: the firewall may well still be working on it. */
+function isUnanswered(error: unknown): boolean {
+  const { isAxiosError, response } = error as { isAxiosError?: boolean; response?: { status?: number } };
+  return response ? [502, 503, 504].includes(response.status ?? 0) : isAxiosError === true;
+}
+
+/**
+ * Runs an install or a removal, which the API does while the request is open, and looks at the result:
+ * pfSense does not report when its package manager fails, so an answer alone proves nothing.
+ */
+async function changePackage(name: string, run: () => Promise<unknown>, wantInstalled: boolean): Promise<void> {
+  const task = wantInstalled ? 'installation' : 'removal';
+  const unknown = (cause: unknown) =>
+    new Error(
+      `The firewall stopped answering, so it is not known how the ${task} of ${name} ended. It may still be running: refresh the list in a minute before trying again.`,
+      { cause },
+    );
+  await run().catch((error: unknown) => {
+    throw isUnanswered(error) ? unknown(error) : error;
+  });
+  const { data: packages } = await fetchPackages().catch((error: unknown) => {
+    throw unknown(error);
+  });
+  if (packages.some((p) => p.name === name) !== wantInstalled) {
+    throw new Error(`The ${task} of ${name} failed: the firewall ${wantInstalled ? 'does not list it as installed' : 'still lists it as installed'}, and the API gives no reason.`);
+  }
+}
+
+export async function installPackage(name: string): Promise<void> {
+  await changePackage(name, () => post('/system/package', { name }), true);
+}
+
+/** By name: the `id` is a list position, and the list takes seconds to load. */
+export async function removePackage(name: string): Promise<void> {
+  // A plural DELETE without a usable filter would remove everything.
+  if (!name) throw new Error('No package was chosen.');
+  if (isRestApiPackage(name)) throw new Error('This UI works through the REST API package, so it cannot remove it.');
+  await changePackage(name, () => del('/system/packages', { params: { name } }), false);
 }
 
 // --- Tunables API Functions ---

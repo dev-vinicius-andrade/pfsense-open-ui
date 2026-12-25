@@ -55,6 +55,75 @@ describe('rest store', () => {
   });
 });
 
+describe('rest store: signing requests', () => {
+  const path = '/system/certificate/signing_request';
+  const request = { descr: 'web', keytype: 'RSA', keylen: 2048, digest_alg: 'sha256', dn_commonname: 'fw.example.com' };
+
+  it('makes a certificate entry with a request, and never returns the key', () => {
+    const s = store();
+    const answer = s.handle('POST', path, { ...request, dn_dns_sans: ['fw.example.com'], dn_ip_sans: ['192.0.2.1', '2001:db8::1'] })!;
+    expect(answer.body.data).toMatchObject({ id: 2, type: 'user', lifetime: 3650, ecname: null });
+    const rows = s.handle('GET', '/system/certificates')!.body.data as Record<string, unknown>[];
+    expect(rows[2]).toMatchObject({ descr: 'web', crt: '', csr: expect.stringContaining('BEGIN CERTIFICATE REQUEST') });
+    expect(JSON.stringify([answer, rows])).not.toMatch(/"prv"/);
+    expect(s.handle('DELETE', '/system/certificate', { id: 2 })).toMatchObject({ status: 200 });
+    expect(s.handle('GET', '/system/certificates')!.body.data).toHaveLength(2);
+  });
+
+  it.each([
+    [{ descr: undefined }, /`descr` is required/],
+    [{ descr: 'a/b' }, /`descr` failed regex validation/],
+    [{ keytype: 'DSA' }, /`keytype` must be one of/],
+    [{ keylen: undefined }, /`keylen` is required/],
+    [{ keylen: '2048' }, /`keylen` must be of type/],
+    [{ keylen: 2047 }, /`keylen` must be one of/],
+    [{ keytype: 'ECDSA' }, /`ecname` is required/],
+    [{ digest_alg: undefined }, /`digest_alg` is required/],
+    [{ dn_commonname: '' }, /`dn_commonname` cannot be empty/],
+    [{ dn_country: 'XX' }, /`dn_country` must be one of/],
+    [{ dn_city: '' }, /`dn_city` cannot be empty/],
+    [{ dn_dns_sans: ['ok.example.com', '*.example.com'] }, /`dn_dns_sans` must be a valid hostname, received `\*/],
+    [{ dn_ip_sans: ['300.1.1.1'] }, /`dn_ip_sans` must be a valid/],
+    [{ dn_ip_sans: '192.0.2.1' }, /`dn_ip_sans` must be of type/],
+  ])('refuses %j', (change, reason) => {
+    const answer = store().handle('POST', path, { ...request, ...change })!;
+    expect(answer.status).toBe(400);
+    expect(answer.body.message).toMatch(reason);
+  });
+
+  it('takes POST only', () => {
+    expect(store().handle('GET', path)).toMatchObject({ status: 405 });
+    expect(store().handle('DELETE', path, { id: 0 })).toMatchObject({ status: 405 });
+  });
+});
+
+describe('rest store: packages', () => {
+  type Pkg = Record<string, unknown>;
+  const names = (s: ReturnType<typeof store>) => (s.handle('GET', '/system/packages')!.body.data as Pkg[]).map((p) => p.shortname);
+  const isInstalled = (s: ReturnType<typeof store>, shortname: string) =>
+    (s.handle('GET', '/system/package/available')!.body.data as Pkg[]).find((p) => p.shortname === shortname)!.installed;
+
+  it('installs what is available, once, and removes it by name', () => {
+    const s = store();
+    expect(isInstalled(s, 'sudo')).toBe(false);
+    for (let i = 0; i < 2; i += 1) expect(s.handle('POST', '/system/package', { name: 'pfSense-pkg-sudo' })).toMatchObject({ status: 200 });
+    expect(names(s)).toEqual(['Cron', 'RESTAPI', 'sudo']);
+    expect(isInstalled(s, 'sudo')).toBe(true);
+    s.handle('DELETE', '/system/packages', { name: 'pfSense-pkg-Cron' });
+    expect(names(s)).toEqual(['RESTAPI', 'sudo']);
+  });
+
+  it('refuses unknown packages and other methods', () => {
+    const s = store();
+    expect(s.handle('POST', '/system/package', { name: 'sudo' })).toMatchObject({ status: 404, body: { message: expect.stringMatching(/could not locate `Available Package`/) } });
+    expect(s.handle('POST', '/system/package', {})).toMatchObject({ status: 400 });
+    expect(s.handle('PATCH', '/system/package', { id: 0 })).toMatchObject({ status: 405 });
+    expect(s.handle('PUT', '/system/packages', [])).toMatchObject({ status: 405 });
+    expect(s.handle('DELETE', '/system/packages')).toMatchObject({ status: 400 });
+    expect(s.handle('DELETE', '/system/package/available', { name: 'x' })).toMatchObject({ status: 405 });
+  });
+});
+
 describe('rest store: routing', () => {
   const gateway = { name: 'LAB_GW', ipprotocol: 'inet', interface: 'lan', gateway: '192.0.2.1' };
   const route = { network: '198.51.100.0/24', gateway: 'DMZ_CORE' };

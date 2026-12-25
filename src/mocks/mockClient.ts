@@ -168,7 +168,6 @@ const ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/system/hostname': () => ok({ hostname: 'pfsense-demo', domain: 'localdomain' }),
   'GET /api/v2/system/timezone': () => ok({ timezone: 'America/Sao_Paulo' }),
   'GET /api/v2/system/update': () => ok({ status: 'up-to-date' }),
-  'GET /api/v2/system/packages': () => ok([]),
   'GET /api/v2/system/tunables': () => ok([]),
   'GET /api/v2/diagnostics/arp_table': () => ok(MOCK_ARP_ENTRIES),
   // Services

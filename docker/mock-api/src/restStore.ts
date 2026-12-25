@@ -69,6 +69,8 @@ interface Collection {
   inUse?: (row: Row, rowsOf: (manyPath: string) => Row[]) => string | null;
   /** Apply endpoint that has to be called before a change is live. */
   applyPath?: string;
+  /** Methods the endpoints take, when these are not all of them. */
+  methods?: { one: readonly string[]; many: readonly string[] };
 }
 
 class ApiFailure extends Error {
@@ -327,6 +329,58 @@ function phase2Problem(r: Row, phase1s: Row[]): string | null {
   }
   return Number(r.rekey_time) >= Number(r.lifetime) ? "Field `rekey_time` must be less than the `lifetime` field's current value." : null;
 }
+
+// --- Rules of the certificate models ---
+
+/** The package's pattern, which does not cover the backslash it seems to name. */
+const certificateName = (v: string) =>
+  /[?><&/"']/.test(v) ? 'failed regex validation. Value must not match pattern: `/[\\?\\>\\<\\&\\/\\"\\\']/`' : null;
+/** pfSense's `is_domain` without wildcards; covers host names and FQDNs. */
+const hostnameCheck = (v: string) =>
+  /^(?:(?:[a-z_0-9]|[a-z_0-9][a-z_0-9-]*[a-z_0-9])\.)*(?:[a-z_0-9]|[a-z_0-9][a-z_0-9-]*[a-z_0-9.])$/i.test(v)
+    ? null
+    : `must be a valid hostname, received \`${v}\``;
+const COUNTRIES = (
+  'AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH ' +
+  'CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN ' +
+  'GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI ' +
+  'LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM ' +
+  'PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD ' +
+  'TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW'
+).split(' ');
+
+/** POST only; what it makes is an entry of `/system/certificates`, with a request and no certificate yet. */
+const SIGNING_REQUEST = '/system/certificate/signing_request';
+const signingRequestFields: Record<string, Field> = {
+  descr: needed({ check: certificateName }),
+  keytype: needed({ choices: ['RSA', 'ECDSA'] }),
+  keylen: {
+    kind: 'number', required: true, when: (r) => r.keytype === 'RSA',
+    choices: ['1024', '2048', '3072', '4096', '6144', '7680', '8192', '15360', '16384'],
+  },
+  // The appliance takes every curve of its OpenSSL; these are the ones pfSense marks as usable.
+  ecname: needed({ when: (r) => r.keytype === 'ECDSA', choices: ['prime256v1', 'secp384r1', 'secp521r1'] }),
+  digest_alg: needed({ choices: ['sha1', 'sha224', 'sha256', 'sha384', 'sha512'] }),
+  lifetime: num(3650, { min: 1, max: 12000 }),
+  dn_commonname: needed(),
+  dn_country: optional({ choices: COUNTRIES }),
+  dn_state: optional(),
+  dn_city: optional(),
+  dn_organization: optional(),
+  dn_organizationalunit: optional(),
+  type: { kind: 'string', init: 'user', choices: ['server', 'user'] },
+  dn_dns_sans: list([], { check: hostnameCheck }),
+  dn_ip_sans: list([], { check: (v) => (familyOf(v) ? null : `must be a valid IPv4 address, received \`${v}\``) }),
+};
+/** A real request for `demo.example.com`: nothing here can make one for the names that were sent. */
+const SAMPLE_REQUEST = `-----BEGIN CERTIFICATE REQUEST-----
+MIHUMH0CAQAwGzEZMBcGA1UEAwwQZGVtby5leGFtcGxlLmNvbTBZMBMGByqGSM49
+AgEGCCqGSM49AwEHA0IABM9CWO+wciwXzl4wrkSCNOocUmiDPdKp+VOppyJbGyN3
+gV8pQ+EP2TigyqNvonOHKkvkZF8D6iVYLpv3dphf4SOgADAKBggqhkjOPQQDAgNH
+ADBEAiAw5yNu/P3BZ+ftNDaqDnW7YUIyTyimupeJ0J+dQxPHlgIgFkWaiJyNg9c9
+G4eIkekCY3DArhpv2TcsdQ86N6IHrrY=
+-----END CERTIFICATE REQUEST-----
+`;
 
 const OPENVPN_PROTOCOLS = ['UDP4', 'UDP6', 'UDP', 'TCP4', 'TCP6', 'TCP'] as const;
 const OPENVPN_MODES = ['p2p_tls', 'server_tls', 'server_user', 'server_tls_user'] as const;
@@ -704,13 +758,39 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     },
     {
       one: '/system/certificate', many: '/system/certificates', rows: [],
-      fields: { refid: optional({ readOnly: true }), descr: needed(), type: str('server'), caref: optional(), crt: needed(), prv: needed({ secret: true }) },
+      fields: {
+        refid: optional({ readOnly: true }), descr: needed({ check: certificateName }), type: str('server'), caref: optional(),
+        csr: optional({ readOnly: true }), crt: needed(), prv: needed({ secret: true }),
+      },
       onCreate: (row, rows) => { row.refid = `cert${rows.length}`; },
     },
     {
       one: '/system/certificate_authority', many: '/system/certificate_authorities', rows: [],
       fields: { refid: optional({ readOnly: true }), descr: needed(), crt: needed(), prv: str('', { secret: true }) },
       onCreate: (row, rows) => { row.refid = `ca${rows.length}`; },
+    },
+    {
+      one: '/system/package', many: '/system/packages', rows: [], methods: { one: ['GET', 'POST', 'DELETE'], many: ['GET', 'DELETE'] },
+      fields: {
+        name: needed(), shortname: str('', { readOnly: true }), descr: str('', { readOnly: true }), installed_version: str('', { readOnly: true }),
+        latest_version: optional({ readOnly: true }), update_available: bool(false, { readOnly: true }),
+      },
+      sortBy: 'name',
+      // Installing what is installed already is accepted and does nothing.
+      validate: (row, _current, rowsOf) => {
+        const source = rowsOf('/system/package/available').find((p) => p.name === row.name);
+        if (!source) throw new ApiFailure(404, `Field \`name\` could not locate \`Available Package\` object with \`name\` set to \`${String(row.name)}\``);
+        Object.assign(row, { shortname: source.shortname, descr: source.descr, installed_version: source.version, latest_version: source.version });
+        return null;
+      },
+      onCreate: (row, rows) => {
+        const twin = rows.findIndex((r) => r.name === row.name);
+        if (twin >= 0) rows.splice(twin, 1);
+      },
+    },
+    {
+      one: '', many: '/system/package/available', rows: [], methods: { one: [], many: ['GET'] },
+      fields: { name: needed(), shortname: str(), descr: str(), version: str(), installed: bool(), deps: list() },
     },
   ];
   return result;
@@ -801,8 +881,9 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
       continue;
     }
     const value = row[name];
-    if (field.check && input[name] !== undefined && typeof value === 'string' && value !== '') {
-      const problem = field.check(value, row);
+    if (!field.check || input[name] === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) {
+      const problem = typeof item === 'string' && item !== '' ? field.check(item, row) : null;
       if (problem) throw new ApiFailure(400, `Field \`${name}\` ${problem}.`);
     }
   }
@@ -888,6 +969,23 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     c.rows = c.onDelete ? c.onDelete(row, c.rows) : c.rows.filter((r) => r !== row);
   };
 
+  const allow = (path: string, method: string, methods?: readonly string[]) => {
+    if (methods && !methods.includes(method)) {
+      throw new ApiFailure(405, `Resource at /api/v2${path} does not support the requested HTTP method '${method}'`);
+    }
+  };
+
+  const createSigningRequest = (input: Row): Row => {
+    const row = buildRow(signingRequestFields, input, null);
+    const certificates = all.find((c) => c.many === '/system/certificates')!;
+    const stored: Row = {
+      refid: `csr${certificates.rows.length}`, descr: row.descr, type: row.type, caref: null, csr: SAMPLE_REQUEST, crt: '', prv: 'kept on the firewall',
+    };
+    certificates.rows.push(stored);
+    reindex(certificates);
+    return { ...row, id: stored.id, refid: stored.refid, csr: stored.csr };
+  };
+
   const matches = (row: Row, filters: Row) =>
     Object.entries(filters).every(([key, value]) => {
       const [name, op] = key.split('__');
@@ -911,8 +1009,14 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       return { status: 200, data: { ...settings.row } };
     }
 
+    if (path === SIGNING_REQUEST) {
+      allow(path, method, ['POST']);
+      return { status: 200, data: createSigningRequest(params) };
+    }
+
     const one = all.find((c) => c.one === path);
     if (one) {
+      allow(path, method, one.methods?.one);
       if (method === 'GET') return { status: 200, data: visible(one, find(one, params)) };
       let row: Row;
       if (method === 'POST') row = create(one, params);
@@ -927,6 +1031,11 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
 
     const many = all.find((c) => c.many === path);
     if (!many) return null;
+    allow(path, method, many.methods?.many);
+    if (path === '/system/package/available') {
+      const installed = new Set(rowsOf('/system/packages').map((r) => r.name));
+      return { status: 200, data: many.rows.map((r) => ({ ...r, installed: installed.has(r.name) })) };
+    }
     if (method === 'GET') return { status: 200, data: many.rows.map((r) => visible(many, r)) };
     if (method === 'DELETE') {
       if (Object.keys(params).length === 0) throw new ApiFailure(400, 'At least one query parameter is required.');

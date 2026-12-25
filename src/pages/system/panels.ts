@@ -100,7 +100,6 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     minHeight: 200,
     componentConfigSchema: [
       { key: 'showVersion', label: 'Show Version Column', type: 'boolean', defaultValue: true, section: 'Columns' },
-      { key: 'showCategory', label: 'Show Category Column', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Display' },
     ],
   },

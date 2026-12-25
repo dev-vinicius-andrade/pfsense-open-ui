@@ -17,7 +17,6 @@ export function PackagesPanel({ panelId, layout }: PackagesPanelProps) {
 
   const config = {
     showVersion: (resolved.showVersion as boolean) ?? true,
-    showCategory: (resolved.showCategory as boolean) ?? true,
     showDescription: (resolved.showDescription as boolean) ?? true,
     compactMode: (resolved.compactMode as boolean) ?? false,
   };

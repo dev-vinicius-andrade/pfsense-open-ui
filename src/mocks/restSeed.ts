@@ -184,6 +184,22 @@ export const SEED_CERTIFICATES: Row[] = [
   { id: 1, refid: '66f1a2b3c4d60', descr: 'OpenVPN server', type: 'server', caref: '66f1a2b3c4d5e', crt: '' },
 ];
 
+const available = (shortname: string, version: string, descr: string, deps: string[] = []): Row => ({
+  name: `pfSense-pkg-${shortname}`, shortname, version, descr, deps,
+});
+export const SEED_AVAILABLE_PACKAGES: Row[] = [
+  available('acme', '1.0', 'Automated Certificate Management Environment, for automated use of LetsEncrypt certificates.', ['acme.sh-3.1.1', 'socat-1.8.0.3']),
+  available('Cron', '0.3.8_6', 'The cron utility is used to manage commands on a schedule.'),
+  available('nmap', '1.4.4_9', 'NMap is a utility for network exploration or security auditing.', ['nmap-7.95']),
+  available('sudo', '0.3_8', 'sudo allows delegation of privileges to users in the shell.', ['sudo-1.9.16p2_1']),
+  available('WireGuard', '0.2.9_4', 'WireGuard is a new VPN Protocol that utilizes state-of-the-art cryptography.', ['wireguard-tools-lite-1.0.20210914_3']),
+];
+// The REST API package is not in Netgate's repository, so it has no latest version.
+export const SEED_PACKAGES: Row[] = [
+  { name: 'pfSense-pkg-Cron', shortname: 'Cron', descr: 'The cron utility is used to manage commands on a schedule.', installed_version: '0.3.8_6', latest_version: '0.3.8_6', update_available: false },
+  { name: 'pfSense-pkg-RESTAPI', shortname: 'RESTAPI', descr: 'pfSense REST API package', installed_version: '2.11.1', latest_version: null, update_available: false },
+];
+
 export const REST_SEED: Record<string, Row[]> = {
   '/firewall/rules': SEED_FIREWALL_RULES,
   '/firewall/nat/port_forwards': SEED_PORT_FORWARDS,
@@ -193,6 +209,8 @@ export const REST_SEED: Record<string, Row[]> = {
   '/firewall/states': SEED_STATES,
   '/system/certificates': SEED_CERTIFICATES,
   '/system/certificate_authorities': SEED_CERTIFICATE_AUTHORITIES,
+  '/system/package/available': SEED_AVAILABLE_PACKAGES,
+  '/system/packages': SEED_PACKAGES,
   '/interfaces': SEED_INTERFACES,
   '/routing/gateways': SEED_GATEWAYS,
   '/routing/static_routes': SEED_STATIC_ROUTES,

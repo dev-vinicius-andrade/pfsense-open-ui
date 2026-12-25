@@ -1,4 +1,4 @@
-import { ENTITIES, entityForPath, isTestObject } from './entities.mjs';
+import { ENTITIES, entityForPath, entityMadeBy, isTestObject } from './entities.mjs';
 
 /** POSTs that activate already saved changes. */
 const APPLY = new Set([
@@ -9,6 +9,8 @@ const APPLY = new Set([
 /** An id is a list position, counted per parent where there is one. The API knows no other address. */
 const LOCATORS = ['id', 'parent_id'];
 const TIME_RANGE = '/firewall/schedule/time_range';
+/** Installing or removing a package changes the system itself, and one of them is the API. No name makes that a test. */
+const PACKAGES = /^\/system\/packages?(\/|$)/i;
 
 /**
  * Decides about every request that leaves the test browser or the cleanup. Reads pass. A write
@@ -32,6 +34,7 @@ export class WriteGuard {
   async refusal(method, apiPath, query = {}, body = undefined) {
     if (method === 'GET' || method === 'HEAD') return undefined;
     if (this.readOnly) return 'this is a read-only run';
+    if (PACKAGES.test(apiPath)) return 'this suite never installs or removes a package';
     if (method === 'POST' && APPLY.has(apiPath)) return undefined;
     if (method === 'POST' && apiPath === '/diagnostics/ping') {
       return body?.host === '127.0.0.1' ? undefined : 'only 127.0.0.1 may be pinged';
@@ -46,7 +49,7 @@ export class WriteGuard {
       return targets.length === 1 && isTestObject(ENTITIES.schedule, targets[0]) ? undefined : 'the schedule is not a test schedule';
     }
 
-    const entity = entityForPath(apiPath);
+    const entity = method === 'POST' ? entityMadeBy(apiPath) : entityForPath(apiPath);
     if (!entity) return `${method} ${apiPath} is not a write this suite is allowed to make`;
     if (method === 'POST') return this.#checkResult(entity, body ?? {});
     if (method !== 'PATCH' && method !== 'DELETE') return `${method} ${apiPath} is not allowed`;
