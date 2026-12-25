@@ -2,8 +2,8 @@ import { get, post, patch, del } from '../client';
 import type { ApiResponse } from '../types';
 import { changedFields } from '../wireDiff';
 
-// Field names and defaults are the ones of the package models `RoutingGateway` and `StaticRoute`
-// (pfSense-pkg-RESTAPI 2.11.1).
+// Field names and defaults are the ones of the package models `RoutingGateway`, `RoutingGatewayGroup`,
+// `RoutingGatewayGroupPriority` and `StaticRoute` (pfSense-pkg-RESTAPI 2.11.1).
 
 export type IpFamily = 'inet' | 'inet6';
 /** `''` follows the global setting (System > Advanced > Miscellaneous). */
@@ -69,13 +69,32 @@ export const GATEWAY_DEFAULTS: RoutingGatewayInput = {
   alert_interval: 1000,
 };
 
+/** What takes a gateway out of its group. */
+export const GROUP_TRIGGERS = ['down', 'downloss', 'downlatency', 'downlosslatency'] as const;
+export type GroupTrigger = (typeof GROUP_TRIGGERS)[number];
+
+export interface GatewayGroupMember {
+  /** Name of a gateway in the configuration. */
+  gateway: string;
+  /** 1 (used first) to 5. */
+  tier: number;
+  /** `address` for the address of the gateway's interface, or the `uniqid` of a virtual IP. */
+  virtual_ip: string;
+}
+
 export interface GatewayGroup {
+  /** Position in the list, like the id of a gateway. */
   id: number;
+  /** Cannot be changed after creation. */
   name: string;
+  trigger: GroupTrigger;
   descr: string;
+  priorities: GatewayGroupMember[];
   /** `unknown` when none of its gateways is in the configuration (dynamic gateways are not). */
   ipprotocol: IpFamily | 'unknown';
 }
+
+export type GatewayGroupInput = Omit<GatewayGroup, 'id' | 'ipprotocol'>;
 
 export interface StaticRoute {
   /** Position in the list, like the id of a gateway. */
@@ -163,14 +182,37 @@ export async function deleteRoutingGateway(id: number): Promise<void> {
   await del('/routing/gateway', { data: { id } });
 }
 
-export async function fetchGatewayGroups(): Promise<GatewayGroup[]> {
-  const response = await get<ApiResponse<Raw[]>>('/routing/gateway/groups');
-  return (response.data ?? []).map((raw) => ({
+export function normalizeGatewayGroup(raw: Raw): GatewayGroup {
+  const members = Array.isArray(raw.priorities) ? (raw.priorities as Raw[]) : [];
+  return {
     id: Number(raw.id),
     name: text(raw.name),
+    trigger: GROUP_TRIGGERS.find((t) => t === raw.trigger) ?? 'down',
     descr: text(raw.descr),
+    priorities: members.map((m) => ({ gateway: text(m.gateway), tier: Number(m.tier), virtual_ip: text(m.virtual_ip) || 'address' })),
     ipprotocol: raw.ipprotocol === 'inet' || raw.ipprotocol === 'inet6' ? raw.ipprotocol : 'unknown',
-  }));
+  };
+}
+
+export async function fetchGatewayGroups(): Promise<GatewayGroup[]> {
+  const response = await get<ApiResponse<Raw[]>>('/routing/gateway/groups');
+  return (response.data ?? []).map(normalizeGatewayGroup);
+}
+
+export async function createGatewayGroup(input: GatewayGroupInput): Promise<void> {
+  await post('/routing/gateway/group', input);
+}
+
+/** `priorities` replaces all members, so it is only sent when one of them changed. */
+export async function updateGatewayGroup(
+  { id, ipprotocol: _ipprotocol, ...before }: GatewayGroup,
+  input: GatewayGroupInput,
+): Promise<void> {
+  await patch('/routing/gateway/group', { id, ...changedFields({ ...before }, { ...input }) });
+}
+
+export async function deleteGatewayGroup(id: number): Promise<void> {
+  await del('/routing/gateway/group', { data: { id } });
 }
 
 export function normalizeStaticRoute(raw: Raw): StaticRoute {

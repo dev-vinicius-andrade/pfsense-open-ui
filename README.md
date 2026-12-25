@@ -22,7 +22,7 @@ A modern React + Material UI web interface for [pfSense](https://www.pfsense.org
 - **NAT** — Port forwarding, outbound NAT, 1:1 NAT with tabbed interface
 - **VPN** — OpenVPN, WireGuard, IPsec management with live status indicators
 - **Services** — DHCP server, DNS resolver, NTP, SSH, cron jobs
-- **System** — User/group management, certificates, gateways and static routes, firmware updates, diagnostics, reboot/shutdown with double-confirmation
+- **System** — User/group management, certificates, gateways, gateway groups and static routes, firmware updates, diagnostics, reboot/shutdown with double-confirmation
 - **Monitoring** — Live traffic graphs, real-time log viewer, state table browser, gateway latency sparklines
 - **Customization** — Canvas-based per-page layout (drag/resize panels), per-panel style & component config, custom pages, custom themes, and layout-pack export/import with a community gallery
 

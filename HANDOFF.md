@@ -450,12 +450,12 @@ npm run lint         # oxlint
 
 UI Preferences > Gallery shows the built-in starters (`StartersTab`, works offline) above the community packs; a failed download only affects the community part. The Starters section is gone; `?tab=starters` still opens Gallery (`LEGACY_SETTINGS_SECTIONS`). Older notes that mention a Starters tab mean this.
 
-## Gateways and static routes (2026-12-25)
+## Gateways, gateway groups and static routes (2026-12-25)
 
-`/system/routing` (System > Routing, page id `routing`) creates, edits and deletes gateways and static routes and offers
-to apply them. Code: `src/api/modules/routing.ts`, `src/pages/system/routing/`, `src/pages/system/panels/RoutingGatewaysPanel.tsx`
-and `StaticRoutesPanel.tsx`. Field names, limits and refusals come from the package source (2.11.1: `RoutingGateway`,
-`StaticRoute`, `RoutingApply`). Tested against the demo store only; not run on the appliance yet.
+`/system/routing` (System > Routing, page id `routing`) creates, edits and deletes gateways, gateway groups and
+static routes and offers to apply them. Code: `src/api/modules/routing.ts`, `src/pages/system/routing/`, `src/pages/system/panels/RoutingGatewaysPanel.tsx`,
+`StaticRoutesPanel.tsx` and `GatewayGroupsPanel.tsx`. Field names, limits and refusals come from the package source (2.11.1: `RoutingGateway`,
+`RoutingGatewayGroup`, `RoutingGatewayGroupPriority`, `StaticRoute`, `RoutingApply`). Tested against the demo store only; not run on the appliance yet.
 
 - `/routing/gateways` lists only gateways saved in the configuration. The dynamic ones (`WAN_DHCP`) are in `/status/gateways`
   only, cannot be edited, and the API refuses them for a static route.
@@ -465,10 +465,16 @@ and `StaticRoutesPanel.tsx`. Field names, limits and refusals come from the pack
 - `POST /routing/apply` answers before the work is done, and the background job then clears the pending mark, also for a
   change saved meanwhile. `applyRoutingChanges` therefore waits until `GET /routing/apply` says `applied: true`.
 - The API accepts two routes to the same network; so does the UI.
-- Not done: gateway groups (only offered as the gateway of a route) and choosing the default gateway
-  (`/routing/gateway/default`).
-- Live test: `e2e-live/suites/routing.mjs` makes a disabled gateway `uitest_gw` (192.0.2.1) and a disabled route
-  `uitest_route` (198.51.100.0/24). The box needs a build with this page.
+- Gateway groups: `trigger` is one of `down`, `downloss`, `downlatency`, `downlosslatency`; `priorities` (at least one)
+  holds `gateway`, `tier` 1-5 and `virtual_ip`, and an update replaces the whole list. The API accepts mixed address
+  families in a new group but not in an update; the form refuses both. It deletes a gateway that is still in a group
+  without a word; the group form then shows that member as gone.
+- A member's virtual IP cannot be chosen: read from the source (not tried on a box), `RoutingGatewayGroupPriority::to_internal()`
+  runs twice per save and stores `_vip_vip<uniqid>`, which pfSense does not find. The form warns when a group uses one.
+  pfSense's "Keep Failover States" of a group is not in the API.
+- Not done: choosing the default gateway (`/routing/gateway/default`).
+- Live test: `e2e-live/suites/routing.mjs` makes a disabled gateway `uitest_gw` (192.0.2.1), a disabled route
+  `uitest_route` (198.51.100.0/24) and a group `uitest_group` with only that gateway. The box needs a build with this page.
 
 ## Live test sweep (2026-12-25) — state at hand-off
 

@@ -25,6 +25,7 @@ export async function run(t) {
 
   if (!iface) {
     await t.step('create, edit and delete a gateway and a static route', {}, () => t.skip('no interface has an IPv4 address'));
+    await t.step('create, edit and delete a gateway group', {}, () => t.skip('it needs the test gateway'));
   } else {
     await crud(t, {
       open: () => ui.open('/system/routing'),
@@ -52,15 +53,12 @@ export async function run(t) {
       },
       changed: { name: 'uitest_gw', descr: 'edited by the live test', weight: '2', gateway: '192.0.2.1', disabled: isDisabled },
       deleteButton: /delete/i,
-      before: () => staticRoute(t, isDisabled),
+      before: async () => {
+        await staticRoute(t, isDisabled);
+        await gatewayGroup(t);
+      },
     });
   }
-
-  await t.step('create, edit and delete a gateway group', {}, async () => {
-    await ui.open('/system/routing');
-    if ((await ui.main().getByRole('button', { name: /add (gateway )?group/i }).count()) > 0) throw new Error('The UI can do this now; write a test for it');
-    t.gap('the UI only offers gateway groups to static routes; it cannot create or edit them');
-  });
 }
 
 /** Runs while the test gateway exists: a route needs one, and only a disabled route may use a disabled gateway. */
@@ -92,6 +90,38 @@ function staticRoute(t, isDisabled) {
       await ui.fill(dialog, 'Description', 'uitest_route edited');
     },
     changed: { descr: 'uitest_route edited', network: '198.51.100.128/25', gateway: 'uitest_gw', disabled: isDisabled },
+    deleteButton: /delete/i,
+  });
+}
+
+/** Runs while the test gateway exists, and holds nothing else: a group cannot be disabled, its only member is. */
+function gatewayGroup(t) {
+  const { ui } = t;
+  return crud(t, {
+    open: () => ui.open('/system/routing'),
+    scope: () => ui.main(),
+    name: 'gateway group (its only gateway is disabled)',
+    entity: 'gatewayGroup',
+    mark: 'uitest_group',
+    needs: ['gateway'],
+    add: 'Add Gateway Group',
+    save: ['Create', 'Save'],
+    apply: true,
+    applyWaits: true,
+    fill: async (dialog) => {
+      await ui.fill(dialog, 'Name', 'uitest_group');
+      await ui.choose(dialog, 'uitest_gw', 'Tier 1');
+      await ui.fill(dialog, 'Description', 'made by the live test');
+      return 'uitest_gw is its only member';
+    },
+    stored: { name: 'uitest_group', item: 'uitest_gw|1|address', trigger: 'down', descr: 'made by the live test' },
+    editButton: /edit/i,
+    change: async (dialog) => {
+      await ui.choose(dialog, 'uitest_gw', 'Tier 2');
+      await ui.choose(dialog, 'Trigger Level', 'Packet Loss');
+      await ui.fill(dialog, 'Description', 'edited by the live test');
+    },
+    changed: { name: 'uitest_group', item: 'uitest_gw|2|address', trigger: 'downloss', descr: 'edited by the live test' },
     deleteButton: /delete/i,
   });
 }

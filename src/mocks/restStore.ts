@@ -198,6 +198,58 @@ function gatewayInUse(row: Row, rowsOf: RowsOf): string | null {
   return used ? 'Object cannot be deleted because it is referenced by another existing object.' : null;
 }
 
+const familyOfMembers = (members: Row[], gateways: Row[]) =>
+  members.map((m) => gateways.find((g) => g.name === m.gateway)?.ipprotocol).find((family) => family !== undefined) ?? 'unknown';
+
+/** Checks the members one by one against the family the group had before, and gives them in stored form. */
+function groupMembers(members: Row[], expected: unknown, rowsOf: RowsOf): Row[] {
+  const refuse = (message: string) => new ApiFailure(400, `Field \`priorities\` encountered a nested validation error: ${message}`);
+  return members.map(({ gateway: name, tier, virtual_ip }, id) => {
+    if (name === undefined || name === null) throw refuse('Field `gateway` is required.');
+    if (typeof name !== 'string') throw refuse('Field `gateway` must be of type `string`');
+    const twin = members.slice(0, id).findIndex((other) => other.gateway === name);
+    if (twin >= 0) throw refuse(`Field 'gateway' must be unique. Value is in use by object with ID '${twin}'.`);
+    if (name === '') throw refuse('Field `gateway` cannot be empty.');
+    const gateway = rowsOf('/routing/gateways').find((g) => g.name === name);
+    if (!gateway) throw refuse(`Field \`gateway\` could not locate \`Routing Gateway\` object with \`name\` set to \`${name}\``);
+    if (tier === undefined || tier === null) throw refuse('Field `tier` is required.');
+    if (typeof tier !== 'number' || !Number.isInteger(tier)) throw refuse('Field `tier` must be of type `integer`');
+    if (tier < 1) throw refuse('Field `tier` must be greater than or equal to `1`.');
+    if (tier > 5) throw refuse('Field `tier` must be less than or equal to `5`.');
+    const vip = virtual_ip ?? 'address';
+    if (typeof vip !== 'string') throw refuse('Field `virtual_ip` must be of type `string`');
+    if (vip === '') throw refuse('Field `virtual_ip` cannot be empty.');
+    if (vip !== 'address' && !rowsOf('/firewall/virtual_ips').some((v) => v.uniqid === vip)) {
+      throw refuse(`Field \`virtual_ip\` could not locate \`Virtual IP\` object with \`uniqid\` set to \`${vip}\``);
+    }
+    if (expected !== 'unknown' && gateway.ipprotocol !== expected) {
+      throw refuse(
+        'Field `gateway` must be a gateway of the same IP protocol as all other gateways in the parent gateway group. ' +
+          `Expected ${String(expected)}, got ${String(gateway.ipprotocol)}.`,
+      );
+    }
+    return { id, gateway: name, tier, virtual_ip: vip };
+  });
+}
+
+function validateGatewayGroup(row: Row, current: Row | null, rowsOf: RowsOf): string | null {
+  const taken = sameAs(row, current, rowsOf('/routing/gateway/groups'), ['name']);
+  if (taken) return `Field 'name' must be unique. Value is in use by object with ID '${String(taken.id)}'.`;
+  if (rowsOf('/interfaces').some((i) => i.id === row.name)) {
+    return `Field 'name' cannot be '${String(row.name)}' because it is in use by an existing interface.`;
+  }
+  const gateways = rowsOf('/routing/gateways');
+  // Members that were not sent are not checked again: one may name a gateway that was deleted since.
+  if (row.priorities !== current?.priorities) {
+    const members = row.priorities as Row[];
+    if (members.length === 0) return 'Field `priorities` must have a minimum length of 1.';
+    // A new group has no family yet, so the API takes a mix of families then, but not in an update.
+    row.priorities = groupMembers(members, current ? familyOfMembers(current.priorities as Row[], gateways) : 'unknown', rowsOf);
+  }
+  row.ipprotocol = familyOfMembers(row.priorities as Row[], gateways);
+  return null;
+}
+
 function validateStaticRoute(row: Row, rowsOf: RowsOf, isAlias: (name: string) => boolean): string | null {
   const gateway = rowsOf('/routing/gateways').find((g) => g.name === row.gateway);
   const target = gateway ?? rowsOf('/routing/gateway/groups').find((g) => g.name === row.gateway);
@@ -591,22 +643,16 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       inUse: gatewayInUse,
     },
     {
-      // Kept for the gateway list of a static route; the UI does not edit groups.
+      // A gateway can be deleted while it is in a group; the API only looks at routes and rules.
       one: '/routing/gateway/group', many: '/routing/gateway/groups', rows: [], applyPath: '/routing/apply',
       fields: {
         name: needed({ fixed: true, check: filterNameCheck }),
-        trigger: str('down', { choices: ['down', 'downloss', 'downlatency', 'downlosslatency'] }),
-        descr: str(),
+        trigger: str('down', { empty: false, choices: ['down', 'downloss', 'downlatency', 'downlosslatency'] }),
+        descr: str('', { check: (v) => (v.length > 255 ? 'must be 255 characters or less' : null) }),
         ipprotocol: str('unknown', { readOnly: true }),
         priorities: { kind: 'object[]', required: true },
       },
-      validate: (row, current, rowsOf) => {
-        if (sameAs(row, current, rowsOf('/routing/gateway/groups'), ['name'])) return 'Field `name` must be unique.';
-        const gateways = (row.priorities as Row[]).map((p) => rowsOf('/routing/gateways').find((g) => g.name === p.gateway));
-        if (gateways.includes(undefined)) throw new ApiFailure(404, 'Field `gateway` could not locate `Routing Gateway` object.');
-        row.ipprotocol = gateways[0]?.ipprotocol ?? 'unknown';
-        return null;
-      },
+      validate: validateGatewayGroup,
       inUse: gatewayInUse,
     },
     {

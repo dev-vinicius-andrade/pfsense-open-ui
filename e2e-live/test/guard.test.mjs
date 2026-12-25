@@ -11,7 +11,11 @@ const LISTS = {
   ],
   '/firewall/aliases': [{ id: 0, name: 'web_servers' }, { id: 1, name: 'uitest_alias' }],
   '/firewall/schedules': [{ id: 0, name: 'office' }, { id: 1, name: 'uitest_sched' }],
-  '/routing/gateways': [{ id: 0, name: 'WAN_GW', gateway: '203.0.113.1' }, { id: 1, name: 'uitest_gw', gateway: '192.0.2.1', disabled: true }],
+  '/routing/gateways': [{ id: 0, name: 'WAN_GW', gateway: '203.0.113.1' }, { id: 1, name: 'uitest_gw', gateway: '192.0.2.1', disabled: true }, { id: 2, name: 'uitest_on', gateway: '192.0.2.2', disabled: false }],
+  '/routing/gateway/groups': [
+    { id: 0, name: 'FAILOVER', priorities: [{ gateway: 'WAN_GW', tier: 1, virtual_ip: 'address' }] },
+    { id: 1, name: 'uitest_group', priorities: [{ gateway: 'uitest_gw', tier: 1, virtual_ip: 'address' }] },
+  ],
   '/routing/static_routes': [{ id: 0, network: '10.0.0.0/8', gateway: 'WAN_GW', descr: 'office' }, { id: 1, network: '198.51.100.0/24', gateway: 'uitest_gw', descr: 'uitest_route', disabled: true }],
   '/users': [{ id: 0, name: 'admin' }, { id: 1, name: 'uitest_user' }],
   '/vpn/wireguard/tunnels': [{ id: 0, name: 'tun_wg0', descr: 'Office' }, { id: 1, name: 'tun_wg1', descr: 'uitest_wg', enabled: false }],
@@ -132,6 +136,30 @@ test('gateways and static routes stay disabled and inside the documentation netw
   await refused('DELETE', '/routing/static_route', {}, { id: 0 });
   await allowed('PATCH', '/routing/static_route', {}, { id: 1, descr: 'uitest_route edited' });
   await allowed('POST', '/routing/apply');
+});
+
+test('a gateway group only holds disabled test gateways', async () => {
+  const member = { gateway: 'uitest_gw', tier: 1, virtual_ip: 'address' };
+  const group = { name: 'uitest_group2', trigger: 'down', priorities: [member] };
+  const refusedMembers = async (priorities) => {
+    await refused('POST', '/routing/gateway/group', {}, { ...group, priorities });
+    await refused('PATCH', '/routing/gateway/group', {}, { id: 1, priorities });
+  };
+  await allowed('POST', '/routing/gateway/group', {}, group);
+  await allowed('PATCH', '/routing/gateway/group', {}, { id: 1, trigger: 'downloss', priorities: [{ ...member, tier: 2 }] });
+  await allowed('PATCH', '/routing/gateway/group', {}, { id: 1, descr: 'x' });
+  await allowed('DELETE', '/routing/gateway/group', {}, { id: 1 });
+  await refusedMembers([{ ...member, gateway: 'WAN_GW' }]);
+  await refusedMembers([member, { ...member, gateway: 'WAN_GW', tier: 2 }]);
+  await refusedMembers([{ ...member, gateway: 'uitest_on' }]);
+  await refusedMembers([{ ...member, gateway: 'uitest_missing' }]);
+  await refusedMembers([{ ...member, virtual_ip: '65a0b1c2d3e4f' }]);
+  await refusedMembers([]);
+  await refused('POST', '/routing/gateway/group', {}, { ...group, priorities: undefined });
+  await refused('POST', '/routing/gateway/group', {}, { ...group, name: 'FAILOVER2' });
+  await refused('PATCH', '/routing/gateway/group', {}, { id: 0, descr: 'x' });
+  await refused('DELETE', '/routing/gateway/group', {}, { id: 0 });
+  await refused('POST', '/routing/gateway/group/priority', {}, { parent_id: 1, ...member });
 });
 
 test('an IPsec phase 2 stays disabled and under a disabled test phase 1', async () => {

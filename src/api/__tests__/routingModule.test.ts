@@ -16,8 +16,9 @@ vi.mock('../client', () => {
 });
 
 import {
-  GATEWAY_DEFAULTS, applyRoutingChanges, createRoutingGateway, deleteRoutingGateway, fetchRoutingGateways, fetchStaticRoutes,
-  normalizeRoutingGateway, updateRoutingGateway, updateStaticRoute,
+  GATEWAY_DEFAULTS, applyRoutingChanges, createGatewayGroup, createRoutingGateway, deleteGatewayGroup, deleteRoutingGateway,
+  fetchGatewayGroups, fetchRoutingGateways, fetchStaticRoutes, normalizeGatewayGroup, normalizeRoutingGateway, updateGatewayGroup,
+  updateRoutingGateway, updateStaticRoute,
 } from '../modules/routing';
 
 const sent = (method: string) => http.calls.filter((c) => c.method === method);
@@ -65,6 +66,31 @@ describe('routing module', () => {
     await deleteRoutingGateway(0);
     expect(sent('DELETE')[0]).toEqual({ method: 'DELETE', path: '/routing/gateway', body: { id: 0 } });
     expect((await fetchRoutingGateways()).map((g) => g.name)).toEqual(['DMZ_CORE']);
+  });
+
+  it('creates, updates and deletes a gateway group', async () => {
+    const input = { name: 'FAILOVER', trigger: 'down' as const, descr: '', priorities: [{ gateway: 'WAN_GW', tier: 1, virtual_ip: 'address' }] };
+    await createGatewayGroup(input);
+    expect(sent('POST')[0]).toMatchObject({ path: '/routing/gateway/group', body: input });
+    const [group] = await fetchGatewayGroups();
+    expect(group).toEqual({ id: 0, ipprotocol: 'inet', ...input });
+
+    await updateGatewayGroup(group, { ...input, trigger: 'downloss' });
+    expect(sent('PATCH')[0]).toMatchObject({ path: '/routing/gateway/group', body: { id: 0, trigger: 'downloss' } });
+    expect(sent('PATCH')[0].body).not.toHaveProperty('priorities');
+    const priorities = [...input.priorities, { gateway: 'DMZ_CORE', tier: 2, virtual_ip: 'address' }];
+    await updateGatewayGroup(group, { ...input, priorities });
+    expect(sent('PATCH')[1].body).toEqual({ id: 0, priorities });
+
+    await deleteGatewayGroup(0);
+    expect(sent('DELETE')[0]).toMatchObject({ path: '/routing/gateway/group', body: { id: 0 } });
+    expect(await fetchGatewayGroups()).toEqual([]);
+  });
+
+  it('reads a gateway group without members or trigger', () => {
+    expect(normalizeGatewayGroup({ id: 0, name: 'X', priorities: null })).toEqual({
+      id: 0, name: 'X', trigger: 'down', descr: '', priorities: [], ipprotocol: 'unknown',
+    });
   });
 
   it('reads null timers as the defaults', () => {
