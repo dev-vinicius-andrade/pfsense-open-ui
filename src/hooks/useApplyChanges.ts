@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { waitUntilApplied } from '@/api/applyStatus';
 import { post } from '@/api/client';
 
 interface UseApplyChangesOptions {
@@ -17,7 +18,11 @@ export function useApplyChanges({
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: () => post(endpoint),
+    mutationFn: async () => {
+      const response = await post(endpoint);
+      await waitUntilApplied(endpoint);
+      return response;
+    },
     onSuccess: () => {
       for (const key of invalidateKeys) {
         void queryClient.invalidateQueries({ queryKey: key });
