@@ -22,6 +22,7 @@ import {
   Skeleton,
   Divider,
   Stack,
+  Link,
 } from '@mui/material';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { PageHeader } from '@/components/shared/PageHeader';
@@ -87,6 +88,15 @@ const formSchema = z.object({
 });
 
 type FormValues = z.infer<typeof formSchema>;
+
+/**
+ * The API refuses a new interface without static addresses while DHCP or DHCPv6 server settings are still stored for
+ * the name it gets, left over from an interface that was removed. It has no way to change the DHCPv6 ones.
+ */
+function isLeftoverDhcpRefusal(error: unknown): boolean {
+  const id = (error as { response?: { data?: { response_id?: string } } }).response?.data?.response_id ?? '';
+  return id.startsWith('NETWORK_INTERFACE_') && /WHILE_DHCP_(SERVER|RAS)_ENABLED$/.test(id);
+}
 
 export function InterfaceConfigPage() {
   const { id } = useParams<{ id: string }>();
@@ -179,15 +189,21 @@ export function InterfaceConfigPage() {
     },
   });
 
+  /** Why the last assignment was refused, when the fix is something to do on this form. */
+  const [dhcpRefusal, setDhcpRefusal] = useState<string | null>(null);
+
   const createMutation = useMutation({
     mutationFn: (data: FormValues) => createInterface(data.port ?? '', data),
+    onMutate: () => setDhcpRefusal(null),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ['interfaces'] });
       enqueueSnackbar('Interface assigned', { variant: 'success' });
       navigate(created ? `/interfaces/${created}/edit` : '/interfaces');
     },
     onError: (error: unknown) => {
-      enqueueSnackbar(getErrorMessage(error, 'Failed to assign interface'), { variant: 'error' });
+      const message = getErrorMessage(error, 'Failed to assign interface');
+      if (isLeftoverDhcpRefusal(error)) setDhcpRefusal(message);
+      else enqueueSnackbar(message, { variant: 'error' });
     },
   });
   const saving = saveMutation.isPending || createMutation.isPending;
@@ -307,6 +323,18 @@ export function InterfaceConfigPage() {
         <Alert severity="error" sx={{ mb: 3 }}>
           This interface cannot be saved from here, because the pfSense REST API would delete these settings:{' '}
           {lost.certain.join('; ')}. Change it in the pfSense web interface.
+        </Alert>
+      )}
+
+      {dhcpRefusal && (
+        <Alert severity="error" sx={{ mb: 3 }}>
+          pfSense refused this assignment: it still has DHCP server settings from an interface that was removed, and the
+          new one takes its name. Set IPv4 to Static IPv4 (prefix 30 or less) and IPv6 to Static IPv6, then assign
+          again. To assign without addresses, use <Link href="/interfaces_assign.php">Interfaces &gt; Assignments</Link> in
+          the pfSense web interface and edit the interface here afterwards.
+          <Typography variant="body2" sx={{ mt: 1 }}>
+            pfSense said: {dhcpRefusal}
+          </Typography>
         </Alert>
       )}
 

@@ -563,12 +563,16 @@ All three can be listed, created, edited and deleted (`src/pages/interfaces/dial
 
 ## Interface assignment (2026-12-25)
 
-`/interfaces/new` assigns a free port or VLAN (`createInterface`, `POST /interface`); delete uses `DELETE /interface?id=`. Read from the package source on the box (2.11.1) and `filter.inc`; not run on the appliance.
+`/interfaces/new` assigns a free port or VLAN (`createInterface`, `POST /interface`); delete uses `DELETE /interface?id=`. Read from the package source on the box (2.11.1) and `filter.inc`.
+
+**Run on VM 190 (2026-12-26, v1.13.2):** a second, disconnected NIC (`net1`, Proxmox snapshot `pre_assign_test` taken first) was assigned as `lan` "TEST_LAN", switched off, with static IPv4 and IPv6. After Apply the anti-lockout rule left WAN and the existing `lab allow all` rule kept access.
 
 - The firewall names the new interface: `lan` when there is none, else `optN`. It starts switched off.
 - **Lockout hazard:** pfSense counts every assigned interface, switched off ones too. With a second one it no longer puts the anti-lockout rule on WAN. On a WAN-only box the form warns and asks first, and the live suite skips the step there.
 - "Track Interface" is not offered for a new interface (see the open point below).
 - Live test: needs a box with two or more interfaces and a spare port.
+- **Leftover DHCP settings:** the factory `dhcpd/lan` and `dhcpdv6/lan` stay after LAN is removed, and the API then refuses a new `lan` unless IPv4 and IPv6 are static. It has no DHCPv6 server model, so the UI cannot switch them off; the form explains the refusal and links to the stock assignment page. The live assign step creates an interface with no address and would fail on such a box.
+- Applying runs in the background on pfSense. `useApplyChanges` waits for `applied` (`api/applyStatus.ts`) before it refreshes, else the pending banner stayed until a reload.
 
 ## Interface saves that lose settings (2026-12-25)
 

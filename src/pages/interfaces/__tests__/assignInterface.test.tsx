@@ -66,6 +66,29 @@ const choosePort = async (name: RegExp) => {
 };
 
 describe('assigning an interface', () => {
+  it('explains a refusal caused by leftover DHCP settings', async () => {
+    const serve = http.call;
+    http.call = (method, path, body) => {
+      if (method !== 'POST' || path !== '/interface') return serve(method, path, body);
+      throw Object.assign(new Error('Request failed'), {
+        response: {
+          status: 400,
+          data: {
+            response_id: 'NETWORK_INTERFACE_CANNOT_CHANGE_TYPEV4_WHILE_DHCP_SERVER_ENABLED',
+            message: 'Field `typev4` cannot be changed from `static`.',
+          },
+        },
+      });
+    };
+    show();
+    await choosePort(/^em4/);
+    describeAs('GUESTS');
+    fireEvent.click(assign());
+    const notice = await screen.findByText(/settings from an interface that was removed/, {}, LOAD);
+    expect(notice.textContent).toContain('cannot be changed from `static`');
+    expect(screen.getByRole('link', { name: /Assignments/ }).getAttribute('href')).toBe('/interfaces_assign.php');
+  }, SLOW);
+
   it('offers only free ports and creates a switched-off interface', async () => {
     show();
     await choosePort(/^em4/);
