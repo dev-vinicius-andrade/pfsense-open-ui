@@ -299,6 +299,9 @@ touches nginx.
 - Installer enables `JWTAuth` in the REST API settings through the package's PHP model (keeps existing
   methods), keeps a customised `config.toml` on upgrade, only deletes folders carrying its
   `.pfsense-open-ui` marker.
+- An upgrade removes the previous build's files. A tab opened before it reloads itself when a lazy file fails to
+  load (`src/utils/reloadOnStaleChunk.ts`: at most once a minute, only while the server answers). Checked with two local
+  builds, not yet across an upgrade on the box; tabs running a build without this still need a manual reload.
 - Verified on VM 190 (CE 2.9.2, API 2.11.1) with a tarball served from the dev machine: install (with
   JWTAuth turned off first), upgrade (config.toml kept), uninstall, `--dir` validation; in a browser:
   login, dashboard with live data, reload on a deep hash route. Also verified with the real
@@ -571,7 +574,7 @@ All three can be listed, created, edited and deleted (`src/pages/interfaces/dial
 - **Lockout hazard:** pfSense counts every assigned interface, switched off ones too. With a second one it no longer puts the anti-lockout rule on WAN. On a WAN-only box the form warns and asks first, and the live suite skips the step there.
 - "Track Interface" is not offered for a new interface (see the open point below).
 - Live test: needs a box with two or more interfaces and a spare port.
-- **Leftover DHCP settings:** the factory `dhcpd/lan` and `dhcpdv6/lan` stay after LAN is removed, and the API then refuses a new `lan` unless IPv4 and IPv6 are static. It has no DHCPv6 server model, so the UI cannot switch them off; the form explains the refusal and links to the stock assignment page. The live assign step creates an interface with no address and would fail on such a box.
+- **Leftover DHCP settings:** VM 190 had `dhcpd/lan` and `dhcpdv6/lan` enabled with no LAN assigned (origin unknown), and the API then refuses a new `lan` unless IPv4 and IPv6 are static. Deleting LAN on the stock assignment page removes both (seen 2026-12-27), so the refusal notice has unit tests only. It has no DHCPv6 server model, so the UI cannot switch them off; the form explains the refusal and links to the stock assignment page. The live assign step creates an interface with no address and would fail on such a box.
 - Applying runs in the background on pfSense. `useApplyChanges` waits for `applied` (`api/applyStatus.ts`) before it refreshes, else the pending banner stayed until a reload.
 
 ## Interface saves that lose settings (2026-12-25)
