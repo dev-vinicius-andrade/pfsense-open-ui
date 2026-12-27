@@ -218,6 +218,18 @@ test('no port counts as free when an interface cannot be traced to its port', as
   assert.deepEqual(await sparePorts(others(LISTS['/interfaces'])), ['em5', 'em6']);
   assert.deepEqual(await sparePorts(others([{ id: 'wan', if: 'pppoe0' }])), []);
   assert.deepEqual(await sparePorts(others([])), []);
+
+  // The API stops listing a port once a LAGG holds it; the test LAGG's own port stays usable, WAN's never is.
+  const held = {
+    '/interface/available_interfaces': [{ if: 'em0', mac: 'a', in_use_by: 'wan' }],
+    '/interfaces': [{ id: 'wan', if: 'em0' }],
+    '/interface/vlans': [],
+    '/interface/laggs': [
+      { descr: 'uitest_lagg', members: ['em5', 'em0'] },
+      { descr: 'uplink', members: ['em6'] },
+    ],
+  };
+  assert.deepEqual(await sparePorts(async (path) => held[path] ?? []), ['em5']);
   // A box with one port has nothing to spare.
   const single = { '/interfaces': [{ id: 'wan', if: 'em0' }], '/interface/available_interfaces': [{ if: 'em0', mac: '52:54:00:00:00:00', in_use_by: 'wan' }] };
   assert.deepEqual(await sparePorts(async (path) => single[path] ?? []), []);

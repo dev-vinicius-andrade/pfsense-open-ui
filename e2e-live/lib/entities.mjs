@@ -50,9 +50,11 @@ export async function sparePorts(fetchList) {
   if (inUse.length === 0 || !inUse.every((used) => TRACEABLE.test(used) || ports.some((port) => isOn(used, port)))) return [];
   const others = laggs.filter((lagg) => !isTestObject(ENTITIES.lagg, lagg));
   const used = [...inUse, ...vlans.map((v) => v.if), ...others.flatMap((l) => l.members ?? [])];
-  return devices
-    .filter((d) => d.mac && !d.in_use_by && !used.some((one) => isOn(one, d.if)))
-    .map((d) => d.if);
+  const isFree = (port) => !used.some((one) => isOn(one, port));
+  const listed = devices.filter((d) => d.mac && !d.in_use_by && isFree(d.if)).map((d) => d.if);
+  // The API does not list a port that is in a LAGG, so the ones a test LAGG holds are added back.
+  const held = laggs.filter((lagg) => isTestObject(ENTITIES.lagg, lagg)).flatMap((lagg) => lagg.members ?? []);
+  return [...new Set([...listed, ...held.filter(isFree)])];
 }
 
 export const ENTITIES = {
