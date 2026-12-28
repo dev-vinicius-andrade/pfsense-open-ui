@@ -296,6 +296,8 @@ Parity gaps vs the stock GUI (not done):
   to them.
 - Checked with v1.13.14: Wake-on-LAN sends from TEST_LAN, the DHCP relay saves and reads back, and enabling it beside the
   DHCP server is refused with the reason shown. A running relay and the known-devices table (no leases) are untested.
+- Backup and restore (`companion/`, our own REST API endpoints): on the box, backup works from the panel, plain,
+  encrypted and by area, and a bad file is refused. A real restore has never been run.
 - State kill, IPsec/OpenVPN dialogs, interface edit pages, settings pages were not exercised live.
 - Disabled `uitest` user left on the lab VM (local users cannot be deleted via the API).
 

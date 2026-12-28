@@ -30,7 +30,7 @@ The UI needs another way to reach these (see below).
 
 | Area | Stock pages |
 |------|-------------|
-| Backup and recovery | Backup and restore, auto config backup, factory defaults |
+| Backup and recovery | Auto config backup, factory defaults (backup and restore go through our own endpoints, `companion/`) |
 | DHCP | Empty lease times on an extra pool or static mapping (the API stores 7200 / 86400 instead; the UI copies the server's) |
 | DHCPv6 | DHCPv6 server and relay, router advertisements, DHCPv6 leases |
 | Interfaces | Assigning is covered; PPP, QinQ, GIF, wireless |
@@ -45,12 +45,9 @@ Also to check field by field: firewall rule options and ordering, user privilege
 
 ## 3. How to reach section 2
 
-Not decided.
-
-- **Companion endpoints (PHP) installed by `install.sh`:** calls pfSense's own functions, each with its own
-  permission check and input validation. More work; must be kept up with pfSense releases.
-- **The API's command endpoint (`/diagnostics/command_prompt`):** nothing to install, but the UI would build shell
-  commands in the browser: easy to get wrong, needs a very broad privilege, and no validation on the box.
+Decided: **companion endpoints (PHP) in `companion/`, installed by `install.sh`** into the REST API package. They
+call pfSense's own functions and share the API's sign-in and privilege checks. A pfSense upgrade that reinstalls the
+package removes them: run the installer again. Backup and restore is the first; the rest of section 2 follows.
 
 ## Order
 

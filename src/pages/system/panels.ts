@@ -9,6 +9,9 @@ const GeneralSetupPanel = lazy(() =>
 const UsersPanel = lazy(() =>
   import('./panels/UsersPanel').then((m) => ({ default: m.UsersPanel })),
 );
+const BackupPanel = lazy(() =>
+  import('./panels/BackupPanel').then((m) => ({ default: m.BackupPanel })),
+);
 const CertificatesPanel = lazy(() =>
   import('./panels/CertificatesPanel').then((m) => ({ default: m.CertificatesPanel })),
 );
@@ -60,6 +63,17 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
       { key: 'showGroups', label: 'Show Groups Tab', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'showPrivileges', label: 'Show Privileges Column', type: 'boolean', defaultValue: true, section: 'Columns' },
     ],
+  },
+  {
+    id: 'backup',
+    title: 'Backup & Restore',
+    description: 'Download and restore the configuration',
+    component: BackupPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
+    category: 'settings',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
   },
   {
     id: 'certificates',

@@ -1325,6 +1325,16 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
 
   /** Endpoints that do something once. The certificate ones can do no real cryptography here. */
   const actions: Record<string, (input: Row) => Row> = {
+    '/openui/config/backup': (input) => ({
+      filename: `${input.area ? `${input.area}-` : ''}config-demo.xml`,
+      content: btoa(input.area ? `<${input.area}></${input.area}>` : '<pfsense></pfsense>'),
+    }),
+    '/openui/config/restore': (input) => {
+      need(input, ['content']);
+      const tag = String(input.area || 'pfsense');
+      if (!String(input.content).includes(`<${tag}>`)) throw new ApiFailure(400, `A <${tag}> tag could not be located.`);
+      return { rebooting: !input.area };
+    },
     '/services/wake_on_lan/send': (input) => {
       need(input, ['interface', 'mac_addr']);
       if (!/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(String(input.mac_addr))) {
