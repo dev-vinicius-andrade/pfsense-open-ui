@@ -41,6 +41,7 @@ import { CreateCsrDialog, ViewCsrDialog } from './CsrDialogs';
 import { certificateQueryKeys, fetchAuthorities, fetchRevocationLists, renewCertificate } from '@/api/modules/certificates';
 import { AuthoritiesSection } from './AuthoritiesSection';
 import { RevocationSection } from './RevocationSection';
+import { PlainField } from './KeyFields';
 import { ExportPkcs12Dialog, NewCertificateDialog, SignRequestDialog } from './IssueDialogs';
 import { RenewDialog, Section, SectionHeader } from './certificateCommon';
 import { fileName, saveFile } from './certificateFiles';
@@ -48,19 +49,19 @@ import { fileName, saveFile } from './certificateFiles';
 /** A signing request that has no certificate yet. */
 const isUnsigned = (cert: Certificate) => Boolean(cert.csr) && !cert.crt;
 
-function formatDate(dateStr?: string): string {
-  if (!dateStr) return '-';
-  try {
-    return new Date(dateStr).toLocaleDateString();
-  } catch {
-    return dateStr;
-  }
+/** The API's `YYYY-MM-DD HH:MM:SS` is not a format every browser reads without the `T`. */
+const toDate = (value: string) => new Date(value.replace(' ', 'T'));
+
+function formatDate(value?: string | null): string {
+  if (!value) return '-';
+  const date = toDate(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString();
 }
 
 function getCertStatus(cert: Certificate): { label: string; color: 'success' | 'warning' | 'error' | 'default' } {
   if (isUnsigned(cert)) return { label: 'Not Signed', color: 'default' };
-  if (!cert.not_after) return { label: 'Unknown', color: 'default' };
-  const expiry = new Date(cert.not_after);
+  if (!cert.valid_until) return { label: 'Unknown', color: 'default' };
+  const expiry = toDate(cert.valid_until);
   const now = new Date();
   const daysUntilExpiry = Math.ceil((expiry.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
 
@@ -185,8 +186,8 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
                     <TableCell>
                       <Chip label={cert.type} size="small" variant="outlined" />
                     </TableCell>
-                    <TableCell>{formatDate(cert.not_before)}</TableCell>
-                    {showExpiration && <TableCell>{formatDate(cert.not_after)}</TableCell>}
+                    <TableCell>{formatDate(cert.valid_from)}</TableCell>
+                    {showExpiration && <TableCell>{formatDate(cert.valid_until)}</TableCell>}
                     <TableCell>
                       <Chip label={status.label} color={status.color} size="small" />
                     </TableCell>
@@ -205,11 +206,13 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
                               <DownloadIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
-                          <Tooltip title="Export with Key (PKCS#12)">
-                            <IconButton size="small" aria-label={`Export ${cert.descr} with key`} onClick={() => setExported(cert)}>
-                              <KeyIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
+                          {cert.has_key !== false && (
+                            <Tooltip title="Export with Key (PKCS#12)">
+                              <IconButton size="small" aria-label={`Export ${cert.descr} with key`} onClick={() => setExported(cert)}>
+                                <KeyIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          )}
                           <Tooltip title="Renew">
                             <IconButton size="small" aria-label={`Renew ${cert.descr}`} onClick={() => setRenewed(cert)}>
                               <AutorenewIcon fontSize="small" />
@@ -273,7 +276,7 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
               type: 'server',
             });
           }}>
-            <TextField
+            <PlainField
               name="name"
               label="Certificate Name"
               required

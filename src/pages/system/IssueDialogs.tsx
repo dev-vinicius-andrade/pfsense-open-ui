@@ -3,7 +3,7 @@ import { MenuItem, TextField } from '@mui/material';
 import { exportPkcs12, generateCertificate, signRequest, type CertificateAuthority } from '@/api/modules/certificates';
 import { EMPTY_KEY_FORM, checkKeyForm, checkLifetime, toKeyAndSubject, words, type KeyForm } from './certificateForm';
 import { DIGESTS } from './csrForm';
-import { KeyFields, PlaceFields, SubjectField } from './KeyFields';
+import { KeyFields, PlainField, PlaceFields, SubjectField } from './KeyFields';
 import { FormDialog, PemField } from './certificateCommon';
 import { fileName, saveFile } from './certificateFiles';
 
@@ -78,11 +78,11 @@ export function SignRequestDialog({ authorities, onClose }: { authorities: Certi
       onClose={onClose}
     >
       <AuthorityField authorities={authorities} value={caref} onChange={setCaref} />
-      <TextField label="Name" value={descr} onChange={(e) => setDescr(e.target.value)} required />
+      <PlainField label="Name" value={descr} onChange={(e) => setDescr(e.target.value)} required />
       <PemField label="Signing Request (PEM)" value={csr} onChange={setCsr} required placeholder="-----BEGIN CERTIFICATE REQUEST-----" />
       <TypeField value={type} onChange={setType} />
-      <TextField label="DNS Names" value={dns} onChange={(e) => setDns(e.target.value)} helperText="Separate with commas" />
-      <TextField label="IP Addresses" value={ips} onChange={(e) => setIps(e.target.value)} helperText="Separate with commas" />
+      <PlainField label="DNS Names" value={dns} onChange={(e) => setDns(e.target.value)} helperText="Separate with commas" />
+      <PlainField label="IP Addresses" value={ips} onChange={(e) => setIps(e.target.value)} helperText="Separate with commas" />
       <TextField select label="Digest" value={digest} onChange={(e) => setDigest(e.target.value)}>
         {DIGESTS.map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
       </TextField>

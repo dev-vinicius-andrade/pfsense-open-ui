@@ -1,8 +1,25 @@
-import { Box, MenuItem, TextField } from '@mui/material';
+import { Box, MenuItem, TextField, type TextFieldProps } from '@mui/material';
 import { CURVES, DIGESTS, KEY_LENGTHS, type CsrForm } from './csrForm';
 
 export type TextKey =
   | 'descr' | 'dn_commonname' | 'dns' | 'ips' | 'dn_country' | 'dn_state' | 'dn_city' | 'dn_organization' | 'dn_organizationalunit';
+
+/**
+ * Names on a certificate are about a server, not the person typing: ask the browser and password managers
+ * not to offer contact details over them.
+ */
+export function PlainField({ slotProps, ...props }: TextFieldProps) {
+  return (
+    <TextField
+      {...props}
+      autoComplete="off"
+      slotProps={{
+        ...slotProps,
+        htmlInput: { 'data-1p-ignore': true, 'data-bwignore': true, 'data-lpignore': 'true', 'data-protonpass-ignore': 'true' },
+      }}
+    />
+  );
+}
 
 interface FieldsProps {
   form: CsrForm;
@@ -12,7 +29,7 @@ interface FieldsProps {
 
 export function SubjectField({ form, onChange, errors, name, label, help }: FieldsProps & { name: TextKey; label: string; help?: string }) {
   return (
-    <TextField
+    <PlainField
       label={label}
       value={form[name]}
       onChange={(e) => onChange({ [name]: e.target.value })}

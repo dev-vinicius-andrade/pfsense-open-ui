@@ -15,7 +15,7 @@ import {
   deleteAuthority, generateAuthority, importAuthority, renewAuthority, type CertificateAuthority,
 } from '@/api/modules/certificates';
 import { EMPTY_KEY_FORM, checkAuthorityForm, toKeyAndSubject, type KeyForm } from './certificateForm';
-import { KeyFields, PlaceFields, SubjectField } from './KeyFields';
+import { KeyFields, PlainField, PlaceFields, SubjectField } from './KeyFields';
 import { Check, FormDialog, PemField, RenewDialog, Section, SectionHeader } from './certificateCommon';
 import { fileName, saveFile, useReloadCertificates } from './certificateFiles';
 
@@ -68,7 +68,7 @@ function ImportAuthorityDialog({ onClose }: { onClose: () => void }) {
       onSubmit={() => importAuthority({ descr: descr.trim(), crt, prv: prv.trim() ? prv : undefined, trust, randomserial: false })}
       onClose={onClose}
     >
-      <TextField label="Name" value={descr} onChange={(e) => setDescr(e.target.value)} required />
+      <PlainField label="Name" value={descr} onChange={(e) => setDescr(e.target.value)} required />
       <PemField label="Certificate (PEM)" value={crt} onChange={setCrt} required placeholder="-----BEGIN CERTIFICATE-----" />
       <PemField label="Private Key (PEM, needed to sign with it)" value={prv} onChange={setPrv} placeholder="-----BEGIN PRIVATE KEY-----" />
       <Check label="Trust it on this firewall" checked={trust} onChange={setTrust} />

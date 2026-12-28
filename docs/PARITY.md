@@ -13,7 +13,7 @@ Can be built now, like the rest of the UI.
 | Area | Missing |
 |------|---------|
 | Diagnostics | Configuration history (view), pf tables, delete one ARP entry |
-| Certificates | Attach a signed certificate to a pending signing request, edit an authority or revocation list, show expiry dates from the certificate itself |
+| Certificates | Attach a signed certificate to a pending signing request, edit an authority or revocation list |
 | DNS | Resolver access lists, host override aliases (resolver and forwarder) |
 | Services | DHCP relay, DHCP server backend (ISC or Kea), Wake-on-LAN, service watchdog, one NTP time server at a time |
 | Firewall | Traffic shaper queues and limiters |
