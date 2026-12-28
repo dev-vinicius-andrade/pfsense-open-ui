@@ -379,6 +379,25 @@ export async function createDhcpServer(
   });
 }
 
+/**
+ * The API cannot leave the lease times of a pool or a mapping empty: it stores its own 7200 / 86400, which then
+ * override the server's. So a blank time is sent as the server's time of that moment.
+ */
+async function withServerLeaseTimes(iface: string, wire: Record<string, unknown>, blank: string[]) {
+  if (blank.length === 0) return wire;
+  const server = (await fetchDhcpServers()).data.find((s) => s.interface === iface);
+  const filledIn = { ...wire };
+  for (const [name, key] of DHCP_SECONDS) if (blank.includes(key) && server?.[name]) filledIn[key] = server[name];
+  return filledIn;
+}
+
+/** The lease times a new pool or mapping was not given. */
+const blankOnCreate = (wire: Record<string, unknown>) => DHCP_SECONDS.map(([, key]) => key).filter((key) => !wire[key]);
+
+/** The lease times an edit empties. */
+const blankOnEdit = (changes: Record<string, unknown>) =>
+  DHCP_SECONDS.map(([, key]) => key).filter((key) => changes[key] === null);
+
 /** API: `mac`, `ipaddr`, `descr`; `parent_id` is the interface of the DHCP server. Optional values can be null. */
 export function normalizeStaticMapping(raw: Record<string, unknown>): DhcpStaticMapping {
   return {
@@ -411,13 +430,14 @@ export async function createDhcpStaticMapping(
   input: DhcpStaticMappingCreateInput,
 ): Promise<ApiResponse<DhcpStaticMapping>> {
   const wire = toWireStaticMapping(input);
+  const options = filled(writeDhcp(input));
   return post<ApiResponse<DhcpStaticMapping>>('/services/dhcp_server/static_mapping', {
     parent_id: input.interface,
     mac: wire.mac,
     ipaddr: wire.ipaddr,
     hostname: wire.hostname,
     descr: wire.descr,
-    ...filled(writeDhcp(input)),
+    ...(await withServerLeaseTimes(input.interface, options, blankOnCreate(options))),
   });
 }
 
@@ -426,10 +446,11 @@ export async function updateDhcpStaticMapping(
   mapping: DhcpStaticMapping,
   input: DhcpStaticMappingCreateInput,
 ): Promise<ApiResponse<DhcpStaticMapping>> {
+  const changes = changedFields(toWireStaticMapping(mapping), toWireStaticMapping(input));
   return patch<ApiResponse<DhcpStaticMapping>>('/services/dhcp_server/static_mapping', {
     parent_id: mapping.interface,
     id: mapping.id,
-    ...changedFields(toWireStaticMapping(mapping), toWireStaticMapping(input)),
+    ...(await withServerLeaseTimes(mapping.interface, changes, blankOnEdit(changes))),
   });
 }
 
@@ -457,14 +478,20 @@ export async function fetchDhcpAddressPools(): Promise<ApiResponse<DhcpAddressPo
 }
 
 /** Creates a pool, or with `current` changes only what differs. */
-export function saveDhcpAddressPool(iface: string, input: DhcpAddressPoolInput, current?: DhcpAddressPool) {
-  return current
-    ? patch<ApiResponse<DhcpAddressPool>>(POOL, {
-        parent_id: current.interface,
-        id: current.id,
-        ...changedFields(writeDhcp(current), writeDhcp(input)),
-      })
-    : post<ApiResponse<DhcpAddressPool>>(POOL, { parent_id: iface, ...filled(writeDhcp(input)) });
+export async function saveDhcpAddressPool(iface: string, input: DhcpAddressPoolInput, current?: DhcpAddressPool) {
+  if (current) {
+    const changes = changedFields(writeDhcp(current), writeDhcp(input));
+    return patch<ApiResponse<DhcpAddressPool>>(POOL, {
+      parent_id: current.interface,
+      id: current.id,
+      ...(await withServerLeaseTimes(current.interface, changes, blankOnEdit(changes))),
+    });
+  }
+  const options = filled(writeDhcp(input));
+  return post<ApiResponse<DhcpAddressPool>>(POOL, {
+    parent_id: iface,
+    ...(await withServerLeaseTimes(iface, options, blankOnCreate(options))),
+  });
 }
 
 export const deleteDhcpAddressPool = (pool: DhcpAddressPool) =>

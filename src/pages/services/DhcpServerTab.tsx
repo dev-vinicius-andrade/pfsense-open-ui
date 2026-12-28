@@ -135,7 +135,7 @@ function StaticMappingForm({
           <Row>{f.text('cid', 'Client Identifier')}</Row>
           {f.flag('arp_table_static_entry', 'Static ARP entry')}
           <ClientOptions value={extra} onChange={change} />
-          <LeaseTimes value={extra} onChange={change} />
+          <LeaseTimes value={extra} onChange={change} inherits />
         </Group>
       </Box>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>

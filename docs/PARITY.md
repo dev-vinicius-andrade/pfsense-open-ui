@@ -31,6 +31,7 @@ The UI needs another way to reach these (see below).
 | Area | Stock pages |
 |------|-------------|
 | Backup and recovery | Backup and restore, auto config backup, factory defaults |
+| DHCP | Empty lease times on an extra pool or static mapping (the API stores 7200 / 86400 instead; the UI copies the server's) |
 | DHCPv6 | DHCPv6 server and relay, router advertisements, DHCPv6 leases |
 | Interfaces | Assigning is covered; PPP, QinQ, GIF, wireless |
 | Services | Captive portal and vouchers, dynamic DNS, RFC 2136, check IP, SNMP, UPnP, IGMP proxy, PPPoE server, NTP ACLs, GPS and PPS |

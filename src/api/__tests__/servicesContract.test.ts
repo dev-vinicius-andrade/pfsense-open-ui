@@ -55,6 +55,22 @@ describe('DHCP', () => {
     expect(rows(MAPPINGS).find((r) => r.mac === 'aa:bb:cc:00:00:01')).toMatchObject({ parent_id: 'opt1', ipaddr: '10.10.10.20' });
   });
 
+  it('gives a new pool or mapping with blank lease times the server\'s times', async () => {
+    const { services, rows } = await load();
+    await services.updateDhcpServer('lan', { default_lease_time: 600, max_lease_time: 1200 });
+
+    await services.createDhcpStaticMapping({ interface: 'lan', mac_address: 'aa:bb:cc:00:00:02', ip_address: '192.168.1.20' });
+    await services.saveDhcpAddressPool('lan', { range_from: '192.168.1.210', range_to: '192.168.1.220', max_lease_time: 900 });
+
+    expect(rows(MAPPINGS).find((r) => r.mac === 'aa:bb:cc:00:00:02')).toMatchObject({ defaultleasetime: 600, maxleasetime: 1200 });
+    const pools = () => rows('/services/dhcp_server/address_pools');
+    expect(pools()[0]).toMatchObject({ defaultleasetime: 600, maxleasetime: 900 });
+
+    const pool = (await services.fetchDhcpAddressPools()).data[0];
+    await services.saveDhcpAddressPool('lan', { ...pool, max_lease_time: 0 }, pool);
+    expect(pools()[0]).toMatchObject({ defaultleasetime: 600, maxleasetime: 1200 });
+  });
+
   it('saves lease times', async () => {
     const { services, rows } = await load();
     await services.updateDhcpServer('lan', { default_lease_time: 600, max_lease_time: 1200 });
