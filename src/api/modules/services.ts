@@ -136,17 +136,15 @@ export interface DnsResolverSettings {
   outgoing_network_interfaces: string[];
   strict_interface_binding: boolean;
   enable_dnssec: boolean;
-  hide_identity: boolean;
-  hide_version: boolean;
-  prefetch: boolean;
-  prefetch_key: boolean;
-  harden_glue: boolean;
-  harden_dnssec_stripped: boolean;
-  harden_below_nxdomain: boolean;
-  harden_referral_path: boolean;
-  aggressive_nsec: boolean;
-  log_queries: boolean;
-  cache_size: number;
+  forwarding: boolean;
+  regdhcp: boolean;
+  regdhcpstatic: boolean;
+  regovpnclients: boolean;
+  enablessl: boolean;
+  /** Certificate refid; only meaningful with `enablessl`. */
+  sslcertref: string;
+  tlsport: string;
+  system_domain_local_zone_type: string;
 }
 
 export interface DnsHostOverride {
@@ -246,13 +244,26 @@ export interface CronJobCreateInput {
 
 // --- DNS Forwarder Types ---
 
+/** Services > DNS Forwarder, served by `companion/`; the field names are pfSense's own. */
 export interface DnsForwarderSettings {
   enable: boolean;
-  port: number;
-  network_interfaces: string[];
-  enable_dnssec: boolean;
-  log_queries: boolean;
-  strict_binding: boolean;
+  /** Empty is port 53. */
+  port: string;
+  /** Empty answers on all of them. */
+  interface: string[];
+  regdhcp: boolean;
+  regdhcpstatic: boolean;
+  dhcpfirst: boolean;
+  no_system_dns: boolean;
+  strict_order: boolean;
+  domain_needed: boolean;
+  no_private_reverse: boolean;
+  strictbind: boolean;
+  custom_options: string;
+  /** False when the DHCP backend cannot register names (Kea). */
+  dhcp_registration: boolean;
+  /** Choices for `interface`, as `value|description`. */
+  available_interfaces: string[];
 }
 
 export interface DnsForwarderHostOverride {
@@ -551,32 +562,35 @@ export async function fetchDhcpLeases(): Promise<ApiResponse<DhcpLease[]>> {
 
 const strs = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
 
-/** Real resolver settings: `active_interface`, `outgoing_interface`, `strictout`, `dnssec`, string `port`. */
+/** Real resolver settings: `active_interface`, `outgoing_interface`, `strictout`, `dnssec`, string ports. */
 export function normalizeDnsResolverSettings(raw: Record<string, unknown>): DnsResolverSettings {
   return {
     enable: Boolean(raw.enable),
-    port: Number(raw.port ?? 53),
+    port: Number(raw.port || 53),
     network_interfaces: strs(raw.active_interface),
     outgoing_network_interfaces: strs(raw.outgoing_interface),
     strict_interface_binding: Boolean(raw.strictout),
     enable_dnssec: Boolean(raw.dnssec),
-    hide_identity: false,
-    hide_version: false,
-    prefetch: false,
-    prefetch_key: false,
-    harden_glue: false,
-    harden_dnssec_stripped: false,
-    harden_below_nxdomain: false,
-    harden_referral_path: false,
-    aggressive_nsec: false,
-    log_queries: false,
-    cache_size: 0,
+    forwarding: Boolean(raw.forwarding),
+    regdhcp: Boolean(raw.regdhcp),
+    regdhcpstatic: Boolean(raw.regdhcpstatic),
+    regovpnclients: Boolean(raw.regovpnclients),
+    enablessl: Boolean(raw.enablessl),
+    sslcertref: str(raw.sslcertref),
+    tlsport: str(raw.tlsport),
+    system_domain_local_zone_type: str(raw.system_domain_local_zone_type) || 'transparent',
   };
 }
 
+/** Settings whose UI name is the API name. */
+const RESOLVER_SAME = [
+  'enable', 'forwarding', 'regdhcp', 'regdhcpstatic', 'regovpnclients', 'enablessl', 'sslcertref', 'tlsport',
+  'system_domain_local_zone_type',
+] as const;
+
 export function toWireDnsResolverSettings(s: Partial<DnsResolverSettings>): Record<string, unknown> {
   const wire: Record<string, unknown> = {};
-  if (s.enable !== undefined) wire.enable = s.enable;
+  for (const name of RESOLVER_SAME) if (s[name] !== undefined) wire[name] = s[name];
   // Port fields are strings on the API; a number is refused.
   if (s.port !== undefined) wire.port = String(s.port);
   if (s.network_interfaces !== undefined) wire.active_interface = s.network_interfaces;
@@ -809,32 +823,16 @@ export async function deleteCronJob(id: number): Promise<ApiResponse<null>> {
 
 // --- DNS Forwarder API Functions ---
 
+const FORWARDER = '/openui/dns_forwarder';
+
 export async function fetchDnsForwarderSettings(): Promise<ApiResponse<DnsForwarderSettings>> {
-  try {
-    return await get<ApiResponse<DnsForwarderSettings>>('/services/dns_forwarder/settings');
-  } catch (error) {
-    // pfSense REST API v2 has no DNS forwarder settings endpoint (only host overrides + apply).
-    if ((error as { response?: { status?: number } }).response?.status === 404) {
-      return {
-        status: 'ok',
-        data: { enable: false, port: 53, network_interfaces: [], enable_dnssec: false, log_queries: false, strict_binding: false },
-      } as ApiResponse<DnsForwarderSettings>;
-    }
-    throw error;
-  }
+  return get<ApiResponse<DnsForwarderSettings>>(FORWARDER);
 }
 
 export async function updateDnsForwarderSettings(
   settings: Partial<DnsForwarderSettings>,
 ): Promise<ApiResponse<DnsForwarderSettings>> {
-  try {
-    return await patch<ApiResponse<DnsForwarderSettings>>('/services/dns_forwarder/settings', settings);
-  } catch (error) {
-    if ((error as { response?: { status?: number } }).response?.status === 404) {
-      throw new Error('This pfSense REST API has no DNS forwarder settings endpoint; only host overrides can be changed here.');
-    }
-    throw error;
-  }
+  return patch<ApiResponse<DnsForwarderSettings>>(FORWARDER, settings);
 }
 
 export async function fetchDnsForwarderHostOverrides(): Promise<ApiResponse<DnsForwarderHostOverride[]>> {

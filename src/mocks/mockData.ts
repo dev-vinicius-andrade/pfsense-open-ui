@@ -32,11 +32,6 @@ export const MOCK_ARP_ENTRIES = [
   { ip_address: '192.168.1.150', mac_address: 'aa:bb:cc:dd:ee:10', interface: 'lan', type: 'static' as const },
 ];
 
-export const MOCK_USERS = [
-  { username: 'admin', scope: 'local', groups: ['admins'], privileges: ['page-all'], disabled: false },
-  { username: 'readonly', scope: 'local', groups: ['viewers'], privileges: ['page-dashboard-all', 'page-status-all'], disabled: false },
-];
-
 export const MOCK_LOGS = Array.from({ length: 50 }, (_, i) => ({
   timestamp: new Date(Date.now() - i * 60_000).toISOString(),
   severity: i % 20 === 0 ? 'error' : i % 7 === 0 ? 'warning' : 'info',

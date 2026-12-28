@@ -1,30 +1,21 @@
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
-  Checkbox,
   Chip,
   Dialog,
   DialogTitle,
   IconButton,
-  List,
-  ListItem,
-  ListItemButton,
-  ListItemIcon,
-  ListItemText,
   Paper,
   Skeleton,
-  Stack,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  TextField,
   Tooltip,
-  Typography,
   Alert,
   Tab,
   Tabs,
@@ -32,8 +23,6 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
 import { useResetMutationsOnOpen } from '@/components/shared/mutationError';
@@ -47,193 +36,13 @@ import {
   createUserGroup,
   updateUserGroup,
   deleteUserGroup,
+  setUserGroups,
   systemQueryKeys,
   type User,
   type UserGroup,
 } from '@/api/modules/system';
-
-// --- Privilege Tree Data (simplified representation) ---
-
-const PRIVILEGE_TREE = [
-  {
-    id: 'page-all',
-    label: 'All Pages',
-    children: [
-      { id: 'page-dashboard', label: 'Dashboard' },
-      { id: 'page-firewall', label: 'Firewall', children: [
-        { id: 'page-firewall-rules', label: 'Rules' },
-        { id: 'page-firewall-nat', label: 'NAT' },
-        { id: 'page-firewall-aliases', label: 'Aliases' },
-      ]},
-      { id: 'page-interfaces', label: 'Interfaces' },
-      { id: 'page-services', label: 'Services' },
-      { id: 'page-vpn', label: 'VPN' },
-      { id: 'page-system', label: 'System', children: [
-        { id: 'page-system-general', label: 'General Setup' },
-        { id: 'page-system-usermanager', label: 'User Manager' },
-        { id: 'page-system-certmanager', label: 'Certificate Manager' },
-        { id: 'page-system-firmware', label: 'Firmware Update' },
-      ]},
-      { id: 'page-diagnostics', label: 'Diagnostics' },
-    ],
-  },
-  { id: 'user-shell-access', label: 'Shell Access' },
-  { id: 'user-copy-files', label: 'Copy Files' },
-];
-
-interface PrivilegeNodeData {
-  id: string;
-  label: string;
-  children?: PrivilegeNodeData[];
-}
-
-interface PrivilegeTreeItemProps {
-  node: PrivilegeNodeData;
-  selected: Set<string>;
-  onToggle: (id: string) => void;
-  depth?: number;
-}
-
-function PrivilegeTreeItem({ node, selected, onToggle, depth = 0 }: PrivilegeTreeItemProps) {
-  const [expanded, setExpanded] = useState(true);
-  const hasChildren = node.children && node.children.length > 0;
-  const isChecked = selected.has(node.id);
-
-  return (
-    <>
-      <ListItem disablePadding sx={{ pl: depth * 2 }}>
-        <ListItemButton dense onClick={() => hasChildren ? setExpanded(!expanded) : undefined}>
-          {hasChildren && (
-            <ListItemIcon sx={{ minWidth: 32 }}>
-              {expanded ? <ExpandLessIcon fontSize="small" /> : <ExpandMoreIcon fontSize="small" />}
-            </ListItemIcon>
-          )}
-          {!hasChildren && <Box sx={{ width: 32 }} />}
-          <Checkbox
-            checked={isChecked}
-            onChange={() => onToggle(node.id)}
-            size="small"
-            edge="start"
-          />
-          <ListItemText primary={node.label} />
-        </ListItemButton>
-      </ListItem>
-      {hasChildren && expanded && node.children!.map((child) => (
-        <PrivilegeTreeItem
-          key={child.id}
-          node={child}
-          selected={selected}
-          onToggle={onToggle}
-          depth={depth + 1}
-        />
-      ))}
-    </>
-  );
-}
-
-// --- User Form Component ---
-
-interface UserFormProps {
-  initialData?: User | null;
-  onSubmit: (data: Partial<User>) => void;
-  onCancel: () => void;
-  isSubmitting: boolean;
-  showPrivileges?: boolean;
-}
-
-function UserForm({ initialData, onSubmit, onCancel, isSubmitting, showPrivileges = true }: UserFormProps) {
-  const [username, setUsername] = useState(initialData?.username ?? '');
-  const [fullName, setFullName] = useState(initialData?.full_name ?? '');
-  const [email, setEmail] = useState(initialData?.email ?? '');
-  const [password, setPassword] = useState('');
-  const disabled = initialData?.disabled ?? false;
-  const [privileges, setPrivileges] = useState<Set<string>>(new Set(initialData?.privileges ?? []));
-
-  const handlePrivilegeToggle = useCallback((id: string) => {
-    setPrivileges((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }, []);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit({
-      username,
-      full_name: fullName,
-      email,
-      password: password || undefined,
-      disabled,
-      privileges: Array.from(privileges),
-    });
-  };
-
-  return (
-    <Stack spacing={2} component="form" onSubmit={handleSubmit}>
-      <TextField
-        label="Username"
-        value={username}
-        onChange={(e) => setUsername(e.target.value)}
-        required
-        fullWidth
-        size="small"
-        disabled={!!initialData}
-      />
-      <TextField
-        label="Full Name"
-        value={fullName}
-        onChange={(e) => setFullName(e.target.value)}
-        fullWidth
-        size="small"
-      />
-      <TextField
-        label="Email"
-        type="email"
-        value={email}
-        onChange={(e) => setEmail(e.target.value)}
-        fullWidth
-        size="small"
-      />
-      <TextField
-        label={initialData ? 'New Password (leave blank to keep)' : 'Password'}
-        type="password"
-        value={password}
-        onChange={(e) => setPassword(e.target.value)}
-        required={!initialData}
-        fullWidth
-        size="small"
-      />
-      {showPrivileges && (
-      <Box>
-        <Typography variant="subtitle2" sx={{ mb: 1 }}>Privileges</Typography>
-        <Paper variant="outlined" sx={{ maxHeight: 300, overflow: 'auto' }}>
-          <List dense disablePadding>
-            {PRIVILEGE_TREE.map((node) => (
-              <PrivilegeTreeItem
-                key={node.id}
-                node={node}
-                selected={privileges}
-                onToggle={handlePrivilegeToggle}
-              />
-            ))}
-          </List>
-        </Paper>
-      </Box>
-      )}
-      <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-        <Button onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
-        <Button type="submit" variant="contained" disabled={isSubmitting}>
-          {isSubmitting ? 'Saving...' : 'Save User'}
-        </Button>
-      </Box>
-    </Stack>
-  );
-}
+import { useAuthStore } from '@/auth/authStore';
+import { UserForm, GroupForm } from './UserForms';
 
 // --- Main Users Tab Component ---
 
@@ -245,6 +54,7 @@ export function UsersTab({ config }: UsersTabProps) {
   const showGroups = (config?.showGroups as boolean) ?? true;
   const showPrivileges = (config?.showPrivileges as boolean) ?? true;
   const queryClient = useQueryClient();
+  const signedInAs = useAuthStore((state) => state.user?.username);
   const [subTab, setSubTab] = useState<'users' | 'groups'>('users');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -265,31 +75,30 @@ export function UsersTab({ config }: UsersTabProps) {
     queryFn: fetchUserGroups,
   });
 
-  const createUserMutation = useMutation({
-    mutationFn: createUser,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: systemQueryKeys.users });
-      setDialogOpen(false);
-      setEditingUser(null);
-    },
-  });
+  // Membership is stored on the groups, so both lists change with a user.
+  const reloadUsersAndGroups = () => {
+    void queryClient.invalidateQueries({ queryKey: systemQueryKeys.users });
+    void queryClient.invalidateQueries({ queryKey: systemQueryKeys.userGroups });
+  };
 
-  const updateUserMutation = useMutation({
-    mutationFn: ({ username, input }: { username: string; input: Partial<User> }) =>
-      updateUser(username, input),
+  const saveUserMutation = useMutation({
+    mutationFn: async ({ username, input, groups }: { username?: string; input: Partial<User>; groups?: string[] }) => {
+      if (username) await updateUser(username, input);
+      else await createUser(input);
+      if (groups) await setUserGroups(username ?? String(input.username), groups);
+    },
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: systemQueryKeys.users });
       setDialogOpen(false);
       setEditingUser(null);
     },
+    // Also after a failure: the user may be saved and only a group refused.
+    onSettled: reloadUsersAndGroups,
   });
 
   const deleteUserMutation = useMutation({
     mutationFn: deleteUser,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: systemQueryKeys.users });
-      setDeleteTarget(null);
-    },
+    onSuccess: () => setDeleteTarget(null),
+    onSettled: reloadUsersAndGroups,
   });
 
   const createGroupMutation = useMutation({
@@ -319,18 +128,17 @@ export function UsersTab({ config }: UsersTabProps) {
     },
   });
 
-  useResetMutationsOnOpen(dialogOpen, createUserMutation, updateUserMutation);
+  useResetMutationsOnOpen(dialogOpen, saveUserMutation);
   useResetMutationsOnOpen(groupDialogOpen, createGroupMutation, updateGroupMutation);
 
   const users = usersQuery.data?.data ?? [];
   const groups = groupsQuery.data?.data ?? [];
 
-  const handleUserSubmit = (data: Partial<User>) => {
-    if (editingUser) {
-      updateUserMutation.mutate({ username: editingUser.username, input: data });
-    } else {
-      createUserMutation.mutate(data);
-    }
+  const groupsOf = (username: string) =>
+    groups.filter((g) => g.name !== 'all' && g.members.includes(username)).map((g) => g.name);
+
+  const handleUserSubmit = (input: Partial<User>, memberOf?: string[]) => {
+    saveUserMutation.mutate({ username: editingUser?.username, input, groups: memberOf });
   };
 
   return (
@@ -379,7 +187,6 @@ export function UsersTab({ config }: UsersTabProps) {
                   <TableRow>
                     <TableCell>Username</TableCell>
                     <TableCell>Full Name</TableCell>
-                    <TableCell>Email</TableCell>
                     <TableCell>Status</TableCell>
                     <TableCell>Groups</TableCell>
                     <TableCell align="right">Actions</TableCell>
@@ -390,7 +197,6 @@ export function UsersTab({ config }: UsersTabProps) {
                     <TableRow key={user.username}>
                       <TableCell>{user.username}</TableCell>
                       <TableCell>{user.full_name}</TableCell>
-                      <TableCell>{user.email || '-'}</TableCell>
                       <TableCell>
                         <Chip
                           label={user.disabled ? 'Disabled' : 'Active'}
@@ -400,7 +206,7 @@ export function UsersTab({ config }: UsersTabProps) {
                         />
                       </TableCell>
                       <TableCell>
-                        {user.groups.length > 0 ? user.groups.join(', ') : '-'}
+                        {groupsOf(user.username).join(', ') || '-'}
                       </TableCell>
                       <TableCell align="right">
                         <Tooltip title="Edit">
@@ -409,7 +215,12 @@ export function UsersTab({ config }: UsersTabProps) {
                           </IconButton>
                         </Tooltip>
                         <Tooltip title="Delete">
-                          <IconButton size="small" color="error" onClick={() => setDeleteTarget(user)}>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            disabled={user.scope === 'system' || user.username === signedInAs}
+                            onClick={() => setDeleteTarget(user)}
+                          >
                             <DeleteIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
@@ -477,7 +288,12 @@ export function UsersTab({ config }: UsersTabProps) {
                           </IconButton>
                         </Tooltip>
                         <Tooltip title="Delete">
-                          <IconButton size="small" color="error" onClick={() => setDeleteGroupTarget(group)}>
+                          <IconButton
+                            size="small"
+                            color="error"
+                            disabled={group.scope === 'system'}
+                            onClick={() => setDeleteGroupTarget(group)}
+                          >
                             <DeleteIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
@@ -495,16 +311,24 @@ export function UsersTab({ config }: UsersTabProps) {
       <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingUser ? 'Edit User' : 'Create User'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
-          <MutationErrorAlert error={createUserMutation.error ?? updateUserMutation.error} sx={{ mb: 2 }} />
+          <MutationErrorAlert error={saveUserMutation.error} sx={{ mb: 2 }} />
           <UserForm
+            key={editingUser?.username ?? ''}
             initialData={editingUser}
+            initialGroups={editingUser ? groupsOf(editingUser.username) : []}
+            groups={groups.map((g) => g.name).filter((name) => name !== 'all')}
+            canDisable={editingUser?.username !== signedInAs}
             onSubmit={handleUserSubmit}
             onCancel={() => setDialogOpen(false)}
-            isSubmitting={createUserMutation.isPending || updateUserMutation.isPending}
+            isSubmitting={saveUserMutation.isPending}
             showPrivileges={showPrivileges}
+            showGroups={showGroups && !groupsQuery.isLoading && !groupsQuery.isError}
           />
         </Box>
       </Dialog>
+
+      {/* A refused delete, e.g. of a user something else still uses. */}
+      <MutationErrorAlert error={deleteUserMutation.error ?? deleteGroupMutation.error} sx={{ mt: 2 }} />
 
       {/* Delete User Confirmation */}
       <ConfirmDialog
@@ -517,50 +341,23 @@ export function UsersTab({ config }: UsersTabProps) {
         onCancel={() => setDeleteTarget(null)}
       />
 
-      {/* Group Create/Edit Dialog (simplified) */}
+      {/* Group Create/Edit Dialog */}
       <Dialog open={groupDialogOpen} onClose={() => setGroupDialogOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle>{editingGroup ? 'Edit Group' : 'Create Group'}</DialogTitle>
         <Box sx={{ px: 3, pb: 3 }}>
           <MutationErrorAlert error={createGroupMutation.error ?? updateGroupMutation.error} sx={{ mb: 2 }} />
-          <Stack spacing={2} component="form" onSubmit={(e) => {
-            e.preventDefault();
-            const formData = new FormData(e.currentTarget);
-            const data = {
-              // A disabled input is left out of FormData, so an edit keeps the group's own name.
-              name: editingGroup?.name ?? (formData.get('name') as string),
-              description: formData.get('description') as string,
-            };
-            if (editingGroup) {
-              updateGroupMutation.mutate({ name: editingGroup.name, input: data });
-            } else {
-              createGroupMutation.mutate(data);
-            }
-          }}>
-            <TextField
-              name="name"
-              label="Group Name"
-              defaultValue={editingGroup?.name ?? ''}
-              required
-              fullWidth
-              size="small"
-              disabled={!!editingGroup}
-            />
-            <TextField
-              name="description"
-              label="Description"
-              defaultValue={editingGroup?.description ?? ''}
-              fullWidth
-              size="small"
-              multiline
-              rows={2}
-            />
-            <Box sx={{ display: 'flex', gap: 2, justifyContent: 'flex-end' }}>
-              <Button onClick={() => setGroupDialogOpen(false)}>Cancel</Button>
-              <Button type="submit" variant="contained">
-                {editingGroup ? 'Update Group' : 'Create Group'}
-              </Button>
-            </Box>
-          </Stack>
+          <GroupForm
+            key={editingGroup?.name ?? ''}
+            initialData={editingGroup}
+            users={users.map((u) => u.username)}
+            showPrivileges={showPrivileges}
+            isSubmitting={createGroupMutation.isPending || updateGroupMutation.isPending}
+            onCancel={() => setGroupDialogOpen(false)}
+            onSubmit={(input) => {
+              if (editingGroup) updateGroupMutation.mutate({ name: editingGroup.name, input });
+              else createGroupMutation.mutate(input);
+            }}
+          />
         </Box>
       </Dialog>
 

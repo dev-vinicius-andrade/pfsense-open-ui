@@ -8,12 +8,10 @@ export interface User {
   username: string;
   password?: string;
   full_name: string;
-  email: string;
   disabled: boolean;
-  groups: string[];
   privileges: string[];
-  scope: 'local' | 'remote';
-  auth_server?: string;
+  /** Built-in accounts (`admin`) are `system`; they cannot be deleted. */
+  scope: 'system' | 'user';
 }
 
 export interface UserGroup {
@@ -21,7 +19,7 @@ export interface UserGroup {
   description: string;
   members: string[];
   privileges: string[];
-  scope: 'local' | 'remote';
+  scope: 'local' | 'remote' | 'system';
 }
 
 export interface Certificate {
@@ -164,18 +162,16 @@ export const systemQueryKeys = {
 
 // --- User API Functions ---
 
-/** Real API: `name`/`descr`/`priv`/`scope: 'system'`; mock API: `username`/`full_name`/`groups`/`privileges`. */
+const stringList = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+
+/** API: `name`, `descr`, `priv` (null when empty), `scope`. Membership lives in the groups, not here. */
 export function normalizeUser(raw: Record<string, unknown>): User {
-  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
   return {
-    username: String(raw.username ?? raw.name ?? ''),
-    full_name: String(raw.full_name ?? raw.descr ?? ''),
-    email: String(raw.email ?? ''),
+    username: String(raw.name ?? ''),
+    full_name: String(raw.descr ?? ''),
     disabled: Boolean(raw.disabled),
-    groups: list(raw.groups),
-    privileges: list(raw.privileges ?? raw.priv),
-    scope: raw.scope === 'remote' ? 'remote' : 'local',
-    auth_server: raw.auth_server ? String(raw.auth_server) : undefined,
+    privileges: stringList(raw.priv),
+    scope: raw.scope === 'system' ? 'system' : 'user',
   };
 }
 
@@ -188,17 +184,15 @@ export async function fetchUser(username: string): Promise<ApiResponse<User>> {
   return get<ApiResponse<User>>('/user', { params: { username } });
 }
 
-const userMatch = (username: string) => (u: Record<string, unknown>) => (u.name ?? u.username) === username;
+const userMatch = (username: string) => (u: Record<string, unknown>) => u.name === username;
 
-/** UI user -> real API user (`name`, `descr`, `priv`). The extra UI keys are ignored by the API. */
 export function toWireUser(input: Partial<User>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...input };
+  const wire: Record<string, unknown> = {};
   if (input.username !== undefined) wire.name = input.username;
+  if (input.password !== undefined) wire.password = input.password;
   if (input.full_name !== undefined) wire.descr = input.full_name;
+  if (input.disabled !== undefined) wire.disabled = input.disabled;
   if (input.privileges !== undefined) wire.priv = input.privileges;
-  // The UI's scope is 'local'|'remote'; the real API's is 'system'|'user' (and 'local' users cannot be
-  // deleted). Let the API default new users to a normal 'user'.
-  delete wire.scope;
   return wire;
 }
 
@@ -206,33 +200,40 @@ export async function createUser(input: Partial<User>): Promise<ApiResponse<User
   return post<ApiResponse<User>>('/user', toWireUser(input));
 }
 
-export async function updateUser(
-  username: string,
-  input: Partial<User>,
-): Promise<ApiResponse<User>> {
+export async function updateUser(username: string, input: Partial<User>): Promise<ApiResponse<User>> {
   const id = await findId('/users', userMatch(username));
-  if (id === undefined) return patch<ApiResponse<User>>('/user', { username, ...input });
-  const wire = toWireUser(input);
-  if (input.username === undefined) delete wire.name;
-  return patch<ApiResponse<User>>('/user', { ...wire, id });
+  if (id === undefined) throw new Error(`User "${username}" no longer exists.`);
+  const { username: _name, ...changes } = input;
+  return patch<ApiResponse<User>>('/user', { ...toWireUser(changes), id });
 }
 
-export async function deleteUser(username: string): Promise<ApiResponse<null>> {
+async function removeUser(username: string): Promise<ApiResponse<null>> {
   const id = await findId('/users', userMatch(username));
-  return del<ApiResponse<null>>('/user', { params: id === undefined ? { username } : { id } });
+  if (id === undefined) throw new Error(`User "${username}" no longer exists.`);
+  return del<ApiResponse<null>>('/user', { params: { id } });
+}
+
+/** The API refuses to delete a group member (409), so the memberships are removed first, as pfSense's own page does. */
+export async function deleteUser(username: string): Promise<ApiResponse<null>> {
+  try {
+    return await removeUser(username);
+  } catch (error) {
+    if ((error as { response?: { status?: number } }).response?.status !== 409) throw error;
+    await setUserGroups(username, []);
+    return removeUser(username);
+  }
 }
 
 // --- User Group API Functions ---
 
-/** Real API: `member`/`priv` (null when empty), `scope: 'system'`; mock API: `members`/`privileges`. */
+/** API: `member` and `priv` (null when empty), `description`, `scope`. */
 export function normalizeUserGroup(raw: Record<string, unknown>): UserGroup {
-  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
   return {
     name: String(raw.name ?? ''),
-    description: String(raw.description ?? raw.descr ?? ''),
-    members: list(raw.members ?? raw.member),
-    privileges: list(raw.privileges ?? raw.priv),
-    scope: raw.scope === 'remote' ? 'remote' : 'local',
+    description: String(raw.description ?? ''),
+    members: stringList(raw.member),
+    privileges: stringList(raw.priv),
+    scope: raw.scope === 'remote' || raw.scope === 'system' ? raw.scope : 'local',
   };
 }
 
@@ -247,9 +248,11 @@ export async function fetchUserGroup(name: string): Promise<ApiResponse<UserGrou
 
 const groupMatch = (name: string) => (g: Record<string, unknown>) => g.name === name;
 
-/** UI group -> real API group (`member`, `priv`). */
+/** UI group -> API group (`member`, `priv`). The scope is left alone: `system` groups keep theirs. */
 export function toWireUserGroup(input: Partial<UserGroup>): Record<string, unknown> {
-  const wire: Record<string, unknown> = { ...input };
+  const wire: Record<string, unknown> = {};
+  if (input.name !== undefined) wire.name = input.name;
+  if (input.description !== undefined) wire.description = input.description;
   if (input.members !== undefined) wire.member = input.members;
   if (input.privileges !== undefined) wire.priv = input.privileges;
   return wire;
@@ -259,18 +262,30 @@ export async function createUserGroup(input: Partial<UserGroup>): Promise<ApiRes
   return post<ApiResponse<UserGroup>>('/user/group', toWireUserGroup(input));
 }
 
-export async function updateUserGroup(
-  name: string,
-  input: Partial<UserGroup>,
-): Promise<ApiResponse<UserGroup>> {
+export async function updateUserGroup(name: string, input: Partial<UserGroup>): Promise<ApiResponse<UserGroup>> {
   const id = await findId('/user/groups', groupMatch(name));
-  if (id === undefined) return patch<ApiResponse<UserGroup>>('/user/group', { name, ...input });
+  if (id === undefined) throw new Error(`Group "${name}" no longer exists.`);
   return patch<ApiResponse<UserGroup>>('/user/group', { ...toWireUserGroup(input), id });
 }
 
 export async function deleteUserGroup(name: string): Promise<ApiResponse<null>> {
   const id = await findId('/user/groups', groupMatch(name));
-  return del<ApiResponse<null>>('/user/group', { params: id === undefined ? { name } : { id } });
+  if (id === undefined) throw new Error(`Group "${name}" no longer exists.`);
+  return del<ApiResponse<null>>('/user/group', { params: { id } });
+}
+
+/**
+ * Makes `username` a member of exactly these groups, by changing the groups whose member list differs.
+ * pfSense's `all` group holds every user by itself and is left alone.
+ */
+export async function setUserGroups(username: string, groupNames: string[]): Promise<void> {
+  for (const group of (await fetchUserGroups()).data) {
+    if (group.name === 'all') continue;
+    const wanted = groupNames.includes(group.name);
+    if (wanted === group.members.includes(username)) continue;
+    const members = wanted ? [...group.members, username] : group.members.filter((m) => m !== username);
+    await updateUserGroup(group.name, { members });
+  }
 }
 
 // --- System Settings API Functions ---

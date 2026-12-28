@@ -1,12 +1,11 @@
 import { useState, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
+  Alert,
   Box,
   Button,
-  Checkbox,
   Dialog,
   DialogTitle,
-  FormControlLabel,
   IconButton,
   Paper,
   Skeleton,
@@ -27,6 +26,9 @@ import SaveIcon from '@mui/icons-material/Save';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { isMissingEndpoint } from '@/api/modules/backup';
+import { DnsForwarderSettingsFields } from './DnsForwarderSettingsFields';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import {
   fetchDnsForwarderSettings,
@@ -151,6 +153,7 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
     data: settingsData,
     isLoading: settingsLoading,
     isError: settingsError,
+    error: settingsFailure,
     refetch: refetchSettings,
   } = useQuery({
     queryKey: servicesQueryKeys.dnsForwarderSettings,
@@ -179,7 +182,6 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
 
   const handleSettingChange = (field: keyof DnsForwarderSettings, value: unknown) => {
     setLocalSettings((prev) => ({ ...prev, [field]: value }));
-    setHasPendingChanges(true);
   };
 
   // --- Mutations ---
@@ -189,6 +191,7 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dnsForwarderSettings });
       setLocalSettings({});
+      setHasPendingChanges(true);
     },
   });
 
@@ -258,19 +261,6 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
     );
   }
 
-  if (settingsError) {
-    return (
-      <Paper sx={{ p: 4, textAlign: 'center' }}>
-        <Typography color="error" sx={{ mb: 2 }}>
-          Failed to load DNS forwarder settings.
-        </Typography>
-        <Button variant="outlined" onClick={() => refetchSettings()}>
-          Retry
-        </Button>
-      </Paper>
-    );
-  }
-
   const effectiveSettings = { ...settings, ...localSettings };
 
   return (
@@ -282,56 +272,23 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
       />
 
       {/* DNS Forwarder Settings */}
+      {settingsError ? (
+        <Alert
+          severity={isMissingEndpoint(settingsFailure) ? 'warning' : 'error'}
+          action={<Button onClick={() => refetchSettings()}>Retry</Button>}
+        >
+          {isMissingEndpoint(settingsFailure)
+            ? 'The DNS forwarder settings need an endpoint this firewall does not have. Run install.sh on the firewall again, then retry. Host overrides still work.'
+            : 'Failed to load DNS forwarder settings.'}
+        </Alert>
+      ) : (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
           DNS Forwarder Settings
         </Typography>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: compactMode ? 1.5 : 2 }}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={effectiveSettings?.enable ?? false}
-                onChange={(e) => handleSettingChange('enable', e.target.checked)}
-              />
-            }
-            label="Enable DNS Forwarder"
-          />
-          <TextField
-            label="Listen Port"
-            type="number"
-            value={effectiveSettings?.port ?? 53}
-            onChange={(e) => handleSettingChange('port', Number(e.target.value))}
-            sx={{ maxWidth: 200 }}
-          />
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effectiveSettings?.enable_dnssec ?? false}
-                  onChange={(e) => handleSettingChange('enable_dnssec', e.target.checked)}
-                />
-              }
-              label="DNSSEC"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effectiveSettings?.log_queries ?? false}
-                  onChange={(e) => handleSettingChange('log_queries', e.target.checked)}
-                />
-              }
-              label="Log Queries"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effectiveSettings?.strict_binding ?? false}
-                  onChange={(e) => handleSettingChange('strict_binding', e.target.checked)}
-                />
-              }
-              label="Strict Interface Binding"
-            />
-          </Box>
+          <DnsForwarderSettingsFields settings={effectiveSettings} onChange={handleSettingChange} />
+          <MutationErrorAlert error={saveSettingsMutation.error} />
           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
             <Button
               variant="contained"
@@ -344,6 +301,7 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
           </Box>
         </Box>
       </Paper>
+      )}
 
       {/* Host Overrides */}
       {showHostOverrides && (

@@ -13,7 +13,6 @@ import {
   MOCK_SYSTEM_STATUS,
   MOCK_SERVICES,
   MOCK_ARP_ENTRIES,
-  MOCK_USERS,
   MOCK_LOGS,
   MOCK_STATE_TABLE_SIZE,
   MOCK_SCHEDULES,
@@ -150,8 +149,6 @@ const ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/status/wireguard/tunnels': () => ok([]),
   'GET /api/v2/status/ipsec/sas': () => ok([]),
   // System
-  'GET /api/v2/users': () => ok(MOCK_USERS),
-  'GET /api/v2/user/groups': () => ok([{ name: 'admins' }, { name: 'viewers' }]),
   'GET /api/v2/system/hostname': () => ok({ hostname: 'pfsense-demo', domain: 'localdomain' }),
   'GET /api/v2/system/timezone': () => ok({ timezone: 'America/Sao_Paulo' }),
   'GET /api/v2/system/update': () => ok({ status: 'up-to-date' }),
@@ -162,8 +159,6 @@ const ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/services/ntp/settings': () => ok({}),
   'GET /api/v2/services/ntp/time_servers': () => ok([]),
   'GET /api/v2/services/cron/jobs': () => ok([]),
-  // DNS Forwarder
-  'GET /api/v2/services/dns_forwarder/settings': () => ok({}),
 };
 
 const LOG_ROUTES: Record<string, () => MockResponse> = {
