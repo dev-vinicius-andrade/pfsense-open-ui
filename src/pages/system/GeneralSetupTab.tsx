@@ -39,6 +39,8 @@ import {
   type GeneralSetupFormData,
 } from './generalSetupForm';
 import { UnsavedChangesGuard } from './UnsavedChangesGuard';
+import { GeneralSetupExtras } from './GeneralSetupExtras';
+import { fetchSystemGeneral, systemGeneralKey } from '@/api/modules/openuiSystem';
 
 const DNS_SUGGESTIONS = [
   { label: 'Cloudflare', servers: ['1.1.1.1', '1.0.0.1'] },
@@ -75,6 +77,10 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
     queryKey: systemQueryKeys.dns,
     queryFn: fetchDns,
   });
+
+  // With our own endpoint installed, DNS (with hostname and gateway per server) is edited in `GeneralSetupExtras`.
+  const generalQuery = useQuery({ queryKey: systemGeneralKey, queryFn: fetchSystemGeneral, retry: false });
+  const [extrasDirty, setExtrasDirty] = useState(false);
 
   const form = useForm<GeneralSetupFormData>({
     resolver: zodResolver(generalSetupSchema),
@@ -187,6 +193,7 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
   };
 
   return (
+    <Stack spacing={3}>
     <Stack
       spacing={3}
       component="form"
@@ -194,7 +201,7 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
       aria-label="General setup"
       onSubmit={form.handleSubmit(handleSave)}
     >
-      <UnsavedChangesGuard when={isDirty} />
+      <UnsavedChangesGuard when={isDirty || extrasDirty} />
 
       {/* Hostname Section */}
       {(showHostname || showDomain) && (
@@ -286,7 +293,7 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
       )}
 
       {/* DNS Section */}
-      {showDNS && (
+      {showDNS && !generalQuery.data && (
       <Paper sx={{ p: 3 }}>
         <Typography variant="h6" sx={{ mb: 2 }}>
           DNS Settings
@@ -407,6 +414,8 @@ export function GeneralSetupTab({ config }: GeneralSetupTabProps) {
           )}
         </Box>
       </Stack>
+    </Stack>
+    <GeneralSetupExtras query={generalQuery} showDns={showDNS} onDirtyChange={setExtrasDirty} />
     </Stack>
   );
 }

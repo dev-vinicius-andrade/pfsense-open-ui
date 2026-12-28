@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
-  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField,
+  Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, Switch, TextField,
 } from '@mui/material';
 import { createVirtualIp, updateVirtualIp, type VirtualIp } from '@/api/modules/nat';
 import { useInterfaceOptions } from './useInterfaceOptions';
@@ -31,6 +31,7 @@ function VirtualIpFormDialogForm({ open, onClose, initialValues }: Props) {
   const [vhid, setVhid] = useState(initialValues?.vhid !== undefined ? String(initialValues.vhid) : '');
   const [advbase, setAdvbase] = useState(String(initialValues?.advbase ?? 1));
   const [advskew, setAdvskew] = useState(String(initialValues?.advskew ?? 0));
+  const [noexpand, setNoexpand] = useState(initialValues?.noexpand ?? false);
   const [password, setPassword] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
@@ -50,6 +51,7 @@ function VirtualIpFormDialogForm({ open, onClose, initialValues }: Props) {
         advbase: isCarp ? Number(advbase) : undefined,
         advskew: isCarp ? Number(advskew) : undefined,
         password: password || undefined,
+        noexpand,
       };
       return isEdit ? updateVirtualIp(initialValues.id, input) : createVirtualIp(input);
     },
@@ -90,6 +92,12 @@ function VirtualIpFormDialogForm({ open, onClose, initialValues }: Props) {
               error={!!show(bitsError)} helperText={show(bitsError)}
             />
           </Box>
+          {(mode === 'proxyarp' || mode === 'other') && (
+            <FormControlLabel
+              control={<Switch checked={noexpand} onChange={(e) => setNoexpand(e.target.checked)} />}
+              label="Disable expansion of this entry into single addresses on NAT lists"
+            />
+          )}
           {isCarp && (
             <>
               <Box sx={{ display: 'flex', gap: 2 }}>

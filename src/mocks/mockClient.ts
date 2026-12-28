@@ -183,7 +183,7 @@ export async function mockFetch(method: string, url: string, body?: unknown): Pr
     if (stored.status >= 400) throw new DemoApiError(stored.status, stored.body.message ?? '');
     return stored.body;
   }
-  const extra = handleOpenUiMock(method.toUpperCase(), normalizedUrl.replace('/api/v2', ''), params);
+  const extra = handleOpenUiMock(method.toUpperCase(), normalizedUrl.replace('/api/v2', ''), params, demoStore);
   if (extra) return extra;
   const mutation = MUTATIONS[key];
   if (mutation) return mutation(body as Body);
