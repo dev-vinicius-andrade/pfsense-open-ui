@@ -25,6 +25,10 @@ const PATH_TO_PAGE_ID: Record<string, string> = {
   '/interfaces/lagg': 'interfaces-lagg',
   '/interfaces/groups': 'interfaces-groups',
   '/interfaces/vips': 'interfaces-vips',
+  '/interfaces/wireless': 'interfaces-wireless',
+  '/interfaces/qinqs': 'interfaces-qinqs',
+  '/interfaces/ppps': 'interfaces-ppps',
+  '/interfaces/gifs': 'interfaces-gifs',
   '/vpn': 'vpn', // index only redirects to a tab; it has no panels of its own
   '/vpn/wireguard': 'vpn-wireguard',
   '/vpn/openvpn': 'vpn-openvpn',

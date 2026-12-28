@@ -37,6 +37,10 @@ export const PAGE_REGISTRY: PageEntry[] = [
   { id: 'interfaces-lagg', label: 'LAGG', path: '/interfaces/lagg', icon: 'Lan', category: 'interfaces', isTopLevel: false },
   { id: 'interfaces-groups', label: 'Interface Groups', path: '/interfaces/groups', icon: 'AccountTree', category: 'interfaces', isTopLevel: false },
   { id: 'interfaces-vips', label: 'Virtual IPs', path: '/interfaces/vips', icon: 'Dns', category: 'interfaces', isTopLevel: false },
+  { id: 'interfaces-wireless', label: 'Wireless', path: '/interfaces/wireless', icon: 'Router', category: 'interfaces', isTopLevel: false },
+  { id: 'interfaces-qinqs', label: 'QinQs', path: '/interfaces/qinqs', icon: 'AccountTree', category: 'interfaces', isTopLevel: false },
+  { id: 'interfaces-ppps', label: 'PPPs', path: '/interfaces/ppps', icon: 'Lan', category: 'interfaces', isTopLevel: false },
+  { id: 'interfaces-gifs', label: 'GIF Tunnels', path: '/interfaces/gifs', icon: 'Hub', category: 'interfaces', isTopLevel: false },
 
   // VPN sub-pages
   { id: 'vpn-openvpn', label: 'OpenVPN', path: '/vpn/openvpn', icon: 'VpnLock', category: 'vpn', isTopLevel: false },

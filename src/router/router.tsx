@@ -14,6 +14,10 @@ import { InterfaceConfigPage } from '@/pages/interfaces/InterfaceConfigPage';
 import { VlansPage } from '@/pages/interfaces/VlansPage';
 import { BridgesPage } from '@/pages/interfaces/BridgesPage';
 import { GreTunnelsPage } from '@/pages/interfaces/GreTunnelsPage';
+import { WirelessPage } from '@/pages/interfaces/WirelessPage';
+import { QinqsPage } from '@/pages/interfaces/QinqsPage';
+import { PppsPage } from '@/pages/interfaces/PppsPage';
+import { GifsPage } from '@/pages/interfaces/GifsPage';
 import { LaggPage } from '@/pages/interfaces/LaggPage';
 import { InterfaceGroupsPage } from '@/pages/interfaces/InterfaceGroupsPage';
 import { VirtualIpsPage } from '@/pages/interfaces/VirtualIpsPage';
@@ -152,6 +156,26 @@ const routes: RouteObject[] = [
               path: 'interfaces/vips',
               element: <VirtualIpsPage />,
               handle: { breadcrumb: 'Virtual IPs' },
+            },
+            {
+              path: 'interfaces/wireless',
+              element: <WirelessPage />,
+              handle: { breadcrumb: 'Wireless' },
+            },
+            {
+              path: 'interfaces/qinqs',
+              element: <QinqsPage />,
+              handle: { breadcrumb: 'QinQs' },
+            },
+            {
+              path: 'interfaces/ppps',
+              element: <PppsPage />,
+              handle: { breadcrumb: 'PPPs' },
+            },
+            {
+              path: 'interfaces/gifs',
+              element: <GifsPage />,
+              handle: { breadcrumb: 'GIF Tunnels' },
             },
             vpnRoute,
             {

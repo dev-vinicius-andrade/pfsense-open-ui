@@ -1,5 +1,7 @@
 /** Demo mode: the companion endpoints (`/openui/*`) and the VPN and status endpoints that keep no list in restStore. */
 
+import { handleInterfaceTypesMock } from './interfaceTypesMock';
+
 type Row = Record<string, unknown>;
 
 const ok = (data: unknown) => ({ status: 'ok', data });
@@ -77,6 +79,8 @@ export function handleOpenUiMock(method: string, path: string, body: unknown): {
   const input = (body ?? {}) as Row;
   if (path.startsWith('/openui/')) {
     const name = path.slice('/openui/'.length);
+    const types = handleInterfaceTypesMock(method, name, body);
+    if (types) return ok({ data: JSON.stringify(types) }) as { status: 'ok'; data: unknown };
     if (!state[name]) return null;
     if (method === 'PATCH') writeOpenUi(name, JSON.parse(String(input.input)) as Row);
     return ok({ data: JSON.stringify(state[name]) }) as { status: 'ok'; data: unknown };
