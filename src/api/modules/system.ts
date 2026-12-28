@@ -123,16 +123,6 @@ export interface ArpEntry {
 }
 
 
-export interface FirmwareUpdateStatus {
-  /** Missing when the API cannot tell. */
-  update_available?: boolean;
-  current_version: string;
-  new_version?: string;
-  release_date?: string;
-  changelog?: string;
-  size?: string;
-}
-
 export interface PrivilegeNode {
   id: string;
   label: string;
@@ -156,7 +146,6 @@ export const systemQueryKeys = {
   availablePackages: ['system', 'availablePackages'] as const,
   tunables: ['system', 'tunables'] as const,
   tunable: (name: string) => ['system', 'tunable', name] as const,
-  firmwareUpdate: ['system', 'firmwareUpdate'] as const,
   arpTable: ['system', 'arpTable'] as const,
   };
 
@@ -392,20 +381,6 @@ export async function deleteCertificate(id: number): Promise<ApiResponse<null>> 
 
 export async function fetchSystemVersion(): Promise<ApiResponse<{ version: string; build_date: string; platform: string; branch: string }>> {
   return get<ApiResponse<{ version: string; build_date: string; platform: string; branch: string }>>('/system/version');
-}
-
-export async function checkFirmwareUpdate(): Promise<ApiResponse<FirmwareUpdateStatus>> {
-  try {
-    return await get<ApiResponse<FirmwareUpdateStatus>>('/system/update');
-  } catch (error) {
-    // The real REST API only exposes POST /system/update (apply); there is no
-    // "check" endpoint (GET answers 404/405). Say "unknown", never "no update".
-    const status = (error as { response?: { status?: number } }).response?.status;
-    if (status === 404 || status === 405) {
-      return { status: 'ok', data: { current_version: '' } } as ApiResponse<FirmwareUpdateStatus>;
-    }
-    throw error;
-  }
 }
 
 export async function applyFirmwareUpdate(): Promise<ApiResponse<{ message: string }>> {

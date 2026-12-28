@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Box, Button, Typography } from '@mui/material';
+import { Alert, Box, Button, Link, Typography } from '@mui/material';
 import {
   readOpenUi, writeOpenUi, type CarpDetails, type FormValues, type NtpStatus, type ResolverStatus,
 } from '@/api/modules/openui';
@@ -82,13 +82,23 @@ export function NtpStatusView({ dense }: { dense: boolean }) {
       {(data) => {
         if (!data.enabled) return <Alert severity="info">The NTP server is disabled.</Alert>;
         if (!data.queries_allowed) return <Alert severity="info">Statistics are unavailable because queries are disabled in the NTP settings.</Alert>;
+        const { gps } = data;
         return (
+          <>
           <SimpleTable
             dense={dense}
             empty="No peers found. Is the NTP service running?"
             rows={data.peers}
             columns={columns([['Status', 'status'], ['Server', 'server'], ['Ref ID', 'refid'], ['Stratum', 'stratum'], ['Type', 'type'], ['When', 'when'], ['Poll', 'poll'], ['Reach', 'reach'], ['Delay', 'delay'], ['Offset', 'offset'], ['Jitter', 'jitter']])}
           />
+          {gps && (
+            <Alert severity={gps.ok ? 'success' : 'warning'}>
+              GPS {gps.ok ? 'has a fix' : 'has no fix'}: {gps.latitude}, {gps.longitude}
+              {gps.altitude && `, altitude ${gps.altitude}`}{gps.satellites && `, ${gps.satellites} satellites`}.{' '}
+              <Link href={`https://maps.google.com/?q=${gps.latitude},${gps.longitude}`} target="_blank" rel="noreferrer">Map</Link>
+            </Alert>
+          )}
+          </>
         );
       }}
     </QueryBoundary>

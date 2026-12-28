@@ -32,5 +32,10 @@ export const STATUS_PANELS: PanelDefinition[] = [
 ];
 
 STATUS_PANELS.push(panel(8, 'captive-portal-status', 'Captive Portal', 'Logged in users and vouchers', load('CaptivePortalStatusPanel'), [toggle('showMac', 'Show MAC Address Column'), toggle('showTraffic', 'Show Traffic Column'), compact]));
+STATUS_PANELS.push(
+  panel(9, 'ipsec-tables', 'IPsec Leases, SADs and SPDs', 'Mobile leases and the kernel tables', load('IpsecTablesPanel'), [toggle('showLeases', 'Show Leases'), toggle('showSad', 'Show SADs'), toggle('showSpd', 'Show SPDs'), compact]),
+  panel(10, 'wireless-status', 'Wireless', 'Nearby networks and associated peers', load('WirelessStatusPanel'), [compact]),
+  panel(11, 'package-logs', 'Package Logs', 'Logs of installed packages', load('PackageLogsPanel'), [{ key: 'lines', label: 'Lines Shown', type: 'number', defaultValue: 500, min: 50, max: 2000, step: 50, section: 'Display' }]),
+);
 
 registerPanels('status', STATUS_PANELS);

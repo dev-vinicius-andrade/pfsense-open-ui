@@ -16,9 +16,7 @@ export function FirmwarePanel({ panelId, layout }: FirmwarePanelProps) {
     : {};
 
   const config = {
-    showChangelog: (resolved.showChangelog as boolean) ?? true,
     showBranchSelector: (resolved.showBranchSelector as boolean) ?? true,
-    showAutoUpdate: (resolved.showAutoUpdate as boolean) ?? true,
   };
 
   return (

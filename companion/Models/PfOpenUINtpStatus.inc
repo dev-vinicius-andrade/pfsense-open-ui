@@ -45,6 +45,40 @@ class PfOpenUINtpStatus extends Model {
                     'offset', 'jitter');
             }
         }
-        return ['enabled' => $enabled, 'queries_allowed' => $allow, 'peers' => $peers];
+        return ['enabled' => $enabled, 'queries_allowed' => $allow, 'peers' => $peers,
+            'gps' => $allow && $enabled ? $this->gps() : null];
+    }
+
+    /** The position of a GPS reference clock, from the last NMEA sentence ntpd read. */
+    private function gps(): ?array {
+        $version = config_path_enabled('system', 'ipv6allow') ? '' : ' -4';
+        exec('/usr/local/sbin/ntpq -c clockvar' . $version, $lines);
+        // sentence => [latitude field, longitude field, fix field, altitude field, satellites field]
+        $layouts = [
+            '$GPRMC' => [3, 5, 2, null, null], '$GPGGA' => [2, 4, 6, 9, 7],
+            '$GPGLL' => [1, 3, 6, null, null], '$PGRMF' => [6, 8, 11, null, null],
+        ];
+        $gps = null;
+        foreach ((array) $lines as $line) {
+            if (!str_starts_with($line, 'timecode=')) {
+                continue;
+            }
+            $sentence = explode('"', $line)[1] ?? '';
+            $layout = $layouts[substr($sentence, 0, 6)] ?? null;
+            if ($layout === null) {
+                continue;
+            }
+            [$lat, $lon, $fix, $altitude, $satellites] = $layout;
+            $f = preg_split('/[,*]/', $sentence);
+            $degrees = fn (string $value, int $digits) => (float) substr($value, 0, $digits) + (float) substr($value, $digits) / 60;
+            $gps = [
+                'ok' => !in_array($f[$fix] ?? '', ['', '0', 'V'], true),
+                'latitude' => round($degrees($f[$lat] ?? '', 2) * (($f[$lat + 1] ?? '') === 'S' ? -1 : 1), 6),
+                'longitude' => round($degrees($f[$lon] ?? '', 3) * (($f[$lon + 1] ?? '') === 'W' ? -1 : 1), 6),
+                'altitude' => $altitude === null ? '' : trim(($f[$altitude] ?? '') . ' ' . ($f[$altitude + 1] ?? '')),
+                'satellites' => $satellites === null ? '' : (string) ($f[$satellites] ?? ''),
+            ];
+        }
+        return $gps;
     }
 }

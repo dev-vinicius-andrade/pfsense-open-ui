@@ -2,6 +2,7 @@
 
 import { handleInterfaceTypesMock } from './interfaceTypesMock';
 import { handleCaptivePortalMock } from './captivePortalMock';
+import { handleSystemOpenUi } from './openuiSystemMock';
 
 type Row = Record<string, unknown>;
 
@@ -84,6 +85,8 @@ export function handleOpenUiMock(method: string, path: string, body: unknown): {
     if (types) return ok({ data: JSON.stringify(types) }) as { status: 'ok'; data: unknown };
     const portal = handleCaptivePortalMock(method, name, body);
     if (portal) return portal;
+    const system = handleSystemOpenUi(method, name, method === 'PATCH' ? JSON.parse(String(input.input)) as Row : {});
+    if (system) return ok({ data: JSON.stringify(system) }) as { status: 'ok'; data: unknown };
     if (!state[name]) return null;
     if (method === 'PATCH') writeOpenUi(name, JSON.parse(String(input.input)) as Row);
     return ok({ data: JSON.stringify(state[name]) }) as { status: 'ok'; data: unknown };

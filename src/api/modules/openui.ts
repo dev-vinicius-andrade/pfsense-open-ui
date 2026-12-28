@@ -55,6 +55,7 @@ export interface NtpStatus {
   enabled: boolean;
   queries_allowed: boolean;
   peers: Record<string, string>[];
+  gps?: null | { ok: boolean; latitude: number; longitude: number; altitude: string; satellites: string };
 }
 
 export interface ResolverStatus {

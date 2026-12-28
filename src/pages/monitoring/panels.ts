@@ -138,5 +138,37 @@ export const MONITORING_PANELS: PanelDefinition[] = [
   },
 ];
 
+MONITORING_PANELS.push(
+  {
+    id: 'rrd-graphs',
+    title: 'Monitoring History',
+    description: 'RRD history graphs',
+    component: lazy(() => import('./panels/RrdGraphsPanel').then((m) => ({ default: m.RrdGraphsPanel }))),
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: 720 },
+    category: 'monitoring',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showSummary', label: 'Show Summary Table', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'invert', label: 'Draw Outbound Downwards', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'refreshInterval', label: 'Refresh Every (seconds, 0 = off)', type: 'number', defaultValue: 0, min: 0, max: 3600, step: 10, section: 'Display' },
+    ],
+  },
+  {
+    id: 'log-summary',
+    title: 'Firewall Log Summary',
+    description: 'Most frequent actions, addresses and ports of the firewall log',
+    component: lazy(() => import('./panels/LogSummaryPanel').then((m) => ({ default: m.LogSummaryPanel }))),
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'monitoring',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'entries', label: 'Log Entries Read', type: 'number', defaultValue: 5000, min: 100, max: 10000, step: 100, section: 'Display' },
+      { key: 'top', label: 'Rows Per Table', type: 'number', defaultValue: 10, min: 3, max: 50, step: 1, section: 'Display' },
+    ],
+  },
+);
+
 // Auto-register on module load
 registerPanels('monitoring', MONITORING_PANELS);
