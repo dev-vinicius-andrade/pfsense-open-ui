@@ -55,13 +55,21 @@ export function ClientOptions({ value, onChange, gatewayHint }: FieldsProps & { 
   );
 }
 
-export function LeaseTimes({ value, onChange }: FieldsProps) {
+/** `inherits`: a pool or a single device, whose blank times are filled from the server's when saved. */
+export function LeaseTimes({ value, onChange, inherits }: FieldsProps & { inherits?: boolean }) {
   const f = dhcpFields(value, onChange);
   return (
-    <Row>
-      {f.seconds('default_lease_time', 'Default Lease Time (seconds)', '7200')}
-      {f.seconds('max_lease_time', 'Max Lease Time (seconds)', '86400')}
-    </Row>
+    <>
+      <Row>
+        {f.seconds('default_lease_time', 'Default Lease Time (seconds)', '7200')}
+        {f.seconds('max_lease_time', 'Max Lease Time (seconds)', '86400')}
+      </Row>
+      {inherits && (
+        <Typography variant="caption" color="text.secondary">
+          Blank: the server's times as they are now. Changing the server later does not change these.
+        </Typography>
+      )}
+    </>
   );
 }
 

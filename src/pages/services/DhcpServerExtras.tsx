@@ -185,7 +185,7 @@ export function DhcpServerExtras({ iface, onChanged }: { iface: string; onChange
               {dhcpFields(value, onChange).text('range_to', 'Pool Range To', { required: true })}
             </Row>
             <ClientOptions value={value} onChange={onChange} />
-            <LeaseTimes value={value} onChange={onChange} />
+            <LeaseTimes value={value} onChange={onChange} inherits />
             <AccessFields value={value} onChange={onChange} />
           </>
         )}
