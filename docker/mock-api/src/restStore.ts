@@ -947,8 +947,13 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     },
     {
       one: '/services/dhcp_server', many: '/services/dhcp_servers', rows: [], key: 'string', applyPath: '/services/dhcp_server/apply',
+      // Made for an interface, which is also its id.
+      onCreate: (row, rows) => {
+        if (rows.some((r) => r.id === row.interface)) throw new ApiFailure(400, 'This interface already has a DHCP server.');
+        row.id = row.interface;
+      },
       fields: {
-        interface: optional({ readOnly: true }),
+        interface: optional(),
         enable: bool(),
         range_from: str(),
         range_to: str(),

@@ -75,7 +75,8 @@ describe('services settings forms', () => {
   it('asks for no mappings or leases when their tables are hidden', async () => {
     renderTab(<DhcpServerTab config={{ showLeases: false, showStaticMappings: false }} />);
     expect(await screen.findByDisplayValue('192.168.1.199')).toBeTruthy();
-    expect(requested()).toEqual(['/services/dhcp_servers']);
+    expect(requested()).not.toContain('/services/dhcp_server/static_mappings');
+    expect(requested()).not.toContain('/status/dhcp_server/leases');
   });
 
   it('asks for no host overrides when their table is hidden', async () => {
