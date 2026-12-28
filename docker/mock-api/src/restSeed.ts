@@ -230,6 +230,7 @@ const available = (shortname: string, version: string, descr: string, deps: stri
 });
 export const SEED_AVAILABLE_PACKAGES: Row[] = [
   available('acme', '1.0', 'Automated Certificate Management Environment, for automated use of LetsEncrypt certificates.', ['acme.sh-3.1.1', 'socat-1.8.0.3']),
+  available('haproxy', '0.63_11', 'The Reliable, High Performance TCP/HTTP(S) Load Balancer.', ['haproxy-3.0.5']),
   available('Cron', '0.3.8_6', 'The cron utility is used to manage commands on a schedule.'),
   available('nmap', '1.4.4_9', 'NMap is a utility for network exploration or security auditing.', ['nmap-7.95']),
   available('sudo', '0.3_8', 'sudo allows delegation of privileges to users in the shell.', ['sudo-1.9.16p2_1']),
@@ -237,6 +238,8 @@ export const SEED_AVAILABLE_PACKAGES: Row[] = [
 ];
 // The REST API package is not in Netgate's repository, so it has no latest version.
 export const SEED_PACKAGES: Row[] = [
+  { name: 'pfSense-pkg-acme', shortname: 'acme', descr: 'Automated Certificate Management Environment.', installed_version: '1.0', latest_version: '1.0', update_available: false },
+  { name: 'pfSense-pkg-haproxy', shortname: 'haproxy', descr: 'TCP/HTTP(S) load balancer.', installed_version: '0.63_11', latest_version: '0.63_11', update_available: false },
   { name: 'pfSense-pkg-Cron', shortname: 'Cron', descr: 'The cron utility is used to manage commands on a schedule.', installed_version: '0.3.8_6', latest_version: '0.3.8_6', update_available: false },
   { name: 'pfSense-pkg-RESTAPI', shortname: 'RESTAPI', descr: 'pfSense REST API package', installed_version: '2.11.1', latest_version: null, update_available: false },
 ];

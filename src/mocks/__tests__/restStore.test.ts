@@ -12,7 +12,7 @@ const store = () => {
 const rule = { type: 'pass', interface: ['lan'], ipprotocol: 'inet', source: 'any', destination: 'any' };
 
 describe('rest store', () => {
-  it.each(['restStore.ts', 'restSeed.ts', 'restRecovery.ts', 'dynamicDnsStore.ts', 'restBindRadius.ts'])('%s is the same file in docker/mock-api', (name) => {
+  it.each(['restStore.ts', 'restSeed.ts', 'restRecovery.ts', 'dynamicDnsStore.ts', 'restBindRadius.ts', 'acmeHaproxyStore.ts'])('%s is the same file in docker/mock-api', (name) => {
     const read = (path: string) => readFileSync(resolve(path), 'utf8').replace(/\r\n/g, '\n');
     expect(read(`docker/mock-api/src/${name}`)).toBe(read(`src/mocks/${name}`));
   });
@@ -164,10 +164,10 @@ describe('rest store: packages', () => {
     const s = store();
     expect(isInstalled(s, 'sudo')).toBe(false);
     for (let i = 0; i < 2; i += 1) expect(s.handle('POST', '/system/package', { name: 'pfSense-pkg-sudo' })).toMatchObject({ status: 200 });
-    expect(names(s)).toEqual(['Cron', 'RESTAPI', 'sudo']);
+    expect(names(s)).toEqual(['acme', 'Cron', 'haproxy', 'RESTAPI', 'sudo']);
     expect(isInstalled(s, 'sudo')).toBe(true);
     s.handle('DELETE', '/system/packages', { name: 'pfSense-pkg-Cron' });
-    expect(names(s)).toEqual(['RESTAPI', 'sudo']);
+    expect(names(s)).toEqual(['acme', 'haproxy', 'RESTAPI', 'sudo']);
   });
 
   it('refuses unknown packages and other methods', () => {
