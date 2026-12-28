@@ -3,6 +3,7 @@ import { Box } from '@mui/material';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import type { PanelLayout } from '@/layout/types';
 import { STATUS_PANELS } from '../panels';
+import { CaptivePortalStatusView } from '../captivePortalSection';
 import { CarpStatus, FilterReload, LogSettings, NtpStatusView, ResolverStatusView } from '../sections';
 import { IpsecStatus, OpenVpnStatus, WireGuardStatus } from '../vpnSections';
 
@@ -30,3 +31,4 @@ export const NtpStatusPanel = (props: Props) => render(props, (f) => <NtpStatusV
 export const ResolverStatusPanel = (props: Props) => render(props, (f) => <ResolverStatusView dense={f('compactMode', false)} />);
 export const FilterReloadPanel = (props: Props) => render(props, (f) => <FilterReload showSync={f('showSync', true)} />);
 export const LogSettingsPanel = (props: Props) => render(props, (f) => <LogSettings showRemote={f('showRemote', true)} />);
+export const CaptivePortalStatusPanel = (props: Props) => render(props, (f) => <CaptivePortalStatusView showMac={f('showMac', true)} showTraffic={f('showTraffic', true)} dense={f('compactMode', false)} />);
