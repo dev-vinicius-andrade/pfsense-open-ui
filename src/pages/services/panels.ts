@@ -309,5 +309,40 @@ SERVICES_PANELS.push({
   componentConfigSchema: [],
 });
 
+SERVICES_PANELS.push(
+  {
+    id: 'bind',
+    title: 'BIND DNS Server',
+    description: 'BIND zones, views, access lists and settings (package)',
+    component: lazy(() => import('./panels/BindPanel').then((m) => ({ default: m.BindPanel }))),
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showViews', label: 'Show Views', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'showAccessLists', label: 'Show Access Lists', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'showSync', label: 'Show Sync', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
+  },
+  {
+    id: 'freeradius',
+    title: 'FreeRADIUS',
+    description: 'RADIUS users, MACs, clients, interfaces, EAP and LDAP (package)',
+    component: lazy(() => import('./panels/FreeRadiusPanel').then((m) => ({ default: m.FreeRadiusPanel }))),
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showInterfaces', label: 'Show Interfaces', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'showEap', label: 'Show EAP', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'showLdap', label: 'Show LDAP', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
+  },
+);
+
 // Auto-register on module load
 registerPanels('services', SERVICES_PANELS);

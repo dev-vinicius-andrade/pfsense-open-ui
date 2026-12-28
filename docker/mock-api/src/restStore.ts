@@ -16,6 +16,7 @@
 
 import { createDynamicDns, DYNAMIC_DNS_PATH } from './dynamicDnsStore';
 import { createRecovery } from './restRecovery';
+import { createBindRadius } from './restBindRadius';
 
 export type Row = Record<string, unknown>;
 
@@ -1959,6 +1960,7 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
   const dynamicDns = createDynamicDns((message) => new ApiFailure(400, message));
   const recovery = createRecovery((status, message) => new ApiFailure(status, message));
   const dhcp6 = createDhcp6Demo();
+  const bindRadius = createBindRadius((status, message) => new ApiFailure(status, message));
 
   const run = (method: string, path: string, input: unknown): { status: number; data: unknown } | null => {
     const params = (input ?? {}) as Row;
@@ -1966,6 +1968,8 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     if (path === DYNAMIC_DNS_PATH) return { status: 200, data: dynamicDns(method, params) };
     const recovered = recovery(method, path, params);
     if (recovered !== undefined) return { status: 200, data: recovered };
+    const packaged = bindRadius(method, path, params);
+    if (packaged !== undefined) return { status: 200, data: packaged };
 
     if (applyPaths.has(path)) {
       if (method === 'POST') pending.delete(path);
