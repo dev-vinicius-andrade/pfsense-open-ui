@@ -612,3 +612,22 @@ Read from the package source, tag v2.11.1 (`NetworkInterface.inc`, `Core/Model.i
 - **Open:** choosing "Track Interface" in the UI writes only `track6-prefix-id--hex`, so pfSense gives that interface no prefix until it is saved in the stock GUI.
 - Not affected: spoofed MAC, MTU, MSS, media, static addresses and gateways, DHCP hostname, alias and rejected servers, 6rd, the DHCPv6 prefix size. The package takes an MTU from 1280 to 8192 only, so an interface with jumbo frames of 9000 cannot be saved at all (400, nothing is lost).
 - `src/mocks/restStore.ts` and its copy do the same (`replaces`, `unreadable`); `stored()` shows what the API hides.
+
+## Parity wave one (2026-12-28, PRs #86 to #99)
+
+Built in parallel: diagnostics tools, NAT and firewall rule fields, DNS forwarder and users fixes, DHCPv6 and router
+advertisements, System > Advanced, traffic shaper, limiters, NPt and certificate editing, system recovery (history,
+Auto Config Backup, factory reset), SNMP, UPnP, IGMP, PPPoE server and NTP, dynamic DNS, VPN and status pages,
+routing, DNS, ARP and pf tables. Open items are in `docs/PARITY.md`.
+
+- **Nothing new has run on a firewall.** All companion classes construct on the lab box from a temporary folder (79,
+  every endpoint `page-all`, which GraphQL also uses), but no endpoint was installed or called. Not released.
+- A field with a reserved name (`reverse`) passed `php -l` and would have made the installer remove every endpoint
+  (fixed in #99). Run the class-load check after adding PHP; `companionFiles.test.ts` guards names.
+- Every `companion/Models/*.inc` must be a class named after the file: the package instantiates them all. Shared code
+  goes in a `.php` file.
+- The full test suite can hit 5 s timeouts when the machine is loaded; rerun the file alone.
+- Check on the box after installing, in this order: the installer builds all endpoints and the REST API still answers;
+  every new page loads without writing; then writes, each compared with the stock page and the configuration history.
+  Factory reset only on a disposable VM with a snapshot. Also: whether the REST API drops `ldap_caref`, and whether
+  deleting one history revision deletes only that one.
