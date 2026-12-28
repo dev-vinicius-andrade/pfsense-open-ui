@@ -509,6 +509,8 @@ const signingRequestFields: Record<string, Field> = {
   dn_ip_sans: list([], { check: (v) => (familyOf(v) ? null : `must be a valid IPv4 address, received \`${v}\``) }),
 };
 /** A real request for `demo.example.com`: nothing here can make one for the names that were sent. */
+/** Not a usable certificate: the demo cannot make one. */
+const SAMPLE_CERTIFICATE = '-----BEGIN CERTIFICATE-----\nZGVtbyBjZXJ0aWZpY2F0ZQ==\n-----END CERTIFICATE-----\n';
 const SAMPLE_REQUEST = `-----BEGIN CERTIFICATE REQUEST-----
 MIHUMH0CAQAwGzEZMBcGA1UEAwwQZGVtby5leGFtcGxlLmNvbTBZMBMGByqGSM49
 AgEGCCqGSM49AwEHA0IABM9CWO+wciwXzl4wrkSCNOocUmiDPdKp+VOppyJbGyN3
@@ -1047,8 +1049,24 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     },
     {
       one: '/system/certificate_authority', many: '/system/certificate_authorities', rows: [],
-      fields: { refid: optional({ readOnly: true }), descr: needed(), crt: needed(), prv: str('', { secret: true }) },
+      fields: {
+        refid: optional({ readOnly: true }), descr: needed({ check: certificateName }), crt: needed(), prv: str('', { secret: true }),
+        caref: optional(), trust: bool(), randomserial: bool(), serial: num(1, { min: 1 }),
+      },
       onCreate: (row, rows) => { row.refid = `ca${rows.length}`; },
+    },
+    {
+      one: '/system/crl', many: '/system/crls', rows: [], methods: { one: ['GET', 'POST', 'PATCH', 'DELETE'], many: ['GET', 'DELETE'] },
+      fields: {
+        refid: optional({ readOnly: true }), descr: needed({ check: certificateName }),
+        caref: needed({ fixed: true, check: reference('/system/certificate_authorities', 'caref', 'Certificate Authority') }),
+        method: needed({ fixed: true, choices: ['existing', 'internal'] }),
+        lifetime: { kind: 'number', init: 730, min: 1, max: 8381, when: (r) => r.method === 'internal' },
+        serial: { kind: 'number', init: 0, when: (r) => r.method === 'internal' },
+        text: needed({ when: (r) => r.method === 'existing' }),
+        cert: { kind: 'object[]', init: [], readOnly: true },
+      },
+      onCreate: (row, rows) => { row.refid = `crl${rows.length}`; },
     },
     {
       one: '/system/package', many: '/system/packages', rows: [], methods: { one: ['GET', 'POST', 'DELETE'], many: ['GET', 'DELETE'] },
@@ -1276,6 +1294,86 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     return { ...row, id: stored.id, refid: stored.refid, csr: stored.csr };
   };
 
+  const byRef = (many: string, refid: unknown, label: string): Row => {
+    const row = rowsOf(many).find((r) => r.refid === refid);
+    if (!row) throw new ApiFailure(400, `Field \`${label}\` could not locate an object with \`refid\` set to \`${String(refid)}\``);
+    return row;
+  };
+  const need = (input: Row, names: string[]) => {
+    const missing = names.find((name) => input[name] === undefined || input[name] === null || input[name] === '');
+    if (missing) throw new ApiFailure(400, `Field \`${missing}\` is required.`);
+  };
+  const append = (many: string, prefix: string, values: Row): Row => {
+    const c = all.find((x) => x.many === many)!;
+    const stored: Row = { ...values, refid: `${prefix}${Date.now().toString(16)}${c.rows.length}` };
+    c.rows.push(stored);
+    reindex(c);
+    return stored;
+  };
+  const generated = () => ({ crt: SAMPLE_CERTIFICATE, prv: 'kept on the firewall' });
+  const keyFields = ['descr', 'keytype', 'digest_alg', 'dn_commonname'];
+
+  /** The endpoints that make, sign or renew something. Nothing here can do real cryptography. */
+  const actions: Record<string, (input: Row) => Row> = {
+    '/system/certificate_authority/generate': (input) => {
+      need(input, input.is_intermediate ? [...keyFields, 'caref'] : keyFields);
+      if (input.is_intermediate) byRef('/system/certificate_authorities', input.caref, 'caref');
+      return append('/system/certificate_authorities', 'ca', {
+        descr: input.descr, caref: input.is_intermediate ? input.caref : null, trust: input.trust === true,
+        randomserial: input.randomserial === true, serial: 1, ...generated(),
+      });
+    },
+    '/system/certificate/generate': (input) => {
+      need(input, [...keyFields, 'caref']);
+      byRef('/system/certificate_authorities', input.caref, 'caref');
+      return append('/system/certificates', 'cert', { descr: input.descr, caref: input.caref, type: input.type ?? 'user', csr: null, ...generated() });
+    },
+    '/system/certificate/signing_request/sign': (input) => {
+      need(input, ['descr', 'caref', 'csr', 'digest_alg']);
+      byRef('/system/certificate_authorities', input.caref, 'caref');
+      return append('/system/certificates', 'cert', {
+        descr: input.descr, caref: input.caref, type: input.type ?? 'user', csr: null, crt: SAMPLE_CERTIFICATE, prv: '',
+      });
+    },
+    '/system/certificate_authority/renew': (input) => {
+      need(input, ['caref']);
+      byRef('/system/certificate_authorities', input.caref, 'caref');
+      return { ...input };
+    },
+    '/system/certificate/renew': (input) => {
+      need(input, ['certref']);
+      byRef('/system/certificates', input.certref, 'certref');
+      return { ...input };
+    },
+    '/system/certificate/pkcs12/export': (input) => {
+      need(input, ['certref']);
+      byRef('/system/certificates', input.certref, 'certref');
+      return { filename: `${String(input.certref)}.p12`, binary_data: 'demo' };
+    },
+  };
+
+  /** Entries live inside their revocation list and are numbered per list. */
+  const revoked = (method: string, input: Row): Row => {
+    const lists = all.find((c) => c.many === '/system/crls')!;
+    const list = find(lists, { id: input.parent_id });
+    if (list.method !== 'internal') throw new ApiFailure(406, "This CRL can't revoke certificates because it's an external CRL.");
+    const entries = (list.cert ?? []) as Row[];
+    let entry: Row;
+    if (method === 'POST') {
+      need(input, ['certref']);
+      const certificate = byRef('/system/certificates', input.certref, 'certref');
+      entry = { certref: certificate.refid, serial: null, reason: input.reason ?? 0, revoke_time: Math.floor(Date.now() / 1000) };
+      list.cert = [...entries, entry];
+    } else {
+      const found = entries.find((e) => String(e.id) === String(input.id));
+      if (!found) throw new ApiFailure(404, `Object with ID \`${String(input.id)}\` does not exist.`);
+      entry = found;
+      list.cert = entries.filter((e) => e !== found);
+    }
+    (list.cert as Row[]).forEach((e, i) => { e.id = i; e.parent_id = list.id; });
+    return entry;
+  };
+
   const matches = (row: Row, filters: Row) =>
     Object.entries(filters).every(([key, value]) => {
       const [name, op] = key.split('__');
@@ -1303,6 +1401,17 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       if (method === 'PATCH') settings.row = buildRow(settings.fields, params, settings.row);
       else if (method !== 'GET') return null;
       return { status: 200, data: { ...settings.row } };
+    }
+
+    if (path === '/system/crl/revoked_certificate') {
+      allow(path, method, ['POST', 'DELETE']);
+      return { status: 200, data: revoked(method, params) };
+    }
+
+    if (actions[path]) {
+      allow(path, method, ['POST']);
+      const made = actions[path](params);
+      return { status: 200, data: Object.fromEntries(Object.entries(made).filter(([name]) => name !== 'prv')) };
     }
 
     if (path === SIGNING_REQUEST) {

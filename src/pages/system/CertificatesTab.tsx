@@ -7,7 +7,6 @@ import {
   Dialog,
   DialogTitle,
   IconButton,
-  Paper,
   Skeleton,
   Stack,
   Table,
@@ -21,6 +20,9 @@ import {
   Alert,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import AutorenewIcon from '@mui/icons-material/Autorenew';
+import DownloadIcon from '@mui/icons-material/Download';
+import KeyIcon from '@mui/icons-material/Key';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DescriptionIcon from '@mui/icons-material/Description';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -36,6 +38,12 @@ import {
   type Certificate,
 } from '@/api/modules/system';
 import { CreateCsrDialog, ViewCsrDialog } from './CsrDialogs';
+import { certificateQueryKeys, fetchAuthorities, fetchRevocationLists, renewCertificate } from '@/api/modules/certificates';
+import { AuthoritiesSection } from './AuthoritiesSection';
+import { RevocationSection } from './RevocationSection';
+import { ExportPkcs12Dialog, NewCertificateDialog, SignRequestDialog } from './IssueDialogs';
+import { RenewDialog, Section, SectionHeader } from './certificateCommon';
+import { fileName, saveFile } from './certificateFiles';
 
 /** A signing request that has no certificate yet. */
 const isUnsigned = (cert: Certificate) => Boolean(cert.csr) && !cert.crt;
@@ -67,6 +75,8 @@ interface CertificatesTabProps {
 
 export function CertificatesTab({ config }: CertificatesTabProps) {
   const showCertificates = (config?.showCertificates as boolean) ?? true;
+  const showAuthorities = (config?.showAuthorities as boolean) ?? true;
+  const showRevocation = (config?.showRevocation as boolean) ?? true;
   const showIssuer = (config?.showIssuer as boolean) ?? true;
   const showExpiration = (config?.showExpiration as boolean) ?? true;
   const queryClient = useQueryClient();
@@ -74,6 +84,14 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
   const [csrDialogOpen, setCsrDialogOpen] = useState(false);
   const [viewedRequest, setViewedRequest] = useState<Certificate | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Certificate | null>(null);
+
+  const [issuing, setIssuing] = useState<'new' | 'sign' | null>(null);
+  const [renewed, setRenewed] = useState<Certificate | null>(null);
+  const [exported, setExported] = useState<Certificate | null>(null);
+
+  const authoritiesQuery = useQuery({ queryKey: certificateQueryKeys.authorities, queryFn: fetchAuthorities });
+  const listsQuery = useQuery({ queryKey: certificateQueryKeys.revocationLists, queryFn: fetchRevocationLists, enabled: showRevocation });
+  const authorities = authoritiesQuery.data ?? [];
 
   const certsQuery = useQuery({
     queryKey: systemQueryKeys.certificates,
@@ -102,7 +120,13 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
 
   return (
     <Box>
-      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2, gap: 1 }}>
+      {showAuthorities && (
+        <AuthoritiesSection authorities={authorities} loading={authoritiesQuery.isLoading} failed={authoritiesQuery.isError} />
+      )}
+
+      {showCertificates && (
+      <Section>
+      <SectionHeader title="Certificates">
         <Button
           variant="outlined"
           startIcon={<UploadFileIcon />}
@@ -110,19 +134,21 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
         >
           Import Certificate
         </Button>
-        <Button
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => setCsrDialogOpen(true)}
-        >
+        <Button variant="outlined" onClick={() => setCsrDialogOpen(true)}>
           Create CSR
         </Button>
-      </Box>
+        <Button variant="outlined" onClick={() => setIssuing('sign')}>
+          Sign Request
+        </Button>
+        <Button variant="contained" startIcon={<AddIcon />} onClick={() => setIssuing('new')}>
+          New Certificate
+        </Button>
+      </SectionHeader>
 
       {certsQuery.isLoading && (
-        <Paper sx={{ p: 2 }}>
+        <Box>
           {[...Array(5)].map((_, i) => <Skeleton key={i} height={48} sx={{ mb: 1 }} />)}
-        </Paper>
+        </Box>
       )}
 
       {certsQuery.isError && (
@@ -132,11 +158,11 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
       )}
 
       {!certsQuery.isLoading && !certsQuery.isError && certificates.length === 0 && (
-        <Paper><EmptyState message="No certificates found." /></Paper>
+        <EmptyState message="No certificates found." />
       )}
 
-      {showCertificates && !certsQuery.isLoading && !certsQuery.isError && certificates.length > 0 && (
-        <TableContainer component={Paper}>
+      {!certsQuery.isLoading && !certsQuery.isError && certificates.length > 0 && (
+        <TableContainer>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -155,7 +181,7 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
                 return (
                   <TableRow key={cert.refid}>
                     <TableCell>{cert.descr || cert.refid}</TableCell>
-                    {showIssuer && <TableCell>{cert.issuer || '-'}</TableCell>}
+                    {showIssuer && <TableCell>{authorities.find((ca) => ca.refid === cert.caref)?.descr ?? cert.issuer ?? '-'}</TableCell>}
                     <TableCell>
                       <Chip label={cert.type} size="small" variant="outlined" />
                     </TableCell>
@@ -172,6 +198,25 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
                           </IconButton>
                         </Tooltip>
                       )}
+                      {!isUnsigned(cert) && (
+                        <>
+                          <Tooltip title="Export Certificate">
+                            <IconButton size="small" aria-label={`Export ${cert.descr}`} onClick={() => saveFile(cert.crt, fileName(cert.descr, 'crt'))}>
+                              <DownloadIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Export with Key (PKCS#12)">
+                            <IconButton size="small" aria-label={`Export ${cert.descr} with key`} onClick={() => setExported(cert)}>
+                              <KeyIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Renew">
+                            <IconButton size="small" aria-label={`Renew ${cert.descr}`} onClick={() => setRenewed(cert)}>
+                              <AutorenewIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </>
+                      )}
                       <Tooltip title="Delete">
                         <IconButton size="small" color="error" onClick={() => setDeleteTarget(cert)}>
                           <DeleteIcon fontSize="small" />
@@ -185,6 +230,24 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
           </Table>
         </TableContainer>
       )}
+
+      </Section>
+      )}
+
+      {showRevocation && (
+        <RevocationSection
+          lists={listsQuery.data ?? []}
+          authorities={authorities}
+          certificates={certificates}
+          loading={listsQuery.isLoading}
+          failed={listsQuery.isError}
+        />
+      )}
+
+      {issuing === 'new' && <NewCertificateDialog authorities={authorities} onClose={() => setIssuing(null)} />}
+      {issuing === 'sign' && <SignRequestDialog authorities={authorities} onClose={() => setIssuing(null)} />}
+      {renewed && <RenewDialog name={renewed.descr} renew={(o) => renewCertificate(renewed.refid, o)} onClose={() => setRenewed(null)} />}
+      {exported && <ExportPkcs12Dialog refid={exported.refid} name={exported.descr} onClose={() => setExported(null)} />}
 
       {csrDialogOpen && <CreateCsrDialog onClose={() => setCsrDialogOpen(false)} />}
       {viewedRequest?.csr && (

@@ -6,7 +6,8 @@ import {
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
 import { createCertificateSigningRequest, systemQueryKeys } from '@/api/modules/system';
-import { CURVES, DIGESTS, EMPTY_CSR, KEY_LENGTHS, checkCsr, toCsrInput } from './csrForm';
+import { EMPTY_CSR, checkCsr, toCsrInput } from './csrForm';
+import { KeyFields, PlaceFields, SubjectField } from './KeyFields';
 import type { CsrForm } from './csrForm';
 
 /** The request itself, to be handed to a certificate authority. */
@@ -74,13 +75,8 @@ export function CreateCsrDialog({ onClose }: { onClose: () => void }) {
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: systemQueryKeys.certificates }),
   });
 
-  const set = <K extends keyof CsrForm>(key: K, value: CsrForm[K]) => setForm((f) => ({ ...f, [key]: value }));
-  const text = (key: 'descr' | 'dn_commonname' | 'dns' | 'ips' | 'dn_country' | 'dn_state' | 'dn_city' | 'dn_organization' | 'dn_organizationalunit', label: string, help?: string) => {
-    const error = submitted ? errors[key] : undefined;
-    return (
-      <TextField label={label} value={form[key]} onChange={(e) => set(key, e.target.value)} error={!!error} helperText={error ?? help} fullWidth />
-    );
-  };
+  const change = (patch: Partial<CsrForm>) => setForm((f) => ({ ...f, ...patch }));
+  const fields = { form, onChange: change, errors: submitted ? errors : {} };
   const create = () => {
     setSubmitted(true);
     if (Object.keys(errors).length === 0) mutation.mutate(toCsrInput(form));
@@ -113,37 +109,16 @@ export function CreateCsrDialog({ onClose }: { onClose: () => void }) {
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
           <MutationErrorAlert error={mutation.error} />
-          {text('descr', 'Name', 'How it is listed on this firewall')}
-          {text('dn_commonname', 'Common Name', 'e.g. firewall.example.com')}
-          {text('dns', 'DNS Names', 'Separate with commas. Repeat the common name here: most clients only check these names')}
-          {text('ips', 'IP Addresses', 'Separate with commas')}
-          <TextField select label="Certificate Type" value={form.type} onChange={(e) => set('type', e.target.value as CsrForm['type'])}>
+          <SubjectField {...fields} name="descr" label="Name" help="How it is listed on this firewall" />
+          <SubjectField {...fields} name="dn_commonname" label="Common Name" help="e.g. firewall.example.com" />
+          <SubjectField {...fields} name="dns" label="DNS Names" help="Separate with commas. Repeat the common name here: most clients only check these names" />
+          <SubjectField {...fields} name="ips" label="IP Addresses" help="Separate with commas" />
+          <TextField select label="Certificate Type" value={form.type} onChange={(e) => change({ type: e.target.value as CsrForm['type'] })}>
             <MenuItem value="server">Server</MenuItem>
             <MenuItem value="user">User</MenuItem>
           </TextField>
-          <Box sx={{ display: 'flex', gap: 2, '& > *': { flex: 1 } }}>
-            <TextField select label="Key Type" value={form.keytype} onChange={(e) => set('keytype', e.target.value as CsrForm['keytype'])}>
-              <MenuItem value="RSA">RSA</MenuItem>
-              <MenuItem value="ECDSA">ECDSA</MenuItem>
-            </TextField>
-            {form.keytype === 'RSA' ? (
-              <TextField select label="Key Length" value={form.keylen} onChange={(e) => set('keylen', Number(e.target.value))}>
-                {KEY_LENGTHS.map((n) => <MenuItem key={n} value={n}>{n}</MenuItem>)}
-              </TextField>
-            ) : (
-              <TextField select label="Curve" value={form.ecname} onChange={(e) => set('ecname', e.target.value)}>
-                {CURVES.map((c) => <MenuItem key={c.value} value={c.value}>{c.label}</MenuItem>)}
-              </TextField>
-            )}
-            <TextField select label="Digest" value={form.digest_alg} onChange={(e) => set('digest_alg', e.target.value)}>
-              {DIGESTS.map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
-            </TextField>
-          </Box>
-          {text('dn_organization', 'Organization')}
-          {text('dn_organizationalunit', 'Organizational Unit')}
-          {text('dn_city', 'City')}
-          {text('dn_state', 'State or Province')}
-          {text('dn_country', 'Country Code', 'Two letters, such as US')}
+          <KeyFields form={form} onChange={change} />
+          <PlaceFields {...fields} />
         </Box>
       </DialogContent>
       <DialogActions>

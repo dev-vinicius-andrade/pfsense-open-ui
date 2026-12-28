@@ -215,7 +215,7 @@ export const SEED_STATES: Row[] = [
 ];
 
 export const SEED_CERTIFICATE_AUTHORITIES: Row[] = [
-  { id: 0, refid: '66f1a2b3c4d5e', descr: 'Demo CA', crt: '' },
+  { id: 0, refid: '66f1a2b3c4d5e', descr: 'Demo CA', caref: null, trust: false, randomserial: true, serial: 3, crt: '-----BEGIN CERTIFICATE-----\nZGVtbyBDQQ==\n-----END CERTIFICATE-----\n' },
 ];
 
 export const SEED_CERTIFICATES: Row[] = [

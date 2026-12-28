@@ -16,7 +16,8 @@ export function CertificatesPanel({ panelId, layout }: CertificatesPanelProps) {
     : {};
 
   const config = {
-    showCAs: (resolved.showCAs as boolean) ?? true,
+    showAuthorities: (resolved.showAuthorities as boolean) ?? true,
+    showRevocation: (resolved.showRevocation as boolean) ?? true,
     showCertificates: (resolved.showCertificates as boolean) ?? true,
     showExpiration: (resolved.showExpiration as boolean) ?? true,
     showIssuer: (resolved.showIssuer as boolean) ?? true,
