@@ -76,7 +76,7 @@ export interface AcbSettings {
   dow: string;
   hint: string;
   numman: string;
-  reverse: boolean;
+  newest_first: boolean;
   has_password: boolean;
 }
 

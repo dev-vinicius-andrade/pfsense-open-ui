@@ -20,7 +20,7 @@ export function createRecovery(fail: Fail) {
   let key = DEMO_KEY;
   let password = false;
   let settings: Input = {
-    enable: false, frequency: 'every', minute: '', hour: '0', day: '*', month: '*', dow: '*', hint: '', numman: '', reverse: false,
+    enable: false, frequency: 'every', minute: '', hour: '0', day: '*', month: '*', dow: '*', hint: '', numman: '', newest_first: false,
   };
   let backups = [
     { revision: '2026-12-27 03:00:00', time: 'Sun, 27 Dec 2026 03:00:00 +0000', reason: 'Scheduled Backup via AutoConfigBackup' },

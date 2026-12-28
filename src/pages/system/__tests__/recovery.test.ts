@@ -9,7 +9,7 @@ async function load() {
 
 const settings = {
   enable: true, frequency: 'every' as const, minute: '', hour: '0', day: '*', month: '*', dow: '*', hint: '',
-  numman: '', reverse: false, encryption_password: 'demo-only-password',
+  numman: '', newest_first: false, encryption_password: 'demo-only-password',
 };
 
 beforeEach(() => vi.unstubAllEnvs());

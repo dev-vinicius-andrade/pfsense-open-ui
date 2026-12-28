@@ -23,7 +23,7 @@ class PfOpenUIAutoConfigBackupSettings extends Model {
     public StringField $dow;
     public StringField $hint;
     public StringField $numman;
-    public BooleanField $reverse;
+    public BooleanField $newest_first;
     public StringField $encryption_password;
     public BooleanField $has_password;
 
@@ -38,7 +38,7 @@ class PfOpenUIAutoConfigBackupSettings extends Model {
         }
         $this->hint = new StringField(default: '', allow_empty: true, maximum_length: 255);
         $this->numman = new StringField(default: '', allow_empty: true, help_text: 'Manual backups kept, 0 to 50.');
-        $this->reverse = new BooleanField(default: false, indicates_true: 'yes', indicates_false: '');
+        $this->newest_first = new BooleanField(default: false, indicates_true: 'yes', indicates_false: '');
         $this->encryption_password = new StringField(
             default: '',
             allow_empty: true,
@@ -64,7 +64,7 @@ class PfOpenUIAutoConfigBackupSettings extends Model {
             'dow' => $text('dow', '*'),
             'hint' => $text('hint', ''),
             'numman' => $text('numman', ''),
-            'reverse' => ($acb['reverse'] ?? '') === 'yes' ? 'yes' : '',
+            'newest_first' => ($acb['reverse'] ?? '') === 'yes' ? 'yes' : '',
             'has_password' => !empty($acb['encryption_password']) ? 'yes' : '',
         ];
     }
@@ -105,7 +105,7 @@ class PfOpenUIAutoConfigBackupSettings extends Model {
             $this->day->value,
             $this->dow->value,
             $numman,
-            $this->reverse->value ? 'yes' : '',
+            $this->newest_first->value ? 'yes' : '',
             $password,
         );
         $this->has_password->value = true;
