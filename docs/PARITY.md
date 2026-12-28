@@ -15,7 +15,7 @@ Can be built now, like the rest of the UI.
 | Diagnostics | Configuration history (view), pf tables, delete one ARP entry |
 | Certificates | Attach a signed certificate to a pending signing request, edit an authority or revocation list |
 | DNS | Resolver access lists, host override aliases (resolver and forwarder) |
-| Services | DHCP relay, DHCP server backend (ISC or Kea), Wake-on-LAN, service watchdog, one NTP time server at a time |
+| Services | DHCP server backend (ISC or Kea), saved Wake-on-LAN devices (the REST API can only send), service watchdog, one NTP time server at a time |
 | Firewall | Traffic shaper queues and limiters |
 | Routing | Default gateway, gateway group priorities |
 | System | Web GUI settings (port, certificate), console, email notifications, high availability sync, authentication servers (LDAP, RADIUS) |
@@ -54,7 +54,7 @@ Not decided.
 
 ## Order
 
-1. Daily tasks in section 1: dynamic list pages for Wake-on-LAN and DHCP relay.
+1. Daily tasks in section 1: done; what is left there is in the table.
 2. Field-by-field comparison of the existing pages.
 3. Decide section 3, then backup and restore first.
 4. Packages.
