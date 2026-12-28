@@ -31,7 +31,7 @@ The UI needs another way to reach these (see below).
 | DHCP | Empty lease times on an extra pool or static mapping (the API stores 7200 / 86400 instead; the UI copies the server's) |
 | Interfaces | Assigning is covered; PPP, QinQ, GIF, wireless |
 | DNS | Resolver advanced settings page (hide identity, prefetch, query logging and so on), custom options |
-| Services | Captive portal and vouchers, dynamic DNS, RFC 2136, check IP, GPS type presets (the commands are typed by hand) |
+| Services | Captive portal and vouchers, GPS type presets (the commands are typed by hand) |
 | VPN | L2TP, IPsec mobile clients, pre-shared keys and advanced settings |
 | Firewall | Traffic shaper wizards |
 | Diagnostics | Limiter info, file editor |
