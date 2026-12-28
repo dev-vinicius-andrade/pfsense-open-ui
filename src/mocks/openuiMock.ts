@@ -1,0 +1,101 @@
+/** Demo mode: the companion endpoints (`/openui/*`) and the VPN and status endpoints that keep no list in restStore. */
+
+type Row = Record<string, unknown>;
+
+const ok = (data: unknown) => ({ status: 'ok', data });
+
+const state: Record<string, Row> = {
+  'ipsec/mobile': {
+    settings: { enable: false, user_source: 'Local Database', group_source: false, auth_groups: '', pool_address: '', pool_netbits: '24' },
+    groups: ['admins'], auth_servers: ['Local Database'], has_phase1: false,
+  },
+  'ipsec/settings': {
+    logging_ike: '2', logging_chd: '2', logging_cfg: '2', uniqueids: '', filtermode: 'enc', autoexcludelanaddress: true,
+    makebeforebreak: false, maxexchange: '', port: '', port_nat_t: '', bypass_rules: '',
+  },
+  'ipsec/keys': { keys: [{ id: 0, ident: 'road@example.com', type: 'PSK', ident_type: 'none', pool_address: '', pool_netbits: '', dns_address: '' }] },
+  l2tp: {
+    settings: { mode: 'off', interface: 'wan', localip: '', remoteip: '', l2tp_subnet: '24', n_l2tp_units: '16', paporchap: 'chap' },
+    has_secret: false, has_radiussecret: false, users: [], interfaces: [{ value: 'wan', label: 'WAN' }, { value: 'lan', label: 'LAN' }],
+  },
+  'status/carp': {
+    vips: [{ interface: 'LAN', vhid: '1', addresses: ['192.168.1.254/24'], description: 'LAN gateway', status: 'MASTER' }],
+    demotion: 0, host_ids: ['8d3e1c2a'], this_host_id: '8d3e1c2a',
+  },
+  'status/ntp': {
+    enabled: true, queries_allowed: true,
+    peers: [{ status: 'Active Peer', server: '200.160.0.8', refid: '.ONBR.', stratum: '1', type: 'u', when: '12', poll: '64', reach: '377', delay: '8.1', offset: '0.4', jitter: '0.2' }],
+  },
+  'status/dns_resolver': {
+    running: true,
+    hosts: [{ server: '1.1.1.1', zone: '.', ttl: '812', ping: '9', var: '3', rtt: '21', rto: '50', timeout_a: '0', timeout_aaaa: '0', timeout_other: '0' }],
+  },
+  'status/filter_reload': { status: 'Done' },
+};
+
+const rest: Record<string, Row> = {
+  '/vpn/wireguard/settings': { enable: true, keep_conf: true, resolve_interval_track: false, resolve_interval: 300, interface_group: 'all', hide_secrets: false, hide_peers: false },
+  '/status/carp': { enable: true, maintenance_mode: false },
+  '/status/logs/settings': { format: 'rfc3164', reverseorder: false, nentries: 500, logfilesize: 512000, rotatecount: 5, logcompressiontype: 'bzip2', filterdescriptions: 1, enableremotelogging: false },
+};
+
+let csos: Row[] = [{ id: 0, common_name: 'alice', description: 'Fixed address', server_list: ['ovpns1'], tunnel_network: '10.8.0.50/24', disable: false, block: false }];
+
+const lists: Record<string, Row[]> = {
+  '/status/openvpn/servers': [{
+    id: 0, name: 'Road warrior UDP4:1194', mode: 'server_tls_user',
+    conns: [{ common_name: 'alice', user_name: 'alice', remote_host: '203.0.113.7:51000', virtual_addr: '10.8.0.50', virtual_addr6: '', bytes_recv: 52000, bytes_sent: 910000, connect_time: '2026-12-28 09:00:00', cipher: 'AES-256-GCM' }],
+    routes: [{ common_name: 'alice', remote_host: '203.0.113.7:51000', virtual_addr: '10.8.0.50', last_time: '2026-12-28 09:10:00' }],
+  }],
+  '/status/openvpn/clients': [],
+  '/status/wireguard/peers': [{ tunnel_device: 'tun_wg0', descr: 'Laptop', public_key: 'bW9jay1wdWJsaWMta2V5LW5vdC1yZWFsLWF0LWFsbD0=', endpoint: '203.0.113.9:51820', allowed_ips: ['10.9.0.2/32'], latest_handshake: 1798459200, transfer_rx: 10240, transfer_tx: 20480 }],
+};
+
+function writeOpenUi(path: string, input: Row) {
+  const current = state[path];
+  const { action, id, previous_ident: _a, previous_name: _b, psk: _c, password: _d, secret, radiussecret, clear_secret, ...fields } = input;
+  if (path === 'ipsec/mobile') current.settings = fields;
+  else if (path === 'ipsec/settings') state[path] = fields;
+  else if (path === 'status/filter_reload') current.status = 'Done';
+  else if (path === 'status/carp') current.demotion = 0;
+  else if (path === 'ipsec/keys' || action === 'user_save' || action === 'user_delete') {
+    const key = path === 'l2tp' ? 'users' : 'keys';
+    const rows = [...(current[key] as Row[])];
+    const at = typeof id === 'number' ? id : rows.length;
+    if (action === 'delete' || action === 'user_delete') rows.splice(at, 1);
+    else rows[at] = fields;
+    current[key] = rows.map((row, index) => ({ ...row, id: index }));
+  } else if (path === 'l2tp') {
+    current.settings = fields;
+    current.has_secret = !clear_secret && (current.has_secret || !!secret);
+    current.has_radiussecret = current.has_radiussecret || !!radiussecret;
+  }
+}
+
+/** Returns null when the request is not one of these. */
+export function handleOpenUiMock(method: string, path: string, body: unknown): { status: 'ok'; data: unknown } | null {
+  const input = (body ?? {}) as Row;
+  if (path.startsWith('/openui/')) {
+    const name = path.slice('/openui/'.length);
+    if (!state[name]) return null;
+    if (method === 'PATCH') writeOpenUi(name, JSON.parse(String(input.input)) as Row);
+    return ok({ data: JSON.stringify(state[name]) }) as { status: 'ok'; data: unknown };
+  }
+  const result = (data: unknown) => ({ status: 'ok' as const, data: structuredClone(data) });
+  if (rest[path]) {
+    if (method === 'PATCH') Object.assign(rest[path], input);
+    return result(rest[path]);
+  }
+  if (lists[path] && method === 'GET') return result(lists[path]);
+  if (path === '/vpn/openvpn/csos') return result(csos);
+  if (path === '/vpn/openvpn/cso') {
+    if (method === 'POST') csos.push({ ...input, id: csos.length });
+    if (method === 'PATCH') Object.assign(csos[Number(input.id)] ?? {}, input);
+    if (method === 'DELETE') csos = csos.filter((c) => c.id !== Number(input.id)).map((c, id) => ({ ...c, id }));
+    return result(null);
+  }
+  if (path === '/vpn/openvpn/client_export' && method === 'POST') {
+    return result({ binary_data: '# Demo mode: a sample file, not a working configuration.\nclient\ndev tun\n' });
+  }
+  return null;
+}

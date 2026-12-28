@@ -138,7 +138,7 @@ PHP
 RESTAPI_DIR="/usr/local/pkg/RESTAPI"
 
 remove_companion() {
-    rm -f "$RESTAPI_DIR"/Models/PfOpenUI*.inc "$RESTAPI_DIR"/Endpoints/PfOpenUI*.inc
+    rm -f "$RESTAPI_DIR"/Models/PfOpenUI*.inc "$RESTAPI_DIR"/Models/PfOpenUI*.php "$RESTAPI_DIR"/Endpoints/PfOpenUI*.inc
     rm -rf "$WEBROOT/api/v2/openui"
 }
 
@@ -147,11 +147,12 @@ install_companion() { # install_companion <dir>
     # there would break the whole API, so every file is checked before any is copied.
     [ -d "$1" ] || return 0
     [ -d "$RESTAPI_DIR" ] || return 0
-    for f in "$1"/Models/*.inc "$1"/Endpoints/*.inc; do
+    for f in "$1"/Models/*.inc "$1"/Models/*.php "$1"/Endpoints/*.inc; do
         /usr/local/bin/php -l "$f" >/dev/null 2>&1 || { warn "$(basename "$f") does not load on this PHP; backup and restore are not available"; return 0; }
     done
     remove_companion
-    cp "$1"/Models/*.inc "$RESTAPI_DIR/Models/"
+    # The package takes every Models/*.inc for a model class named like the file, so shared code is *.php.
+    cp "$1"/Models/*.inc "$1"/Models/*.php "$RESTAPI_DIR/Models/"
     cp "$1"/Endpoints/*.inc "$RESTAPI_DIR/Endpoints/"
     php_file=$(mktemp /tmp/pfoui-api.XXXXXX)
     cat > "$php_file" <<'PHP'

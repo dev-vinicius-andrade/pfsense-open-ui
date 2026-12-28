@@ -138,7 +138,7 @@ describe('custom page routes', () => {
     const tab = await screen.findByRole('tab', { name: 'Tunnels' });
     expect(tab.getAttribute('aria-selected')).toBe('true');
     const names = screen.getAllByRole('tab').map((t) => t.textContent);
-    expect(names).toEqual(['WireGuard', 'OpenVPN', 'IPsec', 'Tunnels']);
+    expect(names).toEqual(['WireGuard', 'OpenVPN', 'IPsec', 'L2TP', 'Tunnels']);
     expect(probe().dataset.pageId).toBe('custom:tunnels');
     expect(crumbs()).toEqual(['Home', 'VPN', 'Tunnels']);
   });

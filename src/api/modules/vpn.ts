@@ -1038,6 +1038,25 @@ export async function applyIpsecChanges(): Promise<ApiResponse<null>> {
 
 // --- IPsec SA Status API ---
 
+/**
+ * The API lists IKE SAs named `con<ikeid>`, each with its child SAs; the tabs and badges want one row per phase.
+ * Rows that already have an `ikeid` are passed through.
+ */
+export function normalizeIpsecSas(raw: Raw[]): IpsecSaStatus[] {
+  return raw.flatMap((sa): IpsecSaStatus[] => {
+    if (typeof sa.ikeid === 'number') return [sa as unknown as IpsecSaStatus];
+    const ikeid = Number(/^con(\d+)/.exec(String(sa.con_id ?? ''))?.[1]);
+    if (!ikeid) return [];
+    const state = String(sa.state ?? '').toUpperCase();
+    const phase1: IpsecSaStatus = { ikeid, phase: 1, status: state === 'ESTABLISHED' ? 'established' : state === 'CONNECTING' ? 'connecting' : 'disconnected' };
+    const children = (Array.isArray(sa.child_sas) ? (sa.child_sas as Raw[]) : [])
+      .filter((child) => String(child.state).toUpperCase() === 'INSTALLED')
+      .map((): IpsecSaStatus => ({ ikeid, phase: 2, status: 'established' }));
+    return [phase1, ...children];
+  });
+}
+
 export async function fetchIpsecSaStatus(): Promise<ApiResponse<IpsecSaStatus[]>> {
-  return get<ApiResponse<IpsecSaStatus[]>>('/status/ipsec/sas');
+  const response = await get<ApiResponse<Raw[]>>('/status/ipsec/sas');
+  return { ...response, data: normalizeIpsecSas(response.data ?? []) };
 }

@@ -18,7 +18,8 @@ export function OpenVpnPanel({ panelId, layout }: OpenVpnPanelProps) {
   const config = {
     showServers: (resolved.showServers as boolean) ?? true,
     showClients: (resolved.showClients as boolean) ?? true,
-    showCSC: (resolved.showCSC as boolean) ?? false,
+    showCSC: (resolved.showCSC as boolean) ?? true,
+    showExport: (resolved.showExport as boolean) ?? true,
     showWizard: (resolved.showWizard as boolean) ?? true,
     compactMode: (resolved.compactMode as boolean) ?? false,
   };

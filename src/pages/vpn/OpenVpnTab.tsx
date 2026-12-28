@@ -46,6 +46,10 @@ import {
   updateOpenVpnServer,
 } from '@/api/modules/vpn';
 
+import { Expandable } from '@/components/shared/Expandable';
+import { CscSection } from './extras/CscSection';
+import { ClientExportSection } from './extras/ClientExportSection';
+
 interface OpenVpnTabProps {
   config?: Record<string, unknown>;
 }
@@ -54,7 +58,8 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
   const queryClient = useQueryClient();
   const showServers = (config?.showServers as boolean) ?? true;
   const showClients = (config?.showClients as boolean) ?? true;
-  const showCSC = (config?.showCSC as boolean) ?? false;
+  const showCSC = (config?.showCSC as boolean) ?? true;
+  const showExport = (config?.showExport as boolean) ?? true;
   const compactMode = (config?.compactMode as boolean) ?? false;
   const denseCellSx = compactMode ? { '& .MuiTableCell-root': { py: 0.5 } } : undefined;
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -331,11 +336,16 @@ export function OpenVpnTab({ config }: OpenVpnTabProps) {
 
       {showCSC && (
         <>
-          <Typography variant="h6" sx={{ mb: 2 }}>Client Specific Overrides</Typography>
-          <Paper sx={{ mb: 3 }}>
-            <EmptyState message="No client-specific overrides configured." />
-          </Paper>
+          <Expandable title="Client Specific Overrides">
+            <CscSection dense={compactMode} />
+          </Expandable>
         </>
+      )}
+
+      {showExport && (
+        <Expandable title="Client Export">
+          <ClientExportSection />
+        </Expandable>
       )}
 
       {/* Dialogs */}

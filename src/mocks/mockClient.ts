@@ -18,6 +18,7 @@ import {
   MOCK_SCHEDULES,
 } from './mockData';
 import { createRestStore } from './restStore';
+import { handleOpenUiMock } from './openuiMock';
 import { systemSettingsMock } from './systemSettingsMock';
 import { REST_SEED, SEED_ALIASES, SEED_DHCP_LEASES, SEED_GATEWAY_STATUS, SEED_INTERFACE_STATUS } from './restSeed';
 
@@ -144,7 +145,6 @@ const ROUTES: Record<string, () => MockResponse> = {
       },
     ]),
   'GET /api/v2/vpn/wireguard/settings': () => ok({}),
-  'GET /api/v2/status/openvpn/servers': () => ok([]),
   'GET /api/v2/status/wireguard/tunnels': () => ok([]),
   'GET /api/v2/status/ipsec/sas': () => ok([]),
   // System
@@ -185,6 +185,8 @@ export async function mockFetch(method: string, url: string, body?: unknown): Pr
     if (stored.status >= 400) throw new DemoApiError(stored.status, stored.body.message ?? '');
     return stored.body;
   }
+  const extra = handleOpenUiMock(method.toUpperCase(), normalizedUrl.replace('/api/v2', ''), params);
+  if (extra) return extra;
   const mutation = MUTATIONS[key];
   if (mutation) return mutation(body as Body);
   const handler = ROUTES[key] || LOG_ROUTES[key];

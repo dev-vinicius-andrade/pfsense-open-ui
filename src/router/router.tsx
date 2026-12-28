@@ -5,6 +5,7 @@ import { ProtectedRoute } from '@/auth/ProtectedRoute';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { MonitoringPage } from '@/pages/monitoring/MonitoringPage';
+import { StatusPage } from '@/pages/status/StatusPage';
 import { SystemPage } from '@/pages/system/SystemPage';
 import { vpnRoute } from '@/pages/vpn/vpnRoutes';
 import { ServicesPage } from '@/pages/services/ServicesPage';
@@ -186,6 +187,11 @@ const routes: RouteObject[] = [
               path: 'system/*',
               element: <SystemPage />,
               handle: { breadcrumb: 'System' },
+            },
+            {
+              path: 'monitoring/status',
+              element: <StatusPage />,
+              handle: { breadcrumb: 'Status' },
             },
             {
               path: 'monitoring/*',
