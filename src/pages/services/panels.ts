@@ -36,6 +36,24 @@ const Dhcp6RelayPanel = lazy(() =>
 const RouterAdvertisementPanel = lazy(() =>
   import('./panels/RouterAdvertisementPanel').then((m) => ({ default: m.RouterAdvertisementPanel })),
 );
+const SnmpPanel = lazy(() =>
+  import('./panels/SnmpPanel').then((m) => ({ default: m.SnmpPanel })),
+);
+const UpnpPanel = lazy(() =>
+  import('./panels/UpnpPanel').then((m) => ({ default: m.UpnpPanel })),
+);
+const IgmpProxyPanel = lazy(() =>
+  import('./panels/IgmpProxyPanel').then((m) => ({ default: m.IgmpProxyPanel })),
+);
+const NtpAclPanel = lazy(() =>
+  import('./panels/NtpAclPanel').then((m) => ({ default: m.NtpAclPanel })),
+);
+const NtpClocksPanel = lazy(() =>
+  import('./panels/NtpClocksPanel').then((m) => ({ default: m.NtpClocksPanel })),
+);
+const PppoeServerPanel = lazy(() =>
+  import('./panels/PppoeServerPanel').then((m) => ({ default: m.PppoeServerPanel })),
+);
 
 // Canvas-based default layout (pixels).
 // All panels stacked vertically, full width.
@@ -184,6 +202,72 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     title: 'Router Advertisement',
     description: 'IPv6 router advertisements per interface',
     component: RouterAdvertisementPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'snmp',
+    title: 'SNMP',
+    description: 'SNMP daemon, community and traps',
+    component: SnmpPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'upnp',
+    title: 'UPnP IGD & PCP',
+    description: 'Automatic port mapping for local devices',
+    component: UpnpPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'igmp-proxy',
+    title: 'IGMP Proxy',
+    description: 'Multicast forwarding between interfaces',
+    component: IgmpProxyPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'ntp-acls',
+    title: 'NTP ACLs',
+    description: 'Which networks may use the time server, and how',
+    component: NtpAclPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'ntp-clocks',
+    title: 'NTP GPS & PPS',
+    description: 'Serial GPS and pulse-per-second reference clocks',
+    component: NtpClocksPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'pppoe-server',
+    title: 'PPPoE Server',
+    description: 'PPPoE servers, users and RADIUS',
+    component: PppoeServerPanel,
     defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
     category: 'services',
     minWidth: 300,

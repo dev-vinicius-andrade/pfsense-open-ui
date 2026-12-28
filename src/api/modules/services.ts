@@ -178,23 +178,12 @@ export type DnsDomainOverrideInput = Omit<DnsDomainOverride, 'id'>;
 
 // --- NTP Types ---
 
-export interface NtpTimeServer {
-  id: number;
-  server: string;
-  prefer: boolean;
-  min_poll: number;
-  max_poll: number;
-  ispool: boolean;
-}
-
 export interface NtpSettings {
   enable: boolean;
-  orphan_mode: boolean;
   orphan_stratum: number;
   stats_graph: boolean;
   log_peer: boolean;
   log_sys: boolean;
-  kiss_of_death: boolean;
   leap_second: boolean;
   interfaces: string[];
 }
@@ -290,7 +279,6 @@ export const servicesQueryKeys = {
   dnsForwarderSettings: ['services', 'dnsForwarderSettings'] as const,
   dnsForwarderHostOverrides: ['services', 'dnsForwarderHostOverrides'] as const,
   ntpSettings: ['services', 'ntpSettings'] as const,
-  ntpTimeServers: ['services', 'ntpTimeServers'] as const,
   sshSettings: ['services', 'sshSettings'] as const,
   cronJobs: ['services', 'cronJobs'] as const,
 };
@@ -710,16 +698,12 @@ export async function applyDnsResolverChanges(): Promise<ApiResponse<null>> {
 
 /** Real NTP settings: `orphan`, `logpeer`, `logsys`, `statsgraph`, `leapsec`, `interface`. */
 export function normalizeNtpSettings(raw: Record<string, unknown>): NtpSettings {
-  if ('orphan_mode' in raw) return raw as unknown as NtpSettings;
-  const orphan = Number(raw.orphan ?? 0);
   return {
     enable: Boolean(raw.enable),
-    orphan_mode: orphan > 0,
-    orphan_stratum: orphan,
+    orphan_stratum: Number(raw.orphan ?? raw.orphan_stratum ?? 0),
     stats_graph: Boolean(raw.statsgraph),
     log_peer: Boolean(raw.logpeer),
     log_sys: Boolean(raw.logsys),
-    kiss_of_death: false,
     leap_second: Boolean(raw.leapsec),
     interfaces: strs(raw.interface),
   };
@@ -744,10 +728,6 @@ export async function updateNtpSettings(
   settings: Partial<NtpSettings>,
 ): Promise<ApiResponse<NtpSettings>> {
   return patch<ApiResponse<NtpSettings>>('/services/ntp/settings', toWireNtpSettings(settings));
-}
-
-export async function fetchNtpTimeServers(): Promise<ApiResponse<NtpTimeServer[]>> {
-  return get<ApiResponse<NtpTimeServer[]>>('/services/ntp/time_servers');
 }
 
 // --- SSH API Functions ---

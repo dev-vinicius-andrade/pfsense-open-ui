@@ -12,12 +12,10 @@ const cronJobs: Record<number, any> = {};
 // Mutable settings stores
 let ntpSettings = {
   enable: true,
-  orphan_mode: false,
-  orphan_stratum: 10,
+  orphan: 12,
   stats_graph: false,
   log_peer: false,
   log_sys: false,
-  kiss_of_death: false,
   leap_second: false,
   interfaces: ['lan'],
 };

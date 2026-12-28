@@ -1262,9 +1262,101 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
 interface Singleton {
   fields: Record<string, Field>;
   row: Row;
+  /** What a GET answers, when that is not the stored row (write-only values). */
+  read?: (row: Row) => Row;
+  /** The row a PATCH stores, when it keeps something that was not sent. */
+  write?: (next: Row, current: Row) => Row;
 }
 
+/** A settings object whose fields take any value of the type of their start value. */
+const settingsOf = (row: Row, more: Pick<Singleton, 'read' | 'write'> = {}, objects: string[] = []): Singleton => ({
+  fields: Object.fromEntries(Object.entries(row).map(([name, value]): [string, Field] => [name, {
+    kind: objects.includes(name) ? 'object[]' : Array.isArray(value) ? 'string[]' : (typeof value as Kind),
+    empty: true,
+  }])),
+  row,
+  ...more,
+});
+
+const without = (row: Row, names: string[]): Row => Object.fromEntries(Object.entries(row).filter(([name]) => !names.includes(name)));
+
+/** An empty write-only value keeps the stored one, and `has_<name>` says whether there is one. */
+const keepSecrets = (names: string[]): Pick<Singleton, 'read' | 'write'> => ({
+  read: (row) => without(row, names),
+  write: (next, current) => {
+    for (const name of names) {
+      if (next[name] === '') next[name] = current[name];
+      next[`has_${name}`] = next[name] !== '';
+    }
+    return next;
+  },
+});
+
+const PPPOE_SECRETS = ['radius_secret', 'radius2_secret'];
+
+/** Services > PPPoE Server: new entries get an id, stored secrets stay, and none of them is ever answered. */
+const pppoeServers: Pick<Singleton, 'read' | 'write'> = {
+  read: (row) => ({
+    servers: (row.servers as Row[]).map((server) => ({
+      ...without(server, PPPOE_SECRETS),
+      users: (server.users as Row[]).map((user) => without(user, ['password'])),
+    })),
+  }),
+  write: (next, current) => {
+    const stored = current.servers as Row[];
+    let last = Math.max(0, ...stored.map((s) => Number(s.pppoeid)));
+    const servers = (next.servers as Row[]).map((server) => {
+      const before = stored.find((s) => s.pppoeid === server.pppoeid);
+      const result: Row = { ...server, pppoeid: server.pppoeid || ++last };
+      for (const name of PPPOE_SECRETS) {
+        result[name] = server[name] || before?.[name] || '';
+        result[`has_${name}`] = result[name] !== '';
+      }
+      result.users = (server.users as Row[]).map((user) => {
+        const password = user.password || (before?.users as Row[] | undefined)?.find((u) => u.username === user.username)?.password;
+        if (!password) throw new ApiFailure(400, 'Every new user needs a password.');
+        return { ...user, password };
+      });
+      return result;
+    });
+    return { servers };
+  },
+};
+
+/** The companion endpoints of the services the REST API lacks (`companion/`), with a new firewall's values. */
+const companionServices = (): Record<string, Singleton> => ({
+  '/openui/services/snmp': settingsOf({
+    enable: false, pollport: '161', syslocation: '', syscontact: '', rocommunity: 'public', has_rocommunity: true,
+    trapenable: false, trapserver: '', trapserverport: '162', trapstring: '', has_trapstring: false,
+    mibii: true, netgraph: true, pf: true, hostres: true, bridge: true, ucd: true, regex: true,
+    ipprotocol: 'inet', bindip: [], bind_choices: [{ value: 'lan', label: 'LAN' }, { value: 'wan', label: 'WAN' }, { value: 'lo0', label: 'Localhost' }],
+  }, keepSecrets(['rocommunity', 'trapstring']), ['bind_choices']),
+  '/openui/services/upnp': settingsOf({
+    enable: false, enable_upnp: false, enable_natpmp: false, enable_stun: false, logpackets: false, sysuptime: false,
+    permdefault: false, ext_iface: 'wan', stun_host: '', stun_port: '', overridewanip: '', download: '', upload: '',
+    upnpqueue: '', presentationurl: '', modelnumber: '', iface_array: ['lan'], rules: [],
+  }),
+  '/openui/services/igmpproxy': settingsOf({ enable: false, verbose: false, entries: [] }, {}, ['entries']),
+  '/openui/services/ntp/time_servers': settingsOf(
+    { servers: [{ server: '2.pfsense.pool.ntp.org', type: 'pool', prefer: false, noselect: false }] }, {}, ['servers'],
+  ),
+  '/openui/services/ntp/acls': settingsOf(
+    { kod: true, nomodify: true, noquery: false, noserve: false, nopeer: true, notrap: true, networks: [] }, {}, ['networks'],
+  ),
+  '/openui/services/ntp/gps': settingsOf({
+    type: 'Default', prefer: true, port: '', speed: '', nmea: '0', fudge1: '', fudge2: '', stratum: '', refid: '',
+    gpsminpoll: '', gpsmaxpoll: '', initcmd: '', noselect: false, flag1: false, flag2: false, flag3: false, flag4: false,
+    subsec: false, extstatus: false, processpgrmf: false, autobaudinit: false, autocorrect_initcmd: false, ports: ['cuau0'],
+  }),
+  '/openui/services/ntp/pps': settingsOf({
+    port: '', fudge1: '', stratum: '', refid: '', ppsminpoll: '', ppsmaxpoll: '', noselect: false, flag2: false,
+    flag3: false, flag4: false, ports: ['cuau0'],
+  }),
+  '/openui/services/pppoe': settingsOf({ servers: [] }, pppoeServers, ['servers']),
+});
+
 const singletons = (): Record<string, Singleton> => ({
+  ...companionServices(),
   '/firewall/nat/outbound/mode': {
     fields: { mode: needed({ choices: ['automatic', 'hybrid', 'advanced', 'disabled'] }) },
     row: { mode: 'automatic' },
@@ -1778,9 +1870,11 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
 
     const settings = single[path];
     if (settings) {
-      if (method === 'PATCH') settings.row = buildRow(settings.fields, params, settings.row);
-      else if (method !== 'GET') return null;
-      return { status: 200, data: { ...settings.row } };
+      if (method === 'PATCH') {
+        const next = buildRow(settings.fields, params, settings.row);
+        settings.row = settings.write ? settings.write(next, settings.row) : next;
+      } else if (method !== 'GET') return null;
+      return { status: 200, data: settings.read ? settings.read(settings.row) : { ...settings.row } };
     }
 
     if (path === '/system/crl/revoked_certificate') {
