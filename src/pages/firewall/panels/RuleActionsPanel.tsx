@@ -16,7 +16,7 @@ interface RuleActionsPanelProps {
 
 export function RuleActionsPanel({ panelId, layout }: RuleActionsPanelProps) {
  const queryClient = useQueryClient();
- const { hasPendingChanges, setHasPendingChanges, handleCreate } = useFirewallRuleContext();
+ const { hasPendingChanges, setHasPendingChanges, handleCreate, handleCreateTop } = useFirewallRuleContext();
 
  const definition = FIREWALL_PANELS.find((p) => p.id === panelId);
  const resolved = definition && layout
@@ -27,6 +27,7 @@ export function RuleActionsPanel({ panelId, layout }: RuleActionsPanelProps) {
  showSearch: (resolved.showSearch as boolean) ?? true,
  showRefresh: (resolved.showRefresh as boolean) ?? true,
  showApplyButton: (resolved.showApplyButton as boolean) ?? true,
+ showAddTop: (resolved.showAddTop as boolean) ?? true,
  };
 
  const { isLoading } = useQuery({
@@ -72,6 +73,11 @@ export function RuleActionsPanel({ panelId, layout }: RuleActionsPanelProps) {
  <Button size="small" startIcon={<RefreshIcon />} onClick={handleRefresh} disabled={isLoading}>
  Refresh
  </Button>
+ )}
+ {config.showAddTop && (
+   <Button size="small" onClick={handleCreateTop}>
+     Add to top
+   </Button>
  )}
  <Button size="small" variant="contained" startIcon={<AddIcon />} onClick={handleCreate} color="primary">
  Add Rule

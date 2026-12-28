@@ -12,6 +12,12 @@ export interface FirewallRuleContextValue {
   setDeleteTarget: (rule: FirewallRule | null) => void;
   handleCreate: () => void;
   handleEdit: (rule: FirewallRule) => void;
+  /** The rule the new one is copied from; it goes right after it. */
+  copySource: FirewallRule | null;
+  /** The new rule goes to the top of the list instead of the end. */
+  addAtTop: boolean;
+  handleCreateTop: () => void;
+  handleCopy: (rule: FirewallRule) => void;
 }
 
 export const FirewallRuleContext = createContext<FirewallRuleContextValue | null>(null);

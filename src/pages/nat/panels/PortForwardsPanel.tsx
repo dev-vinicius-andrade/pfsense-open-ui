@@ -44,6 +44,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import { getErrorMessage } from '@/utils/errorMessage';
+import { firewallQueryKeys } from '@/api/modules/firewall';
 import {
   fetchPortForwards,
   deletePortForward,
@@ -209,6 +210,7 @@ export function PortForwardsPanel({ panelId, layout }: PortForwardsPanelProps) {
     mutationFn: (id: number) => deletePortForward(id),
     onSuccess: async () => {
       setHasPendingChanges(true);
+      void queryClient.invalidateQueries({ queryKey: firewallQueryKeys.rules });
       // Ids are positions: keep the list out of reach until it is reloaded.
       await queryClient.invalidateQueries({ queryKey: QUERY_KEY });
       setPfDeleteTarget(null);

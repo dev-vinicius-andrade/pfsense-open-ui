@@ -41,7 +41,9 @@ The UI needs another way to reach these (see below).
 | System | Advanced (admin access, networking, miscellaneous), update settings, patches, setup wizard |
 | Status | Traffic shaper queues, monitoring (RRD) history, NTP, DNS resolver, filter reload |
 
-Also to check field by field: firewall rule options and ordering, user privileges, general setup, interface settings.
+Also to check field by field: user privileges, general setup, interface settings. Firewall rules still lack: separators,
+multi-select, state and byte counters, the automatic rules, and the options the REST API does not have (tagged match, state
+limits and timeout, source OS, IP options, reply-to, pfsync and XMLRPC sync, VLAN priority).
 
 ## 3. How to reach section 2
 

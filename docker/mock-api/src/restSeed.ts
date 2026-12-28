@@ -8,7 +8,9 @@ type Row = Record<string, unknown>;
 const rule = (over: Row): Row => ({
   type: 'pass', interface: ['lan'], ipprotocol: 'inet', protocol: 'tcp', icmptype: null, source: 'any', source_port: null,
   destination: 'any', destination_port: null, descr: '', disabled: false, log: false, sched: null, gateway: null,
-  floating: false, quick: null, direction: null, associated_rule_id: null, ...over,
+  floating: false, quick: null, direction: null, associated_rule_id: null, statetype: 'keep state', tcp_flags_any: false,
+  tcp_flags_out_of: null, tcp_flags_set: null, tag: '', dscp: null, dnpipe: null, pdnpipe: null, defaultqueue: null,
+  ackqueue: null, ...over,
 });
 
 export const SEED_FIREWALL_RULES: Row[] = [
