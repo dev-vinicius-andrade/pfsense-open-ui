@@ -157,18 +157,6 @@ export interface ScheduleInput {
   timerange: ScheduleTimeRangeInput[];
 }
 
-export interface FirewallAdvancedSettings {
-  disable_filter: boolean;
-  allow_private_networks: boolean;
-  bogon_networks: boolean;
-  rfc_1918: boolean;
-  max_states: number;
-  max_src_nodes: number;
-  max_src_conn: number;
-  max_src_conn_rate_count: number;
-  max_src_conn_rate_seconds: number;
-}
-
 // --- Query Keys ---
 
 export const firewallQueryKeys = {
@@ -176,7 +164,6 @@ export const firewallQueryKeys = {
   rule: (id: number) => ['firewall', 'rule', id] as const,
   aliases: ['firewall', 'aliases'] as const,
   schedules: ['firewall', 'schedules'] as const,
-  advancedSettings: ['firewall', 'advancedSettings'] as const,
 };
 
 // --- API Functions ---
@@ -491,16 +478,4 @@ export async function deleteScheduleTimeRange(scheduleId: number, id: number): P
 
 export async function applyFirewallChanges(): Promise<ApiResponse<null>> {
   return post<ApiResponse<null>>('/firewall/apply');
-}
-
-export async function fetchFirewallAdvancedSettings(): Promise<
-  ApiResponse<FirewallAdvancedSettings>
-> {
-  return get<ApiResponse<FirewallAdvancedSettings>>('/firewall/advanced_settings');
-}
-
-export async function updateFirewallAdvancedSettings(
-  settings: Partial<FirewallAdvancedSettings>,
-): Promise<ApiResponse<FirewallAdvancedSettings>> {
-  return patch<ApiResponse<FirewallAdvancedSettings>>('/firewall/advanced_settings', settings);
 }
