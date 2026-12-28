@@ -60,7 +60,7 @@ export function wireGuardBadge(
 ): string | undefined {
   if (!tunnels?.length || !statuses) return undefined;
   const up = tunnels.filter(
-    (t) => t.enabled && statuses.some((s) => s.id === t.id && s.status === 'up'),
+    (t) => t.enabled && statuses.some((s) => s.name === t.ifname && s.status === 'up'),
   ).length;
   return `${up}/${tunnels.length} tunnels up`;
 }
@@ -71,10 +71,13 @@ export function openVpnBadge(
   statuses: OpenVpnServerStatus[] | undefined,
 ): string | undefined {
   if (!servers?.length || !statuses) return undefined;
-  const running = servers.filter(
+  // Peer-to-peer servers have no server status, so an enabled one that is missing is left out, not counted as down.
+  const known = servers.filter((s) => !s.enabled || statuses.some((st) => st.vpnid === s.vpnid));
+  if (!known.length) return undefined;
+  const running = known.filter(
     (s) => s.enabled && statuses.some((st) => st.vpnid === s.vpnid && st.status === 'up'),
   ).length;
-  return `${running}/${servers.length} servers running`;
+  return `${running}/${known.length} servers running`;
 }
 
 export function ipsecBadge(
