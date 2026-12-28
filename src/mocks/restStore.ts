@@ -1028,6 +1028,11 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       fields: { host: str(), domain: needed(), ip: { kind: 'string[]', required: true }, descr: str(), aliases: { kind: 'object[]', init: null, nullable: true } },
     },
     {
+      one: '/services/dns_resolver/domain_override', many: '/services/dns_resolver/domain_overrides', rows: [],
+      applyPath: '/services/dns_resolver/apply',
+      fields: { domain: needed(), ip: needed(), descr: str(), forward_tls_upstream: bool(), tls_hostname: str() },
+    },
+    {
       one: '/services/dns_forwarder/host_override', many: '/services/dns_forwarder/host_overrides', rows: [],
       applyPath: '/services/dns_forwarder/apply',
       fields: { host: str(), domain: needed(), ip: needed(), descr: str(), aliases: { kind: 'object[]', init: null, nullable: true } },

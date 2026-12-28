@@ -163,3 +163,21 @@ describe('kill state', () => {
     await expect(monitoring.killFirewallState(state)).rejects.toThrow(/IPv6/);
   });
 });
+
+describe('DNS domain overrides', () => {
+  const rows_ = '/services/dns_resolver/domain_overrides';
+
+  it('creates, edits and deletes an override', async () => {
+    const { services, rows } = await load();
+    const input = { domain: 'corp.test', ip_address: '10.0.0.53', description: '', forward_tls_upstream: false, tls_hostname: '' };
+    await services.saveDnsDomainOverride(input);
+    expect(rows(rows_)).toMatchObject([{ domain: 'corp.test', ip: '10.0.0.53' }]);
+
+    const [created] = (await services.fetchDnsDomainOverrides()).data;
+    await services.saveDnsDomainOverride({ ...created, forward_tls_upstream: true, tls_hostname: 'dns.corp.test' }, created);
+    expect(rows(rows_)).toMatchObject([{ ip: '10.0.0.53', forward_tls_upstream: true, tls_hostname: 'dns.corp.test' }]);
+
+    await services.deleteDnsDomainOverride((await services.fetchDnsDomainOverrides()).data[0]);
+    expect(rows(rows_)).toEqual([]);
+  });
+});

@@ -172,8 +172,11 @@ export interface DnsDomainOverride {
   domain: string;
   ip_address: string;
   description?: string;
-  forwarder_type: 'forward' | 'stub';
+  forward_tls_upstream: boolean;
+  tls_hostname: string;
 }
+
+export type DnsDomainOverrideInput = Omit<DnsDomainOverride, 'id'>;
 
 // --- NTP Types ---
 
@@ -646,6 +649,46 @@ export async function updateDnsHostOverride(
     ...changedFields(toWireDnsHostOverride(override, otherIps), toWireDnsHostOverride(input, otherIps)),
   });
 }
+
+/** API: `ip` and `descr`. */
+export function normalizeDnsDomainOverride(raw: Record<string, unknown>): DnsDomainOverride {
+  return {
+    id: Number(raw.id),
+    domain: str(raw.domain),
+    ip_address: str(raw.ip),
+    description: str(raw.descr),
+    forward_tls_upstream: Boolean(raw.forward_tls_upstream),
+    tls_hostname: str(raw.tls_hostname),
+  };
+}
+
+export const toWireDnsDomainOverride = (input: DnsDomainOverrideInput): Record<string, unknown> => ({
+  domain: input.domain,
+  ip: input.ip_address,
+  descr: input.description ?? '',
+  forward_tls_upstream: input.forward_tls_upstream,
+  tls_hostname: input.tls_hostname,
+});
+
+const DOMAIN_OVERRIDE = '/services/dns_resolver/domain_override';
+
+export async function fetchDnsDomainOverrides(): Promise<ApiResponse<DnsDomainOverride[]>> {
+  const response = await get<ApiResponse<Record<string, unknown>[]>>(`${DOMAIN_OVERRIDE}s`);
+  return { ...response, data: (response.data ?? []).map(normalizeDnsDomainOverride) };
+}
+
+/** Creates an override, or with `current` changes only what differs. */
+export function saveDnsDomainOverride(input: DnsDomainOverrideInput, current?: DnsDomainOverride) {
+  return current
+    ? patch<ApiResponse<DnsDomainOverride>>(DOMAIN_OVERRIDE, {
+        id: current.id,
+        ...changedFields(toWireDnsDomainOverride(current), toWireDnsDomainOverride(input)),
+      })
+    : post<ApiResponse<DnsDomainOverride>>(DOMAIN_OVERRIDE, toWireDnsDomainOverride(input));
+}
+
+export const deleteDnsDomainOverride = (override: DnsDomainOverride) =>
+  del<ApiResponse<null>>(DOMAIN_OVERRIDE, { params: { id: override.id } });
 
 export async function deleteDnsHostOverride(id: number): Promise<ApiResponse<null>> {
   return del<ApiResponse<null>>('/services/dns_resolver/host_override', { params: { id } });

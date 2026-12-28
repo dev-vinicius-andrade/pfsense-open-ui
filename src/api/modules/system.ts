@@ -505,6 +505,10 @@ export async function fetchArpTable(): Promise<ApiResponse<ArpEntry[]>> {
 }
 
 
+export async function rebootSystem(): Promise<ApiResponse<{ message: string }>> {
+  return post<ApiResponse<{ message: string }>>('/diagnostics/reboot');
+}
+
 export async function haltSystem(): Promise<ApiResponse<{ message: string }>> {
   return post<ApiResponse<{ message: string }>>('/diagnostics/halt_system');
 }

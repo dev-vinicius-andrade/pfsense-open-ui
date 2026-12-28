@@ -18,6 +18,7 @@ import {
   Alert,
 } from '@mui/material';
 import PowerSettingsNewIcon from '@mui/icons-material/PowerSettingsNew';
+import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { DangerousActionConfirm } from '@/components/shared/DangerousActionConfirm';
 import { EmptyState } from '@/components/shared/EmptyState';
 import {
@@ -25,6 +26,7 @@ import {
   fetchArpTable,
   fetchHostname,
   haltSystem,
+  rebootSystem,
   systemQueryKeys,
 } from '@/api/modules/system';
 
@@ -42,6 +44,7 @@ export function DiagnosticsTab({ config }: DiagnosticsTabProps) {
   const [pingHost, setPingHost] = useState('');
   const [pingOutput, setPingOutput] = useState<string | null>(null);
   const [shutdownOpen, setShutdownOpen] = useState(false);
+  const [rebootOpen, setRebootOpen] = useState(false);
 
   const hostnameQuery = useQuery({
     queryKey: systemQueryKeys.hostname,
@@ -68,6 +71,11 @@ export function DiagnosticsTab({ config }: DiagnosticsTabProps) {
     onSuccess: () => {
       setShutdownOpen(false);
     },
+  });
+
+  const rebootMutation = useMutation({
+    mutationFn: rebootSystem,
+    onSettled: () => setRebootOpen(false),
   });
 
   const confirmationWord = hostnameQuery.data?.data?.hostname ?? 'pfsense';
@@ -198,7 +206,20 @@ export function DiagnosticsTab({ config }: DiagnosticsTabProps) {
           These actions will disrupt all network traffic and services. Use with extreme caution.
         </Typography>
         <Divider sx={{ mb: 2 }} />
+        {rebootMutation.isSuccess && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            The firewall is rebooting. It is usually back in a few minutes; reload this page then.
+          </Alert>
+        )}
         <Stack direction="row" spacing={2}>
+          <Button
+            variant="outlined"
+            color="error"
+            startIcon={<RestartAltIcon />}
+            onClick={() => setRebootOpen(true)}
+          >
+            Reboot System
+          </Button>
           <Button
             variant="contained"
             color="error"
@@ -211,6 +232,16 @@ export function DiagnosticsTab({ config }: DiagnosticsTabProps) {
       </Paper>
 
       {/* Double Confirmation Dialogs */}
+      <DangerousActionConfirm
+        open={rebootOpen}
+        title="Reboot System"
+        message="This will restart the pfSense appliance. All traffic through it stops until it has started again."
+        confirmationWord={confirmationWord}
+        confirmLabel="Reboot"
+        onConfirm={() => rebootMutation.mutate()}
+        onCancel={() => setRebootOpen(false)}
+        isPending={rebootMutation.isPending}
+      />
       <DangerousActionConfirm
         open={shutdownOpen}
         title="Shutdown System"
