@@ -98,6 +98,7 @@ do_uninstall() {
         case "$answer" in y|Y|yes) ;; *) die "aborted" ;; esac
     fi
     rm -rf "$TARGET"
+    remove_companion
     info "removed $TARGET. The REST API settings were left as they are."
 }
 
@@ -134,6 +135,39 @@ PHP
     rm -f "$php_file"
 }
 
+RESTAPI_DIR="/usr/local/pkg/RESTAPI"
+
+remove_companion() {
+    rm -f "$RESTAPI_DIR"/Models/PfOpenUI*.inc "$RESTAPI_DIR"/Endpoints/PfOpenUI*.inc
+    rm -rf "$WEBROOT/api/v2/openui"
+}
+
+install_companion() { # install_companion <dir>
+    # Endpoints of our own inside the REST API package, so they share its sign-in and privileges. A broken file
+    # there would break the whole API, so every file is checked before any is copied.
+    [ -d "$1" ] || return 0
+    [ -d "$RESTAPI_DIR" ] || return 0
+    for f in "$1"/Models/*.inc "$1"/Endpoints/*.inc; do
+        /usr/local/bin/php -l "$f" >/dev/null 2>&1 || { warn "$(basename "$f") does not load on this PHP; backup and restore are not available"; return 0; }
+    done
+    remove_companion
+    cp "$1"/Models/*.inc "$RESTAPI_DIR/Models/"
+    cp "$1"/Endpoints/*.inc "$RESTAPI_DIR/Endpoints/"
+    php_file=$(mktemp /tmp/pfoui-api.XXXXXX)
+    cat > "$php_file" <<'PHP'
+<?php
+require_once 'RESTAPI/autoloader.inc';
+foreach (glob('/usr/local/pkg/RESTAPI/Endpoints/PfOpenUI*.inc') as $file) {
+    require_once $file;
+    $class = '\\RESTAPI\\Endpoints\\' . basename($file, '.inc');
+    if (!(new $class())->build_endpoint_url()) { echo "could not build $class\n"; exit(1); }
+}
+PHP
+    if out=$(/usr/local/bin/php "$php_file" 2>&1); then info "REST API: backup and restore endpoints installed"
+    else remove_companion; warn "could not add the backup and restore endpoints ($out)"; fi
+    rm -f "$php_file"
+}
+
 do_install() {
     work=$(mktemp -d /tmp/pfoui.XXXXXX)
     trap 'rm -rf "$work"' EXIT INT TERM
@@ -166,6 +200,7 @@ do_install() {
     [ -f "$work/stage/index.html" ] || die "tarball has no index.html at its top level"
     [ -f "$work/stage/VERSION" ] || echo "${VERSION}" > "$work/stage/VERSION"
     touch "$work/stage/.pfsense-open-ui"
+    [ -d "$work/stage/companion" ] && mv "$work/stage/companion" "$work/companion"
 
     # Keep a customised config.toml across upgrades (it is the admin-owned base config).
     if [ -f "$TARGET/config.toml" ] && [ -f "$TARGET/.pfsense-open-ui" ]; then
@@ -193,6 +228,7 @@ do_install() {
     rm -rf "$old"
 
     [ "$ENABLE_JWT" -eq 1 ] && enable_jwt
+    install_companion "$work/companion"
 
     info "installed version $(installed_version) in $TARGET (was: $previous)"
     say ""

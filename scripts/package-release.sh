@@ -11,6 +11,8 @@ version="${1:-$(git describe --tags --always 2>/dev/null || echo dev)}"
 VITE_BASE_PATH=./ VITE_ROUTER=hash npm run build
 
 echo "$version" > dist/VERSION
+# REST API endpoints of our own; install.sh moves them out of the web folder.
+cp -R companion dist/companion
 rm -rf release && mkdir release
 tar -czf release/pfsense-open-ui.tar.gz -C dist .
 cp install.sh release/install.sh
