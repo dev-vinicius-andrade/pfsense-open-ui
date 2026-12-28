@@ -71,7 +71,9 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [
+      { key: 'showAuthorities', label: 'Show Certificate Authorities', type: 'boolean', defaultValue: true, section: 'Tabs' },
       { key: 'showCertificates', label: 'Show Certificates', type: 'boolean', defaultValue: true, section: 'Tabs' },
+      { key: 'showRevocation', label: 'Show Revocation Lists', type: 'boolean', defaultValue: true, section: 'Tabs' },
       { key: 'showExpiration', label: 'Show Expiration Column', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showIssuer', label: 'Show Issuer Column', type: 'boolean', defaultValue: true, section: 'Columns' },
     ],

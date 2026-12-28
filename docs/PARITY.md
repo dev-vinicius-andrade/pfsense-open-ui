@@ -13,7 +13,7 @@ Can be built now, like the rest of the UI.
 | Area | Missing |
 |------|---------|
 | Diagnostics | Configuration history (view), pf tables, delete one ARP entry |
-| Certificates | Certificate authorities (create, renew, delete), generate and renew certificates, sign requests, PKCS#12 export, revocation lists |
+| Certificates | Attach a signed certificate to a pending signing request, edit an authority or revocation list, show expiry dates from the certificate itself |
 | DNS | Resolver access lists, host override aliases (resolver and forwarder) |
 | Services | DHCP relay, DHCP server backend (ISC or Kea), Wake-on-LAN, service watchdog, one NTP time server at a time |
 | Firewall | Traffic shaper queues and limiters |
@@ -54,7 +54,7 @@ Not decided.
 
 ## Order
 
-1. Daily tasks in section 1: certificates, dynamic list pages for Wake-on-LAN and DHCP relay.
+1. Daily tasks in section 1: dynamic list pages for Wake-on-LAN and DHCP relay.
 2. Field-by-field comparison of the existing pages.
 3. Decide section 3, then backup and restore first.
 4. Packages.
