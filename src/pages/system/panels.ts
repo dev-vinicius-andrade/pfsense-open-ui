@@ -12,6 +12,15 @@ const UsersPanel = lazy(() =>
 const BackupPanel = lazy(() =>
   import('./panels/BackupPanel').then((m) => ({ default: m.BackupPanel })),
 );
+const ConfigHistoryPanel = lazy(() =>
+  import('./panels/ConfigHistoryPanel').then((m) => ({ default: m.ConfigHistoryPanel })),
+);
+const AutoConfigBackupPanel = lazy(() =>
+  import('./panels/AutoConfigBackupPanel').then((m) => ({ default: m.AutoConfigBackupPanel })),
+);
+const FactoryResetPanel = lazy(() =>
+  import('./panels/FactoryResetPanel').then((m) => ({ default: m.FactoryResetPanel })),
+);
 const CertificatesPanel = lazy(() =>
   import('./panels/CertificatesPanel').then((m) => ({ default: m.CertificatesPanel })),
 );
@@ -69,6 +78,48 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     title: 'Backup & Restore',
     description: 'Download and restore the configuration',
     component: BackupPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
+    category: 'settings',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'config-history',
+    title: 'Configuration History',
+    description: 'Compare, revert and delete configuration revisions',
+    component: ConfigHistoryPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
+    category: 'settings',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showVersion', label: 'Show Version Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showSize', label: 'Show Size Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showCount', label: 'Show Backup Count Setting', type: 'boolean', defaultValue: true, section: 'Display' },
+    ],
+  },
+  {
+    id: 'auto-config-backup',
+    title: 'Auto Config Backup',
+    description: 'Encrypted backups on Netgate servers',
+    component: AutoConfigBackupPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
+    category: 'settings',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showSettings', label: 'Show Settings', type: 'boolean', defaultValue: true, section: 'Sections' },
+      { key: 'showBackupNow', label: 'Show Backup Now', type: 'boolean', defaultValue: true, section: 'Sections' },
+      { key: 'showDeviceKey', label: 'Show Device Key', type: 'boolean', defaultValue: true, section: 'Sections' },
+      { key: 'showBackups', label: 'Show Backup List', type: 'boolean', defaultValue: true, section: 'Sections' },
+    ],
+  },
+  {
+    id: 'factory-reset',
+    title: 'Factory Defaults',
+    description: 'Erase the configuration and reboot',
+    component: FactoryResetPanel,
     defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
     category: 'settings',
     minWidth: 300,
