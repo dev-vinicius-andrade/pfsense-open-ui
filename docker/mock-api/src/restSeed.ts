@@ -241,7 +241,19 @@ export const SEED_PACKAGES: Row[] = [
   { name: 'pfSense-pkg-RESTAPI', shortname: 'RESTAPI', descr: 'pfSense REST API package', installed_version: '2.11.1', latest_version: null, update_available: false },
 ];
 
+export const SEED_USERS: Row[] = [
+  { name: 'admin', descr: 'System Administrator', scope: 'system', password: 'kept on the firewall', priv: [], disabled: false, expires: '' },
+  { name: 'readonly', descr: 'Read-only operator', scope: 'user', password: 'kept on the firewall', priv: [], disabled: false, expires: '' },
+];
+export const SEED_USER_GROUPS: Row[] = [
+  { name: 'admins', description: 'System Administrators', member: ['admin'], priv: ['page-all'], scope: 'system' },
+  { name: 'all', description: 'All Users', member: ['admin', 'readonly'], priv: [], scope: 'system' },
+  { name: 'viewers', description: 'Read-only', member: ['readonly'], priv: ['page-dashboard-all'], scope: 'local' },
+];
+
 export const REST_SEED: Record<string, Row[]> = {
+  '/users': SEED_USERS,
+  '/user/groups': SEED_USER_GROUPS,
   '/firewall/rules': SEED_FIREWALL_RULES,
   '/firewall/nat/port_forwards': SEED_PORT_FORWARDS,
   '/firewall/nat/outbound/mappings': SEED_OUTBOUND_MAPPINGS,

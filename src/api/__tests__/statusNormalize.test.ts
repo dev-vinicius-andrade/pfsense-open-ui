@@ -81,6 +81,6 @@ describe('normalizeUser', () => {
   it('maps the real API user and never leaves arrays undefined', () => {
     expect(
       normalizeUser({ id: 0, name: 'admin', uid: 0, scope: 'system', priv: ['user-shell-access'], disabled: false, descr: 'System Administrator' }),
-    ).toMatchObject({ username: 'admin', full_name: 'System Administrator', privileges: ['user-shell-access'], groups: [] });
+    ).toMatchObject({ username: 'admin', full_name: 'System Administrator', privileges: ['user-shell-access'], scope: 'system' });
   });
 });

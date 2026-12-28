@@ -41,16 +41,16 @@ describe('name-keyed objects are addressed by id on the real API', () => {
     expect(del).toHaveBeenCalledWith('/user', { params: { id: 1 } });
     await updateUser('bob', { full_name: 'Bob', privileges: ['x'] });
     expect(patch).toHaveBeenCalledWith('/user', expect.objectContaining({ id: 1, descr: 'Bob', priv: ['x'] }));
-    await createUser({ username: 'amy', full_name: 'Amy', scope: 'local' });
+    await createUser({ username: 'amy', full_name: 'Amy', scope: 'user' });
     const sent = post.mock.calls[0][1] as Record<string, unknown>;
     expect(sent).toMatchObject({ name: 'amy', descr: 'Amy' });
     expect(sent.scope).toBeUndefined();
   });
 
-  it('falls back to the name-keyed request when the list has no ids (mock API)', async () => {
-    get.mockResolvedValue({ data: [{ username: 'bob' }] });
-    await deleteUser('bob');
-    expect(del).toHaveBeenCalledWith('/user', { params: { username: 'bob' } });
+  it('sends nothing for a user that is gone', async () => {
+    get.mockResolvedValue({ data: [] });
+    await expect(deleteUser('bob')).rejects.toThrow('no longer exists');
+    expect(del).not.toHaveBeenCalled();
   });
 
   it('groups and tunables', async () => {

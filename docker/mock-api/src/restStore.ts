@@ -1112,6 +1112,26 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       fields: { host: str(), domain: needed(), ip: needed(), descr: str(), aliases: { kind: 'object[]', init: null, nullable: true } },
     },
     {
+      one: '/user', many: '/users', rows: [],
+      fields: {
+        name: needed({ fixed: true }), password: needed({ secret: true }), descr: str(), priv: list(), disabled: bool(),
+        scope: str('user', { readOnly: true }), expires: str(),
+      },
+      // Like the API: a group member cannot be deleted while a group still lists it.
+      inUse: (row, rowsOf) =>
+        rowsOf('/user/groups').some((g) => g.name !== 'all' && (g.member as string[]).includes(String(row.name)))
+          ? 'Object cannot be deleted because it is referenced by another existing object.'
+          : null,
+    },
+    {
+      one: '/user/group', many: '/user/groups', rows: [], sortBy: 'name',
+      fields: { name: needed({ fixed: true }), description: str(), member: list(), priv: list(), scope: str('local') },
+      validate: (row, _current, rowsOf) => {
+        const unknown = (row.member as string[]).find((m) => !rowsOf('/users').some((u) => u.name === m));
+        return unknown ? `Field \`member\` could not locate a user named \`${unknown}\`.` : null;
+      },
+    },
+    {
       one: '/system/certificate', many: '/system/certificates', rows: [],
       fields: {
         refid: optional({ readOnly: true }), descr: needed({ check: certificateName }), type: str('server'), caref: optional(),
@@ -1207,10 +1227,31 @@ const singletons = (): Record<string, Singleton> => ({
       forwarding: bool(),
       regdhcp: bool(),
       regdhcpstatic: bool(),
+      regovpnclients: bool(),
+      enablessl: bool(),
+      sslcertref: str('', { empty: true }),
+      tlsport: str('853', { empty: true }),
+      system_domain_local_zone_type: str('transparent'),
     },
     row: {
       enable: true, port: '53', active_interface: ['all'], outgoing_interface: ['all'], strictout: false, dnssec: true,
-      forwarding: false, regdhcp: false, regdhcpstatic: false,
+      forwarding: false, regdhcp: false, regdhcpstatic: false, regovpnclients: false, enablessl: false, sslcertref: '',
+      tlsport: '853', system_domain_local_zone_type: 'transparent',
+    },
+  },
+  // Ours (companion/): Services > DNS Forwarder.
+  '/openui/dns_forwarder': {
+    fields: {
+      enable: bool(), regdhcp: bool(), regdhcpstatic: bool(), dhcpfirst: bool(), no_system_dns: bool(),
+      strict_order: bool(), domain_needed: bool(), no_private_reverse: bool(), strictbind: bool(),
+      port: str('', { empty: true }), interface: list(), custom_options: str('', { empty: true }),
+      dhcp_registration: { kind: 'boolean', init: true, readOnly: true },
+      available_interfaces: { kind: 'string[]', init: [], readOnly: true },
+    },
+    row: {
+      enable: false, regdhcp: false, regdhcpstatic: false, dhcpfirst: false, no_system_dns: false, strict_order: false,
+      domain_needed: false, no_private_reverse: false, strictbind: false, port: '', interface: [], custom_options: '',
+      dhcp_registration: true, available_interfaces: ['wan|WAN', 'lan|LAN', 'lo0|Localhost'],
     },
   },
   '/system/dns': {

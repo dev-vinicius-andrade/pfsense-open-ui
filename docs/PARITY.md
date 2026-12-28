@@ -19,7 +19,7 @@ Can be built now, like the rest of the UI.
 | Firewall | Traffic shaper queues and limiters |
 | Routing | Default gateway, gateway group priorities |
 | System | Web GUI settings (port, certificate), console, email notifications, high availability sync, authentication servers (LDAP, RADIUS) |
-| Users | API keys |
+| Users | API keys, expiration date, user certificates, authorized SSH keys, IPsec pre-shared key |
 | VPN | OpenVPN client-specific overrides and client export, WireGuard service settings, IPsec child SA status |
 | Status | CARP, OpenVPN connections and routes, WireGuard peers, log settings |
 | Packages | ACME, BIND, FreeRADIUS, HAProxy |
@@ -33,6 +33,7 @@ The UI needs another way to reach these (see below).
 | Backup and recovery | Auto config backup, factory defaults (backup and restore go through our own endpoints, `companion/`) |
 | DHCP | Empty lease times on an extra pool or static mapping (the API stores 7200 / 86400 instead; the UI copies the server's) |
 | Interfaces | Assigning is covered; PPP, QinQ, GIF, wireless |
+| DNS | Resolver advanced settings page (hide identity, prefetch, query logging and so on), custom options |
 | Services | Captive portal and vouchers, dynamic DNS, RFC 2136, check IP, SNMP, UPnP, IGMP proxy, PPPoE server, NTP ACLs, GPS and PPS |
 | VPN | L2TP, IPsec mobile clients, pre-shared keys and advanced settings |
 | Firewall | NPt, alias import |
@@ -40,7 +41,7 @@ The UI needs another way to reach these (see below).
 | System | Advanced (admin access, networking, miscellaneous), update settings, patches, setup wizard |
 | Status | Traffic shaper queues, monitoring (RRD) history, NTP, DNS resolver, filter reload |
 
-Also to check field by field: user privileges, general setup, interface settings. Firewall rules still lack: separators,
+Also to check field by field: general setup, interface settings. Firewall rules still lack: separators,
 multi-select, state and byte counters, the automatic rules, and the options the REST API does not have (tagged match, state
 limits and timeout, source OS, IP options, reply-to, pfsync and XMLRPC sync, VLAN priority).
 

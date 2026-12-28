@@ -27,8 +27,10 @@ import SaveIcon from '@mui/icons-material/Save';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import { DnsDomainOverrides } from './DnsDomainOverrides';
+import { DnsResolverOptions } from './DnsResolverOptions';
 import {
   fetchDnsResolverSettings,
   updateDnsResolverSettings,
@@ -306,44 +308,8 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
             onChange={(e) => handleSettingChange('port', Number(e.target.value))}
             sx={{ maxWidth: 200 }}
           />
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effectiveSettings?.enable_dnssec ?? false}
-                  onChange={(e) => handleSettingChange('enable_dnssec', e.target.checked)}
-                />
-              }
-              label="DNSSEC"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effectiveSettings?.hide_identity ?? false}
-                  onChange={(e) => handleSettingChange('hide_identity', e.target.checked)}
-                />
-              }
-              label="Hide Identity"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effectiveSettings?.prefetch ?? false}
-                  onChange={(e) => handleSettingChange('prefetch', e.target.checked)}
-                />
-              }
-              label="Prefetch"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effectiveSettings?.log_queries ?? false}
-                  onChange={(e) => handleSettingChange('log_queries', e.target.checked)}
-                />
-              }
-              label="Log Queries"
-            />
-          </Box>
+          <DnsResolverOptions settings={effectiveSettings} onChange={handleSettingChange} />
+          <MutationErrorAlert error={saveSettingsMutation.error} />
           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
             <Button
               variant="contained"

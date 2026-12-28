@@ -27,7 +27,7 @@ app.use('/api/v2', restRoutes); // everything the shared store keeps
 app.use('/api/v2/status', statusRoutes);
 app.use('/api/v2/system', systemRoutes);
 app.use('/api/v2/diagnostics', systemRoutes);
-app.use('/api/v2', systemRoutes); // for /users, /user, /user/groups, /user/group
+app.use('/api/v2', systemRoutes);
 // These declare their full path below /api/v2
 app.use('/api/v2', firewallRoutes, interfacesRoutes, vpnRoutes, servicesRoutes, monitoringRoutes);
 

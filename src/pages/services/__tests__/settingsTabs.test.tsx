@@ -82,7 +82,8 @@ describe('services settings forms', () => {
   it('asks for no host overrides when their table is hidden', async () => {
     renderTab(<DnsResolverTab config={{ showHostOverrides: false, showDomainOverrides: false }} />);
     expect(await screen.findByText('DNS Resolver Settings')).toBeTruthy();
-    expect(requested()).toEqual(['/services/dns_resolver/settings']);
+    expect(requested()).toContain('/services/dns_resolver/settings');
+    expect(requested()).not.toContain('/services/dns_resolver/host_overrides');
   });
 
   it('shows a 4xx at once instead of asking again', async () => {

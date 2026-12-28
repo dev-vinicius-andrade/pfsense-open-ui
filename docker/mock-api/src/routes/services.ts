@@ -10,15 +10,6 @@ let nextCronJobId = 1;
 const cronJobs: Record<number, any> = {};
 
 // Mutable settings stores
-let dnsForwarderSettings = {
-  enable: false,
-  port: 53,
-  network_interfaces: ['lan'],
-  enable_dnssec: false,
-  log_queries: false,
-  strict_binding: false,
-};
-
 let ntpSettings = {
   enable: true,
   orphan_mode: false,
@@ -41,19 +32,6 @@ let ntpTimeServers = [
 
 router.get('/services/dhcp_server/address_pools', (_req: Request, res: Response) => {
   res.json({ status: 'ok', data: [] });
-});
-
-// ============================================================
-// DNS Forwarder Settings
-// ============================================================
-
-router.get('/services/dns_forwarder/settings', (_req: Request, res: Response) => {
-  res.json({ status: 'ok', data: { ...dnsForwarderSettings } });
-});
-
-router.patch('/services/dns_forwarder/settings', (req: Request, res: Response) => {
-  Object.assign(dnsForwarderSettings, req.body);
-  res.json({ status: 'ok', data: { ...dnsForwarderSettings } });
 });
 
 // ============================================================
