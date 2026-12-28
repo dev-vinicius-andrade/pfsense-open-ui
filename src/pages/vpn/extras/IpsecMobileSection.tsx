@@ -1,11 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert } from '@mui/material';
+import { Alert, Typography } from '@mui/material';
 import { readOpenUi, writeOpenUi, type FormValues, type IpsecMobile } from '@/api/modules/openui';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import { QueryBoundary } from '@/components/shared/QueryBoundary';
 import { SettingsForm } from '@/components/shared/SettingsForm';
 import type { Field } from '@/components/shared/SpecForm';
 import { useIpsecPending } from './useIpsecPending';
+import { IpsecMobileTunnelSection } from './IpsecMobileTunnelSection';
 
 const KEY = ['vpn', 'ipsec', 'mobile'];
 const LISTS = ['user_source', 'auth_groups'];
@@ -57,13 +58,15 @@ export function IpsecMobileSection() {
           };
           return (
             <>
-              {!data.has_phase1 && <Alert severity="info" sx={{ mb: 1 }}>There is no phase 1 for mobile clients yet. Create one in the pfSense web interface.</Alert>}
+              {!data.has_phase1 && <Alert severity="info" sx={{ mb: 1 }}>There is no phase 1 for mobile clients yet. Create one under Mobile tunnel below.</Alert>}
               <SettingsForm
                 fields={fields(data)}
                 initial={initial}
                 save={save}
                 onSaved={() => { markPending(); void queryClient.invalidateQueries({ queryKey: KEY }); }}
               />
+              <Typography variant="subtitle1" sx={{ mb: 1 }}>Mobile tunnel</Typography>
+              <IpsecMobileTunnelSection onSaved={() => { markPending(); void queryClient.invalidateQueries({ queryKey: ['vpn', 'ipsec'] }); }} />
             </>
           );
         }}

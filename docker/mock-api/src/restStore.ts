@@ -44,6 +44,8 @@ interface Field {
   when?: (row: Row) => boolean;
   /** Never returned by the API. */
   secret?: boolean;
+  /** Kept only once it was sent; absent otherwise. */
+  loose?: boolean;
   /** Set by the API; a sent value is ignored. */
   readOnly?: boolean;
   /** Cannot change after creation. */
@@ -665,6 +667,36 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     digest: needed(),
     remote_network: list(),
   };
+  // Settings the store only has to keep.
+  const loose = (fields: Record<string, Field>): Record<string, Field> =>
+    Object.fromEntries(Object.entries(fields).map(([name, field]) => [name, { ...field, loose: true }]));
+  const openVpnTuning: Record<string, Field> = {
+      tunnel_networkv6: str(), passtos: bool(), remote_cert_tls: bool(true), remote_networkv6: list(),
+      custom_options: list(), tlsauth_keydir: str('default'), topology: str('subnet'), allow_compression: str('no'),
+      ping_method: str('keepalive'), ping_action: str('ping_restart'), create_gw: str('both'),
+      inactive_seconds: num(300), keepalive_interval: num(10), ping_seconds: num(10), keepalive_timeout: num(60),
+      ping_action_seconds: num(60), verbosity_level: num(1), sndrcvbuf: num(null),
+  };
+  const openVpnServerTuning: Record<string, Field> = {
+      gwredir: bool(), gwredir6: bool(), serverbridge_dhcp: bool(), serverbridge_routegateway: bool(),
+      client2client: bool(), duplicate_cn: bool(), dynamic_ip: bool(), ping_push: bool(), ping_action_push: bool(),
+      strictusercn: bool(), username_as_common_name: bool(), push_blockoutsidedns: bool(),
+      push_register_dns: bool(), netbios_enable: bool(), local_network: list(), local_networkv6: list(),
+      authmode: list(), serverbridge_interface: str(), serverbridge_dhcp_start: str(), serverbridge_dhcp_end: str(),
+      dns_domain: str(), dns_server1: str(), dns_server2: str(), dns_server3: str(), dns_server4: str(),
+      ntp_server1: str(), ntp_server2: str(), netbios_scope: str(), wins_server1: str(), wins_server2: str(),
+      connlimit: num(null), netbios_ntype: num(0), cert_depth: num(1, { nullable: true }),
+  };
+  const openVpnClientTuning: Record<string, Field> = {
+      auth_retry_none: bool(), route_no_pull: bool(), route_no_exec: bool(), dns_add: bool(), udp_fast_io: bool(),
+      exit_notify: str('none'), use_shaper: num(null),
+  };
+  const phase1Tuning: Record<string, Field> = {
+      startaction: str(), closeaction: str(), myid_data: optional(), peerid_data: optional(),
+      ikeport: optional({ check: plainPort }), mobike: bool(), gw_duplicates: bool(), splitconn: bool(),
+      prfselect_enable: bool(), rekey_time: num(25920), reauth_time: num(0), rand_time: num(2880),
+      dpd_delay: num(10, { nullable: true }), dpd_maxfail: num(5, { nullable: true }),
+  };
   const nextVpnId = (row: Row, rows: Row[]) => {
     row.vpnid = Math.max(0, ...rows.map((r) => Number(r.vpnid ?? 0))) + 1;
   };
@@ -840,6 +872,8 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     {
       one: '/vpn/openvpn/server', many: '/vpn/openvpn/servers', rows: [], onCreate: nextVpnId,
       fields: {
+        ...loose(openVpnTuning),
+        ...loose(openVpnServerTuning),
         ...openVpnCommon,
         use_tls: bool(),
         tls: { kind: 'string', init: 'generated-key', when: (r) => r.use_tls === true, secret: true },
@@ -857,6 +891,8 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     {
       one: '/vpn/openvpn/client', many: '/vpn/openvpn/clients', rows: [], onCreate: nextVpnId,
       fields: {
+        ...loose(openVpnTuning),
+        ...loose(openVpnClientTuning),
         ...openVpnCommon,
         interface: needed({ when: (r) => r.protocol !== 'UDP' && r.protocol !== 'TCP', check: originInterface }),
         caref: needed({ check: reference('/system/certificate_authorities', 'caref', 'Certificate Authority') }),
@@ -882,6 +918,7 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     {
       one: '/vpn/ipsec/phase1', many: '/vpn/ipsec/phase1s', rows: [], applyPath: '/vpn/ipsec/apply',
       fields: {
+        ...loose(phase1Tuning),
         ikeid: num(null, { readOnly: true }),
         descr: str(),
         disabled: bool(),
@@ -1463,6 +1500,7 @@ function buildRow(fields: Record<string, Field>, input: Row, current: Row | null
   const row: Row = {};
   for (const [name, field] of Object.entries(fields)) {
     const sent = !field.readOnly && input[name] !== undefined;
+    if (field.loose && !sent && current?.[name] === undefined) continue;
     const value = sent ? input[name] : current && !field.unreadable ? current[name] : field.init;
     if (sent) {
       if (current && field.fixed && JSON.stringify(value) !== JSON.stringify(current[name])) {

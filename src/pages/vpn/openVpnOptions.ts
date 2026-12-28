@@ -12,14 +12,6 @@ export const PROTOCOL_OPTIONS = [
   { value: 'tcp', label: 'TCP on IPv4 and IPv6, all interfaces' },
 ];
 
-export const CIPHER_OPTIONS = [
-  { value: 'AES-256-GCM', label: 'AES-256-GCM' },
-  { value: 'AES-128-GCM', label: 'AES-128-GCM' },
-  { value: 'AES-256-CBC', label: 'AES-256-CBC' },
-  { value: 'AES-128-CBC', label: 'AES-128-CBC' },
-  { value: 'CHACHA20-POLY1305', label: 'ChaCha20-Poly1305' },
-];
-
 export const AUTH_DIGEST_OPTIONS = [
   { value: 'SHA512', label: 'SHA-512' },
   { value: 'SHA384', label: 'SHA-384' },

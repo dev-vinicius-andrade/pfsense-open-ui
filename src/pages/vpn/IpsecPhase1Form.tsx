@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { parseNumberInput } from '@/utils/numberInput';
 import {
+  Alert,
   Box,
   Button,
   FormControl,
@@ -18,7 +19,12 @@ import {
 import { CertificateAuthoritySelector } from '@/components/shared/CertificateAuthoritySelector';
 import { CertificateSelector } from '@/components/shared/CertificateSelector';
 import type { IpsecPhase1 } from '@/api/modules/vpn';
-import { DH_GROUP_OPTIONS, ENCRYPTION_OPTIONS, HASH_OPTIONS } from './ipsecOptions';
+import { readProposals, type IpsecProposal } from '@/api/modules/vpn';
+import type { FormValues } from '@/api/modules/openui';
+import { PHASE1_SPECS, readSettings, settingsProblem, writeSettings } from '@/api/modules/vpnFields';
+import { ProposalList } from './extras/ProposalList';
+import { NEW_PROPOSAL } from './extras/proposals';
+import { SettingsGroups } from './extras/SettingsGroups';
 
 const ipsecPhase1Fields = z.object({
   iketype: z.enum(['auto', 'ikev1', 'ikev2']),
@@ -27,16 +33,12 @@ const ipsecPhase1Fields = z.object({
   interface: z.string().min(1, 'Interface is required'),
   remotegw: z.string().min(1, 'Remote gateway is required'),
   authentication_method: z.enum(['pre_shared_key', 'rsa_signature']),
-  encryption_algorithm: z.enum(['aes', 'aes128gcm', 'aes192gcm', 'aes256gcm', 'chacha20poly1305']),
-  hash_algorithm: z.enum(['sha1', 'sha256', 'sha384', 'sha512', 'aesxcbc']),
-  dhgroup: z.enum(['1', '2', '5', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32']),
   lifetime: z.number('Enter a number').int().min(60),
   pre_shared_key: z.string().optional(),
   certref: z.string().optional(),
   caref: z.string().optional(),
   description: z.string().max(255).optional(),
   enabled: z.boolean(),
-  nat_traversal: z.boolean(),
 });
 
 const ipsecPhase1Schema = ipsecPhase1Fields.superRefine((d, ctx) => {
@@ -50,7 +52,15 @@ const ipsecPhase1WithKeySchema = ipsecPhase1Schema.refine(
   { path: ['pre_shared_key'], message: 'Pre-shared key is required' },
 );
 
-export type IpsecPhase1FormData = z.infer<typeof ipsecPhase1Schema>;
+export type IpsecPhase1FormData = z.infer<typeof ipsecPhase1Schema> & {
+  /** The first proposal, and the whole list. */
+  encryption_algorithm: IpsecProposal['encryption_algorithm'];
+  hash_algorithm: IpsecProposal['hash_algorithm'];
+  dhgroup: IpsecProposal['dhgroup'];
+  proposals?: IpsecProposal[];
+  /** The other settings, in wire form. */
+  extra?: Record<string, unknown>;
+};
 
 interface IpsecPhase1FormProps {
   initialData?: IpsecPhase1 | null;
@@ -94,7 +104,7 @@ export function IpsecPhase1Form({
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<IpsecPhase1FormData>({
+  } = useForm<z.infer<typeof ipsecPhase1Schema>>({
     resolver: zodResolver(hasStoredKey ? ipsecPhase1Schema : ipsecPhase1WithKeySchema),
     defaultValues: {
       iketype: 'auto',
@@ -103,18 +113,21 @@ export function IpsecPhase1Form({
       interface: '',
       remotegw: '',
       authentication_method: 'pre_shared_key',
-      encryption_algorithm: 'aes',
-      hash_algorithm: 'sha256',
-      dhgroup: '14',
       lifetime: 28800,
       pre_shared_key: '',
       certref: '',
       caref: '',
       description: '',
       enabled: true,
-      nat_traversal: false,
     },
   });
+
+  const [proposals, setProposals] = useState<IpsecProposal[]>(() => {
+    const kept = readProposals(initialData?.encryption ?? []);
+    return kept.length > 0 ? kept : [NEW_PROPOSAL];
+  });
+  const [extra, setExtra] = useState<FormValues>(() => ({ ...readSettings(PHASE1_SPECS), ...initialData?.settings }));
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialData) {
@@ -125,16 +138,12 @@ export function IpsecPhase1Form({
         interface: initialData.interface,
         remotegw: initialData.remotegw,
         authentication_method: initialData.authentication_method,
-        encryption_algorithm: initialData.encryption_algorithm,
-        hash_algorithm: initialData.hash_algorithm,
-        dhgroup: initialData.dhgroup,
         lifetime: initialData.lifetime,
         pre_shared_key: '',
         certref: initialData.certref ?? '',
         caref: initialData.caref ?? '',
         description: initialData.description ?? '',
         enabled: initialData.enabled,
-        nat_traversal: initialData.nat_traversal ?? false,
       });
     }
   }, [initialData, reset]);
@@ -144,8 +153,23 @@ export function IpsecPhase1Form({
   const showPsk = authMethod === 'pre_shared_key';
   const showCert = authMethod === 'rsa_signature';
 
+  const submit = (data: z.infer<typeof ipsecPhase1Schema>) => {
+    const found = settingsProblem(PHASE1_SPECS, extra);
+    setProblem(found);
+    if (found) return;
+    const [first] = proposals;
+    onSubmit({
+      ...data,
+      encryption_algorithm: first.encryption_algorithm,
+      hash_algorithm: first.hash_algorithm,
+      dhgroup: first.dhgroup,
+      proposals,
+      extra: writeSettings(PHASE1_SPECS, extra),
+    });
+  };
+
   return (
-    <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box component="form" onSubmit={handleSubmit(submit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <FormControlLabel
         control={
           <Controller name="enabled" control={control} render={({ field }) => <Switch checked={field.value} onChange={field.onChange} />} />
@@ -282,50 +306,7 @@ export function IpsecPhase1Form({
         />
       )}
 
-      <Controller
-        name="encryption_algorithm"
-        control={control}
-        render={({ field }) => (
-          <FormControl fullWidth>
-            <InputLabel>Encryption Algorithm</InputLabel>
-            <Select {...field} label="Encryption Algorithm">
-              {ENCRYPTION_OPTIONS.map((opt) => (
-                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        )}
-      />
-
-      <Controller
-        name="hash_algorithm"
-        control={control}
-        render={({ field }) => (
-          <FormControl fullWidth>
-            <InputLabel>Hash Algorithm</InputLabel>
-            <Select {...field} label="Hash Algorithm">
-              {HASH_OPTIONS.map((opt) => (
-                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        )}
-      />
-
-      <Controller
-        name="dhgroup"
-        control={control}
-        render={({ field }) => (
-          <FormControl fullWidth>
-            <InputLabel>DH Group</InputLabel>
-            <Select {...field} label="DH Group">
-              {DH_GROUP_OPTIONS.map((opt) => (
-                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        )}
-      />
+      <ProposalList value={proposals} onChange={setProposals} showPrf={extra.prfselect_enable === true} />
 
       <Controller
         name="lifetime"
@@ -335,12 +316,8 @@ export function IpsecPhase1Form({
         )}
       />
 
-      <FormControlLabel
-        control={
-          <Controller name="nat_traversal" control={control} render={({ field }) => <Switch checked={field.value} onChange={field.onChange} />} />
-        }
-        label="NAT Traversal"
-      />
+      <SettingsGroups specs={PHASE1_SPECS} values={extra} onChange={setExtra} />
+      {problem && <Alert severity="error">{problem}</Alert>}
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
         <Button onClick={onCancel} disabled={isSubmitting}>Cancel</Button>
