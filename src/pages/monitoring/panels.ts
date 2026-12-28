@@ -14,6 +14,15 @@ const LiveLogsPanel = lazy(() =>
 const StateTablePanel = lazy(() =>
   import('./panels/StateTablePanel').then((m) => ({ default: m.StateTablePanel })),
 );
+const PacketCapturePanel = lazy(() =>
+  import('./panels/PacketCapturePanel').then((m) => ({ default: m.PacketCapturePanel })),
+);
+const NetworkToolsPanel = lazy(() =>
+  import('./panels/NetworkToolsPanel').then((m) => ({ default: m.NetworkToolsPanel })),
+);
+const SystemReportsPanel = lazy(() =>
+  import('./panels/SystemReportsPanel').then((m) => ({ default: m.SystemReportsPanel })),
+);
 
 // Canvas-based default layout (pixels).
 // All panels stacked vertically, full width.
@@ -86,6 +95,45 @@ export const MONITORING_PANELS: PanelDefinition[] = [
       { key: 'showDestination', label: 'Show Destination Column', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showAge', label: 'Show Age Column', type: 'boolean', defaultValue: false, section: 'Columns' },
       { key: 'showExpire', label: 'Show Expire Column', type: 'boolean', defaultValue: false, section: 'Columns' },
+    ],
+  },
+  {
+    id: 'packet-capture',
+    title: 'Packet Capture',
+    description: 'Capture, view and download packets',
+    component: PacketCapturePanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'monitoring',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showFilters', label: 'Show Filter Fields', type: 'boolean', defaultValue: true, section: 'Display' },
+    ],
+  },
+  {
+    id: 'network-tools',
+    title: 'Network Tools',
+    description: 'Traceroute, DNS lookup and port test',
+    component: NetworkToolsPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'monitoring',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'defaultTool', label: 'Tool Shown First', type: 'select', defaultValue: 'traceroute', options: [{ label: 'Traceroute', value: 'traceroute' }, { label: 'DNS Lookup', value: 'dns' }, { label: 'Test Port', value: 'port' }], section: 'Display' },
+    ],
+  },
+  {
+    id: 'system-reports',
+    title: 'System Reports',
+    description: 'Sockets, state summary, system activity and S.M.A.R.T.',
+    component: SystemReportsPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'monitoring',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'defaultReport', label: 'Report Opened First', type: 'select', defaultValue: 'none', options: [{ label: 'None', value: 'none' }, { label: 'Sockets', value: 'sockets' }, { label: 'State Summary', value: 'states' }, { label: 'System Activity', value: 'activity' }, { label: 'S.M.A.R.T.', value: 'smart' }], section: 'Display' },
     ],
   },
 ];
