@@ -67,6 +67,7 @@ export const PAGE_REGISTRY: PageEntry[] = [
   { id: 'routing', label: 'Routing', path: '/system/routing', icon: 'AccountTree', category: 'settings', isTopLevel: false },
   { id: 'system-advanced', label: 'Advanced', path: '/system/advanced', icon: 'Tune', category: 'settings', isTopLevel: false },
   { id: 'arp-table', label: 'ARP Table', path: '/system/arp-table', icon: 'Router', category: 'settings', isTopLevel: false },
+  { id: 'pf-tables', label: 'pf Tables', path: '/system/pf-tables', icon: 'TableChart', category: 'settings', isTopLevel: false },
 
   // Monitoring sub-pages
   { id: 'monitoring-traffic', label: 'Traffic Graphs', path: '/monitoring/traffic', icon: 'ShowChart', category: 'monitoring', isTopLevel: false },

@@ -1,5 +1,6 @@
 import { Box } from '@mui/material';
 import { DhcpServerTab } from '../DhcpServerTab';
+import { DhcpBackendCard } from '../DhcpBackendCard';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { SERVICES_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';
@@ -21,9 +22,11 @@ export function DhcpServerPanel({ panelId, layout }: DhcpServerPanelProps) {
     showPoolRange: (resolved.showPoolRange as boolean) ?? true,
     compactMode: (resolved.compactMode as boolean) ?? false,
   };
+  const showBackend = (resolved.showBackend as boolean) ?? true;
 
   return (
     <Box data-panel-id={panelId} sx={{ height: '100%' }}>
+      {showBackend && <DhcpBackendCard />}
       <DhcpServerTab config={config} />
     </Box>
   );

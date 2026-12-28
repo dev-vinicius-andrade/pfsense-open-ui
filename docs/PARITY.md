@@ -12,11 +12,9 @@ Can be built now, like the rest of the UI.
 
 | Area | Missing |
 |------|---------|
-| Diagnostics | pf tables, delete one ARP entry |
-| DNS | Resolver access lists, host override aliases (resolver and forwarder) |
-| Services | saved Wake-on-LAN devices (the REST API can only send), service watchdog |
+| Diagnostics | Updating the bogons or a URL table from the pf tables page |
+| Services | Saved Wake-on-LAN devices (the REST API can only send), reordering watched services |
 | Firewall | Traffic shaper queues nested inside other queues (the API keeps one level and drops the rest when the shaper is saved) |
-| Routing | Default gateway, gateway group priorities |
 | Users | expiration date, user certificates, authorized SSH keys, IPsec pre-shared key |
 | Packages | ACME, BIND, FreeRADIUS, HAProxy |
 

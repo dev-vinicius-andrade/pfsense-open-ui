@@ -1254,6 +1254,32 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
       },
     },
     {
+      one: '/services/dns_resolver/access_list', many: '/services/dns_resolver/access_lists', rows: [],
+      applyPath: '/services/dns_resolver/apply',
+      fields: {
+        name: needed(),
+        action: needed({ choices: ['allow', 'deny', 'refuse', 'allow snoop', 'deny nonlocal', 'refuse nonlocal'] }),
+        description: str(),
+        networks: { kind: 'object[]', required: true },
+      },
+    },
+    {
+      one: '/services/service_watchdog', many: '/services/service_watchdogs', rows: [],
+      fields: { name: needed(), description: str('', { readOnly: true }), notify: bool(), enabled: bool(true, { readOnly: true }) },
+      validate: (row, current, rowsOf) =>
+        rowsOf('/services/service_watchdogs').some((r) => r !== current && r.name === row.name)
+          ? 'Field `name` must be unique.'
+          : null,
+    },
+    {
+      one: '/diagnostics/arp_table/entry', many: '/diagnostics/arp_table', rows: [], methods: { one: ['GET', 'DELETE'], many: ['GET', 'DELETE'] },
+      fields: { ip_address: str(), mac_address: str(), hostname: str(), interface: str(), type: str(), expires: optional() },
+    },
+    {
+      one: '', many: '/diagnostics/tables', rows: [], key: 'string', methods: { one: [], many: ['GET'] },
+      fields: { name: needed(), entries: list() },
+    },
+    {
       one: '', many: '/system/package/available', rows: [], methods: { one: [], many: ['GET'] },
       fields: { name: needed(), shortname: str(), descr: str(), version: str(), installed: bool(), deps: list() },
     },
@@ -1717,6 +1743,21 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     '/openui/diagnostics/packet_capture': (input) => demoCapture(input),
     '/openui/diagnostics/network': (input) => demoNetworkTool(input),
     '/openui/diagnostics/report': (input) => demoReport(input),
+    '/openui/routing/gateway_group': (input) => {
+      need(input, ['name', 'trigger', 'members']);
+      const groups = all.find((c) => c.many === '/routing/gateway/groups')!;
+      const priorities = (input.members as string[]).map((member) => {
+        const [gateway, tier, virtual_ip] = member.split('|');
+        return { gateway, tier: Number(tier), virtual_ip };
+      });
+      const current = groups.rows.find((g) => g.name === input.name);
+      const values = { name: input.name, trigger: input.trigger, descr: input.descr ?? '', priorities };
+      if (current) Object.assign(current, values);
+      else groups.rows.push({ ...values, ipprotocol: 'inet' });
+      reindex(groups);
+      pending.add('/routing/apply');
+      return { ...input };
+    },
     '/openui/config/backup': (input) => ({
       filename: `${input.area ? `${input.area}-` : ''}config-demo.xml`,
       content: btoa(input.area ? `<${input.area}></${input.area}>` : '<pfsense></pfsense>'),
@@ -1831,6 +1872,82 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     }).map((row, id) => ({ id, ...row }));
   };
 
+  let dhcpBackend = 'isc';
+  const defaultGateway: Row = { defaultgw4: '', defaultgw6: '' };
+
+  /** Endpoints that are not plain lists: default gateway, DHCP backend, host override aliases and pf tables. */
+  const gapEndpoint = (method: string, path: string, params: Row): { status: number; data: unknown } | null => {
+    const ok = (data: unknown) => ({ status: 200, data });
+
+    if (path === '/routing/gateway/default' || path === '/openui/routing/default_gateway') {
+      const own = path.startsWith('/openui');
+      allow(path, method, own ? ['GET', 'POST'] : ['GET', 'PATCH']);
+      // The demo's IPv6 gateway comes from DHCPv6, so it is not in the configuration.
+      const dynamic = ['WAN_GWv6|inet6'];
+      if (method !== 'GET') {
+        const names = [...rowsOf('/routing/gateways'), ...rowsOf('/routing/gateway/groups')].map((r) => r.name);
+        if (own) names.push('WAN_GWv6');
+        for (const field of ['defaultgw4', 'defaultgw6']) {
+          const value = params[field];
+          if (value === undefined) continue;
+          if (value !== '' && value !== '-' && !names.includes(value)) {
+            throw new ApiFailure(400, `Field \`${field}\` could not locate a gateway named \`${String(value)}\`.`);
+          }
+          defaultGateway[field] = value;
+        }
+        pending.add('/routing/apply');
+      }
+      return ok(own ? { ...defaultGateway, dynamic } : { ...defaultGateway });
+    }
+
+    if (path === '/services/dhcp_server/backend' || path === '/openui/dhcp/backend') {
+      allow(path, method, path.startsWith('/openui') ? ['GET'] : ['PATCH']);
+      if (method === 'PATCH') {
+        if (params.dhcpbackend !== 'isc' && params.dhcpbackend !== 'kea') {
+          throw new ApiFailure(400, 'Field `dhcpbackend` must be one of [isc, kea].');
+        }
+        dhcpBackend = params.dhcpbackend;
+      }
+      return ok({ dhcpbackend: dhcpBackend });
+    }
+
+    const owner = /^\/services\/(dns_resolver|dns_forwarder)\/host_override\/alias$/.exec(path)?.[1];
+    if (owner) {
+      allow(path, method, ['POST', 'PATCH', 'DELETE']);
+      const overrides = all.find((c) => c.many === `/services/${owner}/host_overrides`)!;
+      const override = find(overrides, { id: params.parent_id });
+      const aliases = [...((override.aliases ?? []) as Row[])];
+      const { parent_id: _parent, id, ...values } = params;
+      const index = Number(id);
+      if (method !== 'POST' && !aliases[index]) throw new ApiFailure(404, `Object with ID \`${String(id)}\` does not exist.`);
+      if (method !== 'DELETE') {
+        const next = { ...(method === 'PATCH' ? aliases[index] : {}), ...values };
+        if (!next.domain) throw new ApiFailure(400, 'Field `domain` is required.');
+        if (method === 'POST') aliases.push(next);
+        else aliases[index] = next;
+      }
+      const [removed] = method === 'DELETE' ? aliases.splice(index, 1) : [];
+      override.aliases = aliases.map((a, i) => ({ ...a, id: i, parent_id: override.id }));
+      pending.add(`/services/${owner}/apply`);
+      return ok(removed ?? values);
+    }
+
+    const tables = () => all.find((c) => c.many === '/diagnostics/tables')!;
+    if (path === '/diagnostics/table') {
+      allow(path, method, ['GET', 'DELETE']);
+      const table = find(tables(), params);
+      if (method === 'DELETE') table.entries = [];
+      return ok({ ...table });
+    }
+    if (path === '/openui/diagnostics/table_entry') {
+      allow(path, method, ['POST']);
+      const table = find(tables(), { id: params.table });
+      table.entries = (table.entries as string[]).filter((e) => e !== params.address);
+      return ok({ ...params });
+    }
+    return null;
+  };
+
   const matches = (row: Row, filters: Row) =>
     Object.entries(filters).every(([key, value]) => {
       const [name, op] = key.split('__');
@@ -1871,6 +1988,8 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       if (typeof answer === 'string') throw new ApiFailure(400, answer);
       return { status: 200, data: answer };
     }
+    const demo = gapEndpoint(method, path, params);
+    if (demo) return demo;
 
     const settings = single[path];
     if (settings) {

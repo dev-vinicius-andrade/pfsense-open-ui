@@ -8,6 +8,8 @@ import {
   GROUP_TRIGGERS, createGatewayGroup, fetchGatewayGroups, fetchRoutingGateways, routingQueryKeys, updateGatewayGroup,
 } from '@/api/modules/routing';
 import type { GatewayGroup, GroupTrigger } from '@/api/modules/routing';
+import { fetchGroupVips, saveGatewayGroupWithVips } from '@/api/modules/gaps';
+import { isMissingEndpoint } from '@/api/modules/backup';
 import { FAMILY_LABELS } from './ipFamily';
 import { TIERS, TRIGGER_LABELS, checkGatewayGroup, groupFamily, withTier } from './gatewayGroupForm';
 import type { GroupCandidate } from './gatewayGroupForm';
@@ -32,6 +34,7 @@ function GatewayGroupFormDialogForm({ open, onClose, initialValues }: Props) {
   const [descr, setDescr] = useState(initialValues?.descr ?? '');
   const [priorities, setPriorities] = useState(initialValues?.priorities ?? []);
   const [submitted, setSubmitted] = useState(false);
+  const vips = useQuery({ queryKey: ['routing', 'group-vips'], queryFn: fetchGroupVips });
 
   const known = gateways.data ?? [];
   const input = { name: name.trim(), trigger, descr, priorities };
@@ -51,7 +54,12 @@ function GatewayGroupFormDialogForm({ open, onClose, initialValues }: Props) {
   ];
 
   const mutation = useMutation({
-    mutationFn: () => (initialValues ? updateGatewayGroup(initialValues, input) : createGatewayGroup(input)),
+    mutationFn: () => {
+      // The REST API stores a virtual IP wrongly, so a group that has or had one goes through our endpoint.
+      const usesVip = [...priorities, ...(initialValues?.priorities ?? [])].some((m) => m.virtual_ip !== 'address');
+      if (usesVip) return saveGatewayGroupWithVips(input);
+      return initialValues ? updateGatewayGroup(initialValues, input) : createGatewayGroup(input);
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: routingQueryKeys.all });
       onClose();
@@ -69,11 +77,10 @@ function GatewayGroupFormDialogForm({ open, onClose, initialValues }: Props) {
       <DialogContent>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
           <MutationErrorAlert error={mutation.error} />
-          {/* RoutingGatewayGroupPriority::to_internal() adds the `_vip` prefix again on each of its two calls per save. */}
-          {initialValues?.priorities.some((m) => m.virtual_ip !== 'address') && (
+          {isMissingEndpoint(mutation.error) && (
             <Alert severity="warning">
-              This group uses a virtual IP. The REST API does not save that correctly, so any change made here can lose it.
-              Edit this group in the pfSense web interface instead.
+              Nothing was saved. A group with a virtual IP needs the endpoints of this UI on the firewall: run
+              install.sh there again. A pfSense upgrade removes them.
             </Alert>
           )}
           <TextField
@@ -94,9 +101,15 @@ function GatewayGroupFormDialogForm({ open, onClose, initialValues }: Props) {
                   ? 'Add a gateway first. Gateways assigned by DHCP or PPPoE cannot be used here.'
                   : 'The lowest tier is used first; gateways of the same tier share the traffic.')}
           </FormHelperText>
-          {rows.map((row) => (
+          {rows.map((row) => {
+            const member = priorities.find((m) => m.gateway === row.name);
+            const gateway = known.find((g) => g.name === row.name);
+            const offered = (vips.data ?? []).filter((v) => v.interface === gateway?.interface);
+            const current = member?.virtual_ip ?? 'address';
+            return (
+            <Box key={row.name} sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
             <TextField
-              key={row.name}
+              fullWidth
               select
               label={row.name}
               value={priorities.find((m) => m.gateway === row.name)?.tier ?? 0}
@@ -106,7 +119,28 @@ function GatewayGroupFormDialogForm({ open, onClose, initialValues }: Props) {
               <MenuItem value={0}>Never</MenuItem>
               {TIERS.map((tier) => <MenuItem key={tier} value={tier}>{`Tier ${tier}`}</MenuItem>)}
             </TextField>
-          ))}
+            {!!member?.tier && (offered.length > 0 || current !== 'address') && (
+              <TextField
+                select
+                fullWidth
+                label={`${row.name} virtual IP`}
+                value={current}
+                onChange={(e) =>
+                  setPriorities(priorities.map((m) => (m.gateway === row.name ? { ...m, virtual_ip: e.target.value } : m)))
+                }
+              >
+                <MenuItem value="address">Interface Address</MenuItem>
+                {offered.map((v) => (
+                  <MenuItem key={v.uniqid} value={v.uniqid}>{v.descr ? `${v.subnet} (${v.descr})` : v.subnet}</MenuItem>
+                ))}
+                {current !== 'address' && !offered.some((v) => v.uniqid === current) && (
+                  <MenuItem value={current}>{current}</MenuItem>
+                )}
+              </TextField>
+            )}
+            </Box>
+            );
+          })}
 
           <TextField
             select

@@ -31,6 +31,8 @@ import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import { DnsDomainOverrides } from './DnsDomainOverrides';
 import { DnsResolverOptions } from './DnsResolverOptions';
+import { DnsAccessLists } from './DnsAccessLists';
+import { HostAliasesButton } from './HostAliases';
 import {
   fetchDnsResolverSettings,
   updateDnsResolverSettings,
@@ -142,6 +144,7 @@ interface DnsResolverTabProps {
 export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
   const showHostOverrides = (config?.showHostOverrides as boolean | undefined) ?? true;
   const showDomainOverrides = (config?.showDomainOverrides as boolean | undefined) ?? true;
+  const showAccessLists = (config?.showAccessLists as boolean | undefined) ?? true;
   const compactMode = (config?.compactMode as boolean | undefined) ?? false;
   const queryClient = useQueryClient();
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
@@ -364,6 +367,7 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
                     <TableCell>{override.ip_addresses.join(', ')}</TableCell>
                     <TableCell>{override.description || '-'}</TableCell>
                     <TableCell align="right">
+                      <HostAliasesButton owner="dns_resolver" override={override} onChanged={() => setHasPendingChanges(true)} />
                       <Tooltip title="Edit">
                         <IconButton
                           size="small"
@@ -398,6 +402,8 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
       )}
 
       {showDomainOverrides && <DnsDomainOverrides onChanged={() => setHasPendingChanges(true)} />}
+
+      {showAccessLists && <DnsAccessLists onChanged={() => setHasPendingChanges(true)} />}
 
       {/* Host Override Dialog */}
       <Dialog

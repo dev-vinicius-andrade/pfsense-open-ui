@@ -273,12 +273,33 @@ export const SEED_NPT_RULES: Row[] = [
   },
 ];
 
+export const SEED_ARP_ENTRIES: Row[] = [
+  { ip_address: '192.168.1.100', mac_address: 'aa:bb:cc:dd:ee:01', interface: 'lan', expires: '1200', type: 'dynamic' },
+  { ip_address: '192.168.1.101', mac_address: 'aa:bb:cc:dd:ee:02', interface: 'lan', expires: '900', type: 'dynamic' },
+  { ip_address: '192.168.1.102', mac_address: 'aa:bb:cc:dd:ee:03', interface: 'lan', expires: '600', type: 'dynamic' },
+  { ip_address: '192.168.1.1', mac_address: '00:11:22:33:44:55', interface: 'wan', type: 'permanent' },
+  { ip_address: '10.10.10.50', mac_address: 'aa:bb:cc:dd:ee:06', interface: 'opt1', expires: '1800', type: 'dynamic' },
+  { ip_address: '192.168.1.150', mac_address: 'aa:bb:cc:dd:ee:10', interface: 'lan', type: 'static' },
+];
+
+export const SEED_PF_TABLES: Row[] = [
+  { id: 'bogons', name: 'bogons', entries: ['0.0.0.0/8', '127.0.0.0/8', '192.0.2.0/24'] },
+  { id: 'sshguard', name: 'sshguard', entries: ['203.0.113.77'] },
+  { id: 'virusprot', name: 'virusprot', entries: [] },
+];
+
 export const REST_SEED: Record<string, Row[]> = {
   '/users': SEED_USERS,
   '/user/groups': SEED_USER_GROUPS,
   '/firewall/traffic_shapers': SEED_SHAPERS,
   '/firewall/traffic_shaper/limiters': SEED_LIMITERS,
   '/openui/firewall/nat/npt/rules': SEED_NPT_RULES,
+  '/diagnostics/arp_table': SEED_ARP_ENTRIES,
+  '/diagnostics/tables': SEED_PF_TABLES,
+  '/services/service_watchdogs': [{ name: 'unbound', description: 'DNS Resolver', notify: true, enabled: true }],
+  '/services/dns_resolver/access_lists': [
+    { name: 'Guests', action: 'allow', description: '', networks: [{ network: '10.10.20.0', mask: 24, description: '' }] },
+  ],
   '/firewall/rules': SEED_FIREWALL_RULES,
   '/firewall/nat/port_forwards': SEED_PORT_FORWARDS,
   '/firewall/nat/outbound/mappings': SEED_OUTBOUND_MAPPINGS,

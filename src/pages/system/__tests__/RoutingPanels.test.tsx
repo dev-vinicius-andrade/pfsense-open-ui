@@ -245,7 +245,7 @@ describe('gateway groups', () => {
     rest.handle('POST', '/routing/static_route', { network: '198.51.100.0/24', gateway: 'VIP_GROUP' });
     show();
     fireEvent.click((await rowOf('WAN_GW (Tier 1)')).getByRole('button', { name: 'Edit' }));
-    expect(dialog().getByText(/uses a virtual IP/)).toBeTruthy();
+    expect(await dialog().findByLabelText('WAN_GW virtual IP', {}, LOAD)).toBeTruthy();
     press('Cancel');
     await closed();
     fireEvent.click((await rowOf('WAN_GW (Tier 1)')).getByRole('button', { name: 'Delete' }));

@@ -12,7 +12,6 @@
 import {
   MOCK_SYSTEM_STATUS,
   MOCK_SERVICES,
-  MOCK_ARP_ENTRIES,
   MOCK_LOGS,
   MOCK_STATE_TABLE_SIZE,
   MOCK_SCHEDULES,
@@ -152,7 +151,6 @@ const ROUTES: Record<string, () => MockResponse> = {
   'GET /api/v2/system/timezone': () => ok({ timezone: 'America/Sao_Paulo' }),
   'GET /api/v2/system/update': () => ok({ status: 'up-to-date' }),
   'GET /api/v2/system/tunables': () => ok([]),
-  'GET /api/v2/diagnostics/arp_table': () => ok(MOCK_ARP_ENTRIES),
   // Services
   'GET /api/v2/status/dhcp_server/leases': () => ok(SEED_DHCP_LEASES),
   'GET /api/v2/services/ntp/settings': () => ok({}),

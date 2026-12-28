@@ -76,6 +76,7 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [
+      { key: 'showBackend', label: 'Show Server Backend', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'showLeases', label: 'Show Active Leases', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'showStaticMappings', label: 'Show Static Mappings', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
@@ -93,6 +94,7 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     componentConfigSchema: [
       { key: 'showHostOverrides', label: 'Show Host Overrides', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'showDomainOverrides', label: 'Show Domain Overrides', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showAccessLists', label: 'Show Access Lists', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
   },
@@ -294,6 +296,18 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     ],
   },
 ];
+
+SERVICES_PANELS.push({
+  id: 'service-watchdog',
+  title: 'Service Watchdog',
+  description: 'Restart services that stop',
+  component: lazy(() => import('./panels/ServiceWatchdogPanel').then((m) => ({ default: m.ServiceWatchdogPanel }))),
+  defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+  category: 'services',
+  minWidth: 300,
+  minHeight: 200,
+  componentConfigSchema: [],
+});
 
 // Auto-register on module load
 registerPanels('services', SERVICES_PANELS);
