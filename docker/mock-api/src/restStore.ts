@@ -1,7 +1,7 @@
 /**
  * In-memory stand-in for the pfSense REST API v2 write rules, shared by the browser demo
  * (`src/mocks/mockClient.ts`) and `docker/mock-api`. The two copies of this file must stay identical
- * (`src/mocks/__tests__/restStore.test.ts` checks it); it has no imports so it can be copied as is.
+ * (`src/mocks/__tests__/restStore.test.ts` checks it); its only import is `restRecovery.ts`, copied with it.
  *
  * It reproduces the rules that UI bugs hide behind when a mock accepts anything:
  * - field names are the ones of the API package models; unknown fields are ignored, not stored
@@ -12,6 +12,8 @@
  * - `placement` on PATCH moves one object; PUT on a list replaces the whole list
  * - DELETE on a list deletes every match, and unknown filters are skipped
  */
+
+import { createRecovery } from './restRecovery';
 
 export type Row = Record<string, unknown>;
 
@@ -1743,10 +1745,14 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       return op === 'contains' ? actual.includes(String(value)) : actual === String(value);
     });
 
+  const recovery = createRecovery((status, message) => new ApiFailure(status, message));
   const dhcp6 = createDhcp6Demo();
 
   const run = (method: string, path: string, input: unknown): { status: number; data: unknown } | null => {
     const params = (input ?? {}) as Row;
+
+    const recovered = recovery(method, path, params);
+    if (recovered !== undefined) return { status: 200, data: recovered };
 
     if (applyPaths.has(path)) {
       if (method === 'POST') pending.delete(path);

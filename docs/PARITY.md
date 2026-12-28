@@ -12,7 +12,7 @@ Can be built now, like the rest of the UI.
 
 | Area | Missing |
 |------|---------|
-| Diagnostics | Configuration history (view), pf tables, delete one ARP entry |
+| Diagnostics | pf tables, delete one ARP entry |
 | DNS | Resolver access lists, host override aliases (resolver and forwarder) |
 | Services | saved Wake-on-LAN devices (the REST API can only send), service watchdog, one NTP time server at a time |
 | Firewall | Traffic shaper queues nested inside other queues (the API keeps one level and drops the rest when the shaper is saved) |
@@ -28,7 +28,6 @@ The UI needs another way to reach these (see below).
 
 | Area | Stock pages |
 |------|-------------|
-| Backup and recovery | Auto config backup, factory defaults (backup and restore go through our own endpoints, `companion/`; so do NPt, queue status, completing a signing request and replacing an imported revocation list) |
 | DHCP | Empty lease times on an extra pool or static mapping (the API stores 7200 / 86400 instead; the UI copies the server's) |
 | Interfaces | Assigning is covered; PPP, QinQ, GIF, wireless |
 | DNS | Resolver advanced settings page (hide identity, prefetch, query logging and so on), custom options |
@@ -48,6 +47,7 @@ limits and timeout, source OS, IP options, reply-to, pfsync and XMLRPC sync, VLA
 Decided: **companion endpoints (PHP) in `companion/`, installed by `install.sh`** into the REST API package. They
 call pfSense's own functions and share the API's sign-in and privilege checks. A pfSense upgrade that reinstalls the
 package removes them: run the installer again. Backup and restore is the first; the rest of section 2 follows.
+NPt, queue status, completing a signing request and replacing an imported revocation list go through it too.
 
 ## Order
 
