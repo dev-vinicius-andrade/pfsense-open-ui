@@ -51,7 +51,9 @@ describe('certificate management against the demo firewall', () => {
     });
     const certificates = (await system.fetchCertificates()).data;
     const nas = certificates.find((c) => c.descr === 'nas')!;
-    expect(certificates.map((c) => c.descr)).toContain('printer');
+    // A request signed here brings no key with it.
+    expect(certificates.find((c) => c.descr === 'printer')!.has_key).toBe(false);
+    expect(nas.has_key).toBe(true);
     await renewCertificate(nas.refid, { reusekey: true, reuseserial: false, strictsecurity: false });
     expect((await exportPkcs12(nas.refid, 'x')).size).toBeGreaterThan(0);
 

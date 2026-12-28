@@ -35,8 +35,11 @@ export interface Certificate {
   type: 'server' | 'user' | 'ca' | 'crl';
   issuer?: string;
   subject?: string;
-  not_before?: string;
-  not_after?: string;
+  /** `YYYY-MM-DD HH:MM:SS`, read from the certificate by the API. */
+  valid_from?: string | null;
+  valid_until?: string | null;
+  /** False when the firewall has no private key for it, so it cannot be exported with one. Unknown when not asked. */
+  has_key?: boolean;
   serial?: string;
   purpose?: string;
 }
@@ -331,8 +334,16 @@ function withoutKey<T extends object>(certificate: T): Omit<T, 'prv'> {
 }
 
 export async function fetchCertificates(): Promise<ApiResponse<Certificate[]>> {
-  const response = await get<ApiResponse<Certificate[]>>('/system/certificates');
-  return { ...response, data: (response.data ?? []).map(withoutKey) };
+  const [response, keyed] = await Promise.all([
+    get<ApiResponse<Certificate[]>>('/system/certificates'),
+    // The key itself is hidden, but the list can be filtered by it. Without an answer, assume every key is there.
+    get<ApiResponse<Certificate[]>>('/system/certificates', { params: { prv__contains: 'PRIVATE KEY' } }).catch(() => null),
+  ]);
+  const withKey = keyed && new Set((keyed.data ?? []).map((c) => c.refid));
+  return {
+    ...response,
+    data: (response.data ?? []).map((c) => ({ ...withoutKey(c), has_key: withKey ? withKey.has(c.refid) : undefined })),
+  };
 }
 
 /** Makes a key pair and a request on the firewall, and returns the request (PEM). The key stays there. */

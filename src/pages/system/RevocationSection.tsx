@@ -16,6 +16,7 @@ import {
   type CertificateAuthority, type RevocationList,
 } from '@/api/modules/certificates';
 import { FormDialog, PemField, Section, SectionHeader } from './certificateCommon';
+import { PlainField } from './KeyFields';
 import { useReloadCertificates } from './certificateFiles';
 
 function CreateListDialog({ authorities, onClose }: { authorities: CertificateAuthority[]; onClose: () => void }) {
@@ -36,7 +37,7 @@ function CreateListDialog({ authorities, onClose }: { authorities: CertificateAu
         : { descr: descr.trim(), caref, method, text })}
       onClose={onClose}
     >
-      <TextField label="Name" value={descr} onChange={(e) => setDescr(e.target.value)} required />
+      <PlainField label="Name" value={descr} onChange={(e) => setDescr(e.target.value)} required />
       <TextField select label="Certificate Authority" value={caref} onChange={(e) => setCaref(e.target.value)} required>
         {authorities.map((ca) => <MenuItem key={ca.refid} value={ca.refid}>{ca.descr}</MenuItem>)}
       </TextField>

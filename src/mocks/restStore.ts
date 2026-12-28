@@ -1445,7 +1445,9 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       const installed = new Set(rowsOf('/system/packages').map((r) => r.name));
       return { status: 200, data: many.rows.map((r) => ({ ...r, installed: installed.has(r.name) })) };
     }
-    if (method === 'GET') return { status: 200, data: many.rows.map((r) => readable(many, r)) };
+    // The real API can filter by the hidden key; only a signed request has none here.
+    const keyedOnly = path === '/system/certificates' && params.prv__contains !== undefined;
+    if (method === 'GET') return { status: 200, data: many.rows.filter((r) => !keyedOnly || r.prv !== '').map((r) => readable(many, r)) };
     if (method === 'DELETE') {
       if (Object.keys(params).length === 0) throw new ApiFailure(400, 'At least one query parameter is required.');
       const { limit: _limit, offset: _offset, ...filters } = params;
