@@ -192,6 +192,11 @@ router.post('/command_prompt', (_req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: { output: 'Command execution simulated in mock mode' } });
 });
 
+// POST /api/v2/diagnostics/reboot
+router.post('/reboot', (_req: AuthRequest, res: Response) => {
+  res.json({ status: 'ok', data: { message: 'System reboot simulated' } });
+});
+
 // POST /api/v2/diagnostics/halt_system
 router.post('/halt_system', (_req: AuthRequest, res: Response) => {
   res.json({ status: 'ok', data: { message: 'System halt simulated' } });

@@ -17,7 +17,7 @@ export function DnsResolverPanel({ panelId, layout }: DnsResolverPanelProps) {
 
   const config = {
     showHostOverrides: (resolved.showHostOverrides as boolean) ?? true,
-    showDomainOverrides: (resolved.showDomainOverrides as boolean) ?? false,
+    showDomainOverrides: (resolved.showDomainOverrides as boolean) ?? true,
     showAccessLists: (resolved.showAccessLists as boolean) ?? false,
     compactMode: (resolved.compactMode as boolean) ?? false,
   };

@@ -55,6 +55,7 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     minHeight: 200,
     componentConfigSchema: [
       { key: 'showHostOverrides', label: 'Show Host Overrides', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showDomainOverrides', label: 'Show Domain Overrides', type: 'boolean', defaultValue: true, section: 'Display' },
       { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
   },

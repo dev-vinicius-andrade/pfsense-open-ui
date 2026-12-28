@@ -28,6 +28,7 @@ import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
+import { DnsDomainOverrides } from './DnsDomainOverrides';
 import {
   fetchDnsResolverSettings,
   updateDnsResolverSettings,
@@ -138,6 +139,7 @@ interface DnsResolverTabProps {
 
 export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
   const showHostOverrides = (config?.showHostOverrides as boolean | undefined) ?? true;
+  const showDomainOverrides = (config?.showDomainOverrides as boolean | undefined) ?? true;
   const compactMode = (config?.compactMode as boolean | undefined) ?? false;
   const queryClient = useQueryClient();
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
@@ -228,6 +230,7 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
     invalidateKeys: [
       [...servicesQueryKeys.dnsResolverSettings],
       [...servicesQueryKeys.dnsHostOverrides],
+      [...servicesQueryKeys.dnsDomainOverrides],
     ],
     onSuccess: () => setHasPendingChanges(false),
   });
@@ -427,6 +430,8 @@ export function DnsResolverTab({ config }: DnsResolverTabProps = {}) {
       </Paper>
 
       )}
+
+      {showDomainOverrides && <DnsDomainOverrides onChanged={() => setHasPendingChanges(true)} />}
 
       {/* Host Override Dialog */}
       <Dialog
