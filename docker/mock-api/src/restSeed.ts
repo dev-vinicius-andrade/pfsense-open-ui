@@ -139,7 +139,8 @@ export const SEED_DHCP_SERVERS: Row[] = [
 ];
 
 const staticMap = (parent_id: string, mac: string, ipaddr: string, hostname: string, descr: string): Row => ({
-  parent_id, mac, ipaddr, hostname, descr, cid: null,
+  parent_id, mac, ipaddr, hostname, descr, cid: null, domain: '', domainsearchlist: [], defaultleasetime: 7200,
+  maxleasetime: 86400, gateway: '', dnsserver: [], winsserver: [], ntpserver: [], arp_table_static_entry: false,
 });
 
 /** Numbered per DHCP server: `lan` 0 and `opt1` 0 are different mappings. */

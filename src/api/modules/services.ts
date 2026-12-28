@@ -4,21 +4,70 @@ import { changedFields } from '@/api/wireDiff';
 
 // --- DHCP Types ---
 
-export interface DhcpServerConfig {
+/** What a server, a pool or a single device can hand to clients. */
+export interface DhcpClientOptions {
+  gateway?: string;
+  domain_name?: string;
+  domainsearchlist?: string[];
+  dns_servers?: string[];
+  winsserver?: string[];
+  ntpserver?: string[];
+  default_lease_time?: number;
+  max_lease_time?: number;
+}
+
+/** Who gets an address from a server or pool. */
+export interface DhcpAccessOptions {
+  /** Empty serves any client; `enabled` any client with a static mapping; `class` only this interface's. */
+  deny_unknown?: '' | 'enabled' | 'class';
+  mac_allow?: string[];
+  mac_deny?: string[];
+  ignore_bootp?: boolean;
+  ignoreclientuids?: boolean;
+}
+
+export interface DhcpServerConfig extends DhcpClientOptions, DhcpAccessOptions {
   interface: string;
   enable: boolean;
   range_from: string;
   range_to: string;
   default_lease_time: number;
   max_lease_time: number;
-  gateway?: string;
-  domain_name?: string;
-  dns_servers?: string[];
-  deny_unknown_clients: boolean;
+  deny_unknown: '' | 'enabled' | 'class';
   ignore_bootp: boolean;
+  failover_peerip?: string;
+  staticarp?: boolean;
+  nonak?: boolean;
+  disablepingcheck?: boolean;
+  dhcpleaseinlocaltime?: boolean;
+  statsgraph?: boolean;
+  netboot?: boolean;
+  nextserver?: string;
+  filename?: string;
+  filename32?: string;
+  filename64?: string;
+  filename32arm?: string;
+  filename64arm?: string;
+  uefihttpboot?: string;
+  rootpath?: string;
 }
 
-export interface DhcpStaticMapping {
+// UI name and API name of the DHCP fields, by the kind of value.
+const DHCP_STRINGS = [
+  ['range_from'], ['range_to'], ['gateway'], ['domain_name', 'domain'], ['failover_peerip'], ['nextserver'],
+  ['filename'], ['filename32'], ['filename64'], ['filename32arm'], ['filename64arm'], ['uefihttpboot'], ['rootpath'],
+  ['cid'],
+] as const;
+const DHCP_LISTS = [
+  ['dns_servers', 'dnsserver'], ['domainsearchlist'], ['mac_allow'], ['mac_deny'], ['winsserver'], ['ntpserver'],
+] as const;
+const DHCP_FLAGS = [
+  ['enable'], ['ignore_bootp', 'ignorebootp'], ['staticarp'], ['ignoreclientuids'], ['nonak'], ['disablepingcheck'],
+  ['dhcpleaseinlocaltime'], ['statsgraph'], ['netboot'], ['arp_table_static_entry'],
+] as const;
+const DHCP_SECONDS = [['default_lease_time', 'defaultleasetime'], ['max_lease_time', 'maxleasetime']] as const;
+
+export interface DhcpStaticMapping extends DhcpClientOptions {
   /** Position in the list of its interface: every interface has its own 0, 1, 2... */
   id: number;
   mac_address: string;
@@ -26,22 +75,45 @@ export interface DhcpStaticMapping {
   hostname?: string;
   description?: string;
   interface: string;
+  cid?: string;
+  arp_table_static_entry?: boolean;
 }
 
-export interface DhcpStaticMappingCreateInput {
+export interface DhcpStaticMappingCreateInput extends DhcpClientOptions {
   mac_address: string;
   ip_address: string;
   hostname?: string;
   description?: string;
   interface: string;
+  cid?: string;
+  arp_table_static_entry?: boolean;
 }
 
-export interface DhcpAddressPool {
-  id: number;
+export interface DhcpAddressPoolInput extends DhcpClientOptions, DhcpAccessOptions {
   range_from: string;
   range_to: string;
+}
+
+export interface DhcpAddressPool extends DhcpAddressPoolInput {
+  /** Position among the pools of its interface. */
+  id: number;
   interface: string;
-  description?: string;
+}
+
+export const DHCP_OPTION_TYPES = [
+  'text', 'string', 'boolean', 'unsigned integer 8', 'unsigned integer 16', 'unsigned integer 32',
+  'signed integer 8', 'signed integer 16', 'signed integer 32', 'ip-address',
+] as const;
+
+export interface DhcpCustomOptionInput {
+  number: number;
+  type: string;
+  value: string;
+}
+
+export interface DhcpCustomOption extends DhcpCustomOptionInput {
+  id: number;
+  interface: string;
 }
 
 export interface DhcpLease {
@@ -202,6 +274,7 @@ export const servicesQueryKeys = {
   dhcpServer: (iface: string) => ['services', 'dhcpServer', iface] as const,
   dhcpStaticMappings: ['services', 'dhcpStaticMappings'] as const,
   dhcpAddressPools: ['services', 'dhcpAddressPools'] as const,
+  dhcpCustomOptions: ['services', 'dhcpCustomOptions'] as const,
   dhcpLeases: ['services', 'dhcpLeases'] as const,
   dnsResolverSettings: ['services', 'dnsResolverSettings'] as const,
   dnsHostOverrides: ['services', 'dnsHostOverrides'] as const,
@@ -229,33 +302,55 @@ export function retryUnlessClientError(failureCount: number, error: unknown): bo
 
 const str = (v: unknown) => (v === null || v === undefined ? '' : String(v));
 
-/** API: `id` is the interface, `defaultleasetime`, `maxleasetime`, `domain`, `dnsserver`, `ignorebootp`, `denyunknown`. */
+/** The DHCP fields an object actually has, under their UI names. */
+function readDhcp(raw: Record<string, unknown>): Record<string, unknown> {
+  const fields: Record<string, unknown> = {};
+  const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : []);
+  for (const [name, wire = name] of DHCP_STRINGS) if (raw[wire] !== undefined) fields[name] = str(raw[wire]);
+  for (const [name, wire = name] of DHCP_LISTS) if (raw[wire] !== undefined) fields[name] = list(raw[wire]);
+  for (const [name, wire = name] of DHCP_FLAGS) if (raw[wire] !== undefined) fields[name] = Boolean(raw[wire]);
+  for (const [name, wire] of DHCP_SECONDS) if (raw[wire] !== undefined) fields[name] = Number(raw[wire] ?? 0);
+  if (raw.denyunknown !== undefined) fields.deny_unknown = str(raw.denyunknown);
+  return fields;
+}
+
+/** Only the fields that are given. */
+function writeDhcp(input: object): Record<string, unknown> {
+  const given = input as Record<string, unknown>;
+  const wire: Record<string, unknown> = {};
+  for (const [name, key = name] of [...DHCP_STRINGS, ...DHCP_LISTS, ...DHCP_FLAGS]) {
+    if (given[name] !== undefined) wire[key] = given[name];
+  }
+  for (const [name, key] of DHCP_SECONDS) if (given[name] !== undefined) wire[key] = given[name] || null;
+  if (given.deny_unknown !== undefined) wire.denyunknown = given.deny_unknown || null;
+  return wire;
+}
+
+/** A new object leaves empty values out, so pfSense's own defaults apply. */
+const filled = (wire: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(wire).filter(([, v]) => v !== null && v !== '' && v !== false && !(Array.isArray(v) && v.length === 0)),
+  );
+
+/** API: `id` is the interface. */
 export function normalizeDhcpServer(raw: Record<string, unknown>): DhcpServerConfig {
   return {
+    enable: false,
+    range_from: '',
+    range_to: '',
+    gateway: '',
+    domain_name: '',
+    dns_servers: [],
+    default_lease_time: 0,
+    max_lease_time: 0,
+    deny_unknown: '',
+    ignore_bootp: false,
+    ...readDhcp(raw),
     interface: str(raw.interface ?? raw.id),
-    enable: Boolean(raw.enable),
-    range_from: str(raw.range_from),
-    range_to: str(raw.range_to),
-    default_lease_time: Number(raw.defaultleasetime ?? 0),
-    max_lease_time: Number(raw.maxleasetime ?? 0),
-    gateway: str(raw.gateway),
-    domain_name: str(raw.domain),
-    dns_servers: Array.isArray(raw.dnsserver) ? raw.dnsserver.map(String) : [],
-    deny_unknown_clients: Boolean(raw.denyunknown),
-    ignore_bootp: Boolean(raw.ignorebootp),
   };
 }
 
-/** The fields the DHCP form edits. */
-export function toWireDhcpServer(config: Partial<DhcpServerConfig>): Record<string, unknown> {
-  const wire: Record<string, unknown> = {};
-  for (const key of ['enable', 'range_from', 'range_to'] as const) {
-    if (config[key] !== undefined) wire[key] = config[key];
-  }
-  if (config.default_lease_time !== undefined) wire.defaultleasetime = config.default_lease_time || null;
-  if (config.max_lease_time !== undefined) wire.maxleasetime = config.max_lease_time || null;
-  return wire;
-}
+export const toWireDhcpServer = (config: Partial<DhcpServerConfig>) => writeDhcp(config);
 
 export async function fetchDhcpServers(): Promise<ApiResponse<DhcpServerConfig[]>> {
   const response = await get<ApiResponse<Record<string, unknown>[]>>('/services/dhcp_servers');
@@ -278,13 +373,16 @@ export async function createDhcpServer(
   iface: string,
   config: Partial<DhcpServerConfig>,
 ): Promise<ApiResponse<DhcpServerConfig>> {
-  const filled = Object.entries(toWireDhcpServer(config)).filter(([, value]) => value !== null && value !== '');
-  return post<ApiResponse<DhcpServerConfig>>('/services/dhcp_server', { interface: iface, ...Object.fromEntries(filled) });
+  return post<ApiResponse<DhcpServerConfig>>('/services/dhcp_server', {
+    interface: iface,
+    ...filled(toWireDhcpServer(config)),
+  });
 }
 
 /** API: `mac`, `ipaddr`, `descr`; `parent_id` is the interface of the DHCP server. Optional values can be null. */
 export function normalizeStaticMapping(raw: Record<string, unknown>): DhcpStaticMapping {
   return {
+    ...readDhcp(raw),
     id: Number(raw.id),
     interface: str(raw.parent_id),
     mac_address: str(raw.mac),
@@ -296,6 +394,7 @@ export function normalizeStaticMapping(raw: Record<string, unknown>): DhcpStatic
 
 export function toWireStaticMapping(input: DhcpStaticMappingCreateInput): Record<string, unknown> {
   return {
+    ...writeDhcp(input),
     mac: input.mac_address,
     ipaddr: input.ip_address || null,
     hostname: input.hostname || null,
@@ -311,9 +410,14 @@ export async function fetchDhcpStaticMappings(): Promise<ApiResponse<DhcpStaticM
 export async function createDhcpStaticMapping(
   input: DhcpStaticMappingCreateInput,
 ): Promise<ApiResponse<DhcpStaticMapping>> {
+  const wire = toWireStaticMapping(input);
   return post<ApiResponse<DhcpStaticMapping>>('/services/dhcp_server/static_mapping', {
     parent_id: input.interface,
-    ...toWireStaticMapping(input),
+    mac: wire.mac,
+    ipaddr: wire.ipaddr,
+    hostname: wire.hostname,
+    descr: wire.descr,
+    ...filled(writeDhcp(input)),
   });
 }
 
@@ -335,9 +439,59 @@ export async function deleteDhcpStaticMapping(mapping: DhcpStaticMapping): Promi
   });
 }
 
+const POOL = '/services/dhcp_server/address_pool';
+const OPTION = '/services/dhcp_server/custom_option';
+
 export async function fetchDhcpAddressPools(): Promise<ApiResponse<DhcpAddressPool[]>> {
-  return get<ApiResponse<DhcpAddressPool[]>>('/services/dhcp_server/address_pools');
+  const response = await get<ApiResponse<Record<string, unknown>[]>>(`${POOL}s`);
+  return {
+    ...response,
+    data: (response.data ?? []).map((raw) => ({
+      range_from: '',
+      range_to: '',
+      ...readDhcp(raw),
+      id: Number(raw.id),
+      interface: str(raw.parent_id),
+    })),
+  };
 }
+
+/** Creates a pool, or with `current` changes only what differs. */
+export function saveDhcpAddressPool(iface: string, input: DhcpAddressPoolInput, current?: DhcpAddressPool) {
+  return current
+    ? patch<ApiResponse<DhcpAddressPool>>(POOL, {
+        parent_id: current.interface,
+        id: current.id,
+        ...changedFields(writeDhcp(current), writeDhcp(input)),
+      })
+    : post<ApiResponse<DhcpAddressPool>>(POOL, { parent_id: iface, ...filled(writeDhcp(input)) });
+}
+
+export const deleteDhcpAddressPool = (pool: DhcpAddressPool) =>
+  del<ApiResponse<null>>(POOL, { params: { parent_id: pool.interface, id: pool.id } });
+
+export async function fetchDhcpCustomOptions(): Promise<ApiResponse<DhcpCustomOption[]>> {
+  const response = await get<ApiResponse<Record<string, unknown>[]>>(`${OPTION}s`);
+  return {
+    ...response,
+    data: (response.data ?? []).map((raw) => ({
+      id: Number(raw.id),
+      interface: str(raw.parent_id),
+      number: Number(raw.number),
+      type: str(raw.type),
+      value: str(raw.value),
+    })),
+  };
+}
+
+export function saveDhcpCustomOption(iface: string, input: DhcpCustomOptionInput, current?: DhcpCustomOption) {
+  return current
+    ? patch<ApiResponse<DhcpCustomOption>>(OPTION, { parent_id: current.interface, id: current.id, ...input })
+    : post<ApiResponse<DhcpCustomOption>>(OPTION, { parent_id: iface, ...input });
+}
+
+export const deleteDhcpCustomOption = (option: DhcpCustomOption) =>
+  del<ApiResponse<null>>(OPTION, { params: { parent_id: option.interface, id: option.id } });
 
 export async function applyDhcpChanges(): Promise<ApiResponse<null>> {
   return post<ApiResponse<null>>('/services/dhcp_server/apply');

@@ -278,10 +278,9 @@ Parity gaps vs the stock GUI (not done):
 - User privileges: simplified hardcoded tree, not pfSense's real privilege list.
 - Dashboard Platform and Firmware build date/branch blank (API does not return them).
 - DNS forwarder settings (API has only host overrides + apply).
-- DHCP: the form now lists every interface with a static IPv4 address and no gateway, and creates the settings
-  (`POST /services/dhcp_server`) where none exist; before, a box without stored settings showed an empty list
-  (seen on VM 190, 2026-12-27). Checked on VM 190 with v1.13.7: create, edit and apply stored what was entered (interface disabled,
-  so the DHCP daemon itself was not seen serving). Gateway, DNS servers and domain are not on the form.
+- DHCP server: create, edit and apply were checked on VM 190 with v1.13.7 (interface disabled, so the daemon was
+  not seen serving). Since then the form has every field the API offers, additional pools, custom options and
+  per-device options; **not yet run on the box**. DHCPv6 and relay are missing. Full gap list: `docs/PARITY.md`.
 - State kill, IPsec/OpenVPN dialogs, interface edit pages, settings pages were not exercised live.
 - Disabled `uitest` user left on the lab VM (local users cannot be deleted via the API).
 
