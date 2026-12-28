@@ -291,6 +291,9 @@ Parity gaps vs the stock GUI (not done):
   exported as PKCS#12 (opened with openssl), outside request signed, revocation list created, certificate revoked and
   restored, everything deleted. The REST API cannot generate an authority with any empty name field, so the form
   requires all five.
+- Checked with v1.13.13: expiry dates and status show, and a signed outside request has no Export with Key button.
+  The autofill hints on the certificate name fields did not stop one password manager extension from adding its icon
+  to them.
 - State kill, IPsec/OpenVPN dialogs, interface edit pages, settings pages were not exercised live.
 - Disabled `uitest` user left on the lab VM (local users cannot be deleted via the API).
 
