@@ -305,7 +305,7 @@ touches nginx.
   with unit tests and a local stand-in box, not yet on the appliance.
 - An upgrade removes the previous build's files. A tab opened before it reloads itself when a lazy file fails to
   load (`src/utils/reloadOnStaleChunk.ts`: at most once a minute, only while the server answers). Checked with two local
-  builds, not yet across an upgrade on the box; tabs running a build without this still need a manual reload.
+  builds, and on the box from v1.13.4 to v1.13.5 (2026-12-27); tabs running a build without this still need a manual reload.
 - Verified on VM 190 (CE 2.9.2, API 2.11.1) with a tarball served from the dev machine: install (with
   JWTAuth turned off first), upgrade (config.toml kept), uninstall, `--dir` validation; in a browser:
   login, dashboard with live data, reload on a deep hash route. Also verified with the real
