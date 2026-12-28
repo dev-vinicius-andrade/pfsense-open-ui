@@ -40,21 +40,25 @@ describe('pickDefaultVpnTab', () => {
 });
 
 describe('tab badges', () => {
-  const tunnel = (id: number, enabled = true) => ({ id, enabled }) as WireGuardTunnel;
+  const tunnel = (id: number, enabled = true) => ({ id, ifname: `tun_wg${id}`, enabled }) as WireGuardTunnel;
   const server = (vpnid: number, enabled = true) => ({ vpnid, enabled }) as OpenVpnServer;
   const p1 = (ikeid: number, enabled = true) => ({ ikeid, enabled }) as IpsecPhase1;
 
   it('WireGuard counts enabled tunnels reported up', () => {
     expect(wireGuardBadge([tunnel(1), tunnel(2), tunnel(3, false)], [
-      { id: 1, status: 'up', peers_connected: 1, bytes_in: 0, bytes_out: 0 },
-      { id: 3, status: 'up', peers_connected: 0, bytes_in: 0, bytes_out: 0 },
+      { name: 'tun_wg1', status: 'up' },
+      { name: 'tun_wg3', status: 'up' },
     ])).toBe('1/3 tunnels up');
   });
 
   it('OpenVPN counts running servers', () => {
     expect(openVpnBadge([server(1), server(2)], [
-      { vpnid: 2, status: 'up', connected_clients: 3, bytes_in: 0, bytes_out: 0 },
+      { vpnid: 1, status: 'down', connected_clients: 0 },
+      { vpnid: 2, status: 'up', connected_clients: 3 },
     ])).toBe('1/2 servers running');
+    // A peer-to-peer server has no server status.
+    expect(openVpnBadge([server(1), server(2)], [{ vpnid: 2, status: 'up', connected_clients: 1 }])).toBe('1/1 servers running');
+    expect(openVpnBadge([server(1)], [])).toBeUndefined();
   });
 
   it('IPsec counts established phase 1 entries and pluralises', () => {

@@ -43,7 +43,7 @@ let csos: Row[] = [{ id: 0, common_name: 'alice', description: 'Fixed address', 
 
 const lists: Record<string, Row[]> = {
   '/status/openvpn/servers': [{
-    id: 0, name: 'Road warrior UDP4:1194', mode: 'server_tls_user',
+    id: 0, vpnid: 1, name: 'Road warrior UDP4:1194', mode: 'server_tls_user',
     conns: [{ common_name: 'alice', user_name: 'alice', remote_host: '203.0.113.7:51000', virtual_addr: '10.8.0.50', virtual_addr6: '', bytes_recv: 52000, bytes_sent: 910000, connect_time: '2026-12-28 09:00:00', cipher: 'AES-256-GCM' }],
     routes: [{ common_name: 'alice', remote_host: '203.0.113.7:51000', virtual_addr: '10.8.0.50', last_time: '2026-12-28 09:10:00' }],
   }],

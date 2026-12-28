@@ -88,8 +88,8 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
   const peers = peersData?.data ?? [];
   const statuses = statusData?.data ?? [];
 
-  const getTunnelStatus = (id: number): WireGuardTunnelStatus | undefined =>
-    statuses.find((s) => s.id === id);
+  const getTunnelStatus = (ifname: string | undefined): WireGuardTunnelStatus | undefined =>
+    statuses.find((s) => s.name === ifname);
 
   const deleteTunnelMutation = useMutation({
     mutationFn: deleteWireGuardTunnel,
@@ -250,7 +250,7 @@ export function WireGuardTab({ config }: WireGuardTabProps) {
             </TableHead>
             <TableBody>
               {tunnels.map((tunnel) => {
-                const status = getTunnelStatus(tunnel.id);
+                const status = getTunnelStatus(tunnel.ifname);
                 const tunnelPeers = peers.filter((p) => p.tunnel_id === tunnel.id);
                 return (
                   <TableRow key={tunnel.id}>

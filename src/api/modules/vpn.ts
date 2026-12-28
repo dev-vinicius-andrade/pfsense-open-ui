@@ -127,13 +127,11 @@ export interface OpenVpnClientCreateInput {
 
 export interface OpenVpnClientUpdateInput extends Partial<OpenVpnClientCreateInput> {}
 
+/** Derived from `/status/openvpn/servers`, which has no status field of its own. */
 export interface OpenVpnServerStatus {
   vpnid: number;
-  status: 'up' | 'down' | 'reconnecting';
+  status: 'up' | 'down';
   connected_clients: number;
-  bytes_in: number;
-  bytes_out: number;
-  uptime_seconds?: number;
 }
 
 // --- WireGuard ---
@@ -200,12 +198,9 @@ export interface WireGuardPeerCreateInput {
 export interface WireGuardPeerUpdateInput extends Partial<WireGuardPeerCreateInput> {}
 
 export interface WireGuardTunnelStatus {
-  id: number;
+  /** Interface name (`tun_wg0`), the tunnel's `ifname`. The status has no id. */
+  name: string;
   status: 'up' | 'down';
-  peers_connected: number;
-  bytes_in: number;
-  bytes_out: number;
-  last_handshake?: string;
 }
 
 // --- IPsec ---
@@ -853,8 +848,23 @@ export async function deleteOpenVpnClient(id: number): Promise<ApiResponse<null>
 
 // --- OpenVPN Status API ---
 
+/**
+ * The API lists the enabled multi-client servers only. When pfSense cannot reach a server's daemon, it answers a
+ * single connection named `[error]` instead of the connections.
+ */
+export function normalizeOpenVpnServerStatus(raw: Raw): OpenVpnServerStatus {
+  const connections = (Array.isArray(raw.conns) ? raw.conns : []) as Raw[];
+  const failed = connections.some((c) => c.common_name === '[error]');
+  return {
+    vpnid: Number(raw.vpnid),
+    status: failed ? 'down' : 'up',
+    connected_clients: failed ? 0 : connections.length,
+  };
+}
+
 export async function fetchOpenVpnServerStatus(): Promise<ApiResponse<OpenVpnServerStatus[]>> {
-  return get<ApiResponse<OpenVpnServerStatus[]>>('/status/openvpn/servers');
+  const response = await get<ApiResponse<Raw[]>>('/status/openvpn/servers');
+  return { ...response, data: (response.data ?? []).map(normalizeOpenVpnServerStatus) };
 }
 
 // --- WireGuard Tunnel API ---
@@ -930,7 +940,9 @@ export async function applyWireGuardChanges(): Promise<ApiResponse<null>> {
 // --- WireGuard Status API ---
 
 export async function fetchWireGuardTunnelStatus(): Promise<ApiResponse<WireGuardTunnelStatus[]>> {
-  return get<ApiResponse<WireGuardTunnelStatus[]>>('/status/wireguard/tunnels');
+  const response = await get<ApiResponse<WireGuardTunnelStatus[]>>('/status/wireguard/tunnels');
+  // The answer nests the peers with their pre-shared keys; only what is shown is kept.
+  return { ...response, data: (response.data ?? []).map(({ name, status }) => ({ name, status })) };
 }
 
 // --- IPsec Phase 1 API ---

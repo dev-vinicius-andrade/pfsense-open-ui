@@ -115,7 +115,7 @@ describe('VPN route-backed tabs', () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(router.state.location.pathname).toBe('/vpn');
 
-    resolveWg([{ id: 1, enabled: true, name: 'wg0', listen_port: 51820, private_key: '', public_key: '', addresses: [], description: '' }]);
+    resolveWg([{ id: 1, ifname: 'tun_wg0', enabled: true, name: 'wg0', listen_port: 51820, private_key: '', public_key: '', addresses: [], description: '' }]);
     await waitFor(() => expect(router.state.location.pathname).toBe('/vpn/wireguard'));
   });
 
@@ -126,12 +126,12 @@ describe('VPN route-backed tabs', () => {
 
   it('tab labels carry live status badges from the shared queries', async () => {
     api.wgTunnels = () => Promise.resolve([
-      { id: 1, enabled: true, name: 'wg0', listen_port: 51820, private_key: '', public_key: '', addresses: [], description: '' },
+      { id: 1, ifname: 'tun_wg0', enabled: true, name: 'wg0', listen_port: 51820, private_key: '', public_key: '', addresses: [], description: '' },
       { id: 2, enabled: true, name: 'wg1', listen_port: 51821, private_key: '', public_key: '', addresses: [], description: '' },
     ]);
-    api.wgStatus = [{ id: 1, status: 'up', peers_connected: 1, bytes_in: 0, bytes_out: 0 }];
+    api.wgStatus = [{ name: 'tun_wg0', status: 'up' }];
     api.ovpnServers = [server];
-    api.ovpnStatus = [{ vpnid: 1, status: 'up', connected_clients: 2, bytes_in: 0, bytes_out: 0 }];
+    api.ovpnStatus = [{ vpnid: 1, status: 'up', connected_clients: 2 }];
     renderAt('/vpn/wireguard');
     expect(await screen.findByRole('tab', { name: 'WireGuard · 1/2 tunnels up' })).toBeTruthy();
     expect(await screen.findByRole('tab', { name: 'OpenVPN · 1/1 servers running' })).toBeTruthy();
