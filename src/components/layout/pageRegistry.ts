@@ -22,6 +22,7 @@ export const PAGE_REGISTRY: PageEntry[] = [
   // Firewall sub-pages
   { id: 'firewall-aliases', label: 'Aliases', path: '/firewall/aliases', icon: 'Label', category: 'firewall', isTopLevel: false },
   { id: 'firewall-schedules', label: 'Schedules', path: '/firewall/schedules', icon: 'Schedule', category: 'firewall', isTopLevel: false },
+  { id: 'firewall-shaper', label: 'Traffic Shaper', path: '/firewall/shaper', icon: 'ShowChart', category: 'firewall', isTopLevel: false },
   { id: 'firewall-advanced', label: 'Advanced Settings', path: '/firewall/advanced', icon: 'Tune', category: 'firewall', isTopLevel: false },
 
   // NAT sub-pages

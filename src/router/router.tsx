@@ -20,6 +20,7 @@ import { NatPage } from '@/pages/nat/NatPage';
 import { FirewallRulesPage } from '@/pages/firewall/FirewallRulesPage';
 import { AliasesPage } from '@/pages/firewall/AliasesPage';
 import { SchedulesPage } from '@/pages/firewall/SchedulesPage';
+import { ShaperPage } from '@/pages/firewall/ShaperPage';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { DhcpLeasesPage } from '@/pages/services/DhcpLeasesPage';
 import { DhcpStaticMappingsPage } from '@/pages/services/DhcpStaticMappingsPage';
@@ -81,6 +82,11 @@ const routes: RouteObject[] = [
                   path: 'schedules',
                   element: <SchedulesPage />,
                   handle: { breadcrumb: 'Schedules' },
+                },
+                {
+                  path: 'shaper',
+                  element: <ShaperPage />,
+                  handle: { breadcrumb: 'Traffic Shaper' },
                 },
                 {
                   path: 'advanced',

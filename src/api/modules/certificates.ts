@@ -1,6 +1,7 @@
 /** Certificate authorities, issued certificates and revocation lists (REST API v2, `/system/...`). */
-import { get, post, del } from '../client';
+import { get, post, patch, del } from '../client';
 import type { ApiResponse } from '../types';
+import { companion } from '../companion';
 
 export interface CertificateAuthority {
   id: number;
@@ -11,6 +12,7 @@ export interface CertificateAuthority {
   crt: string;
   trust: boolean;
   randomserial: boolean;
+  serial?: number;
 }
 
 export interface RevokedCertificate {
@@ -29,6 +31,9 @@ export interface RevocationList {
   caref: string;
   /** `internal` lists are made and signed by this firewall; `existing` ones were imported. */
   method: 'internal' | 'existing';
+  lifetime?: number | null;
+  /** The list itself (PEM). */
+  text?: string | null;
   cert?: RevokedCertificate[] | null;
 }
 
@@ -191,4 +196,34 @@ export async function revokeCertificate(listId: number, certref: string, reason:
 
 export async function unrevokeCertificate(listId: number, id: number): Promise<void> {
   await del('/system/crl/revoked_certificate', { params: { parent_id: listId, id } });
+}
+
+export interface AuthorityChanges {
+  descr: string;
+  trust: boolean;
+  randomserial: boolean;
+  /** The next serial number; unused with random serials. */
+  serial: number;
+  /** Only to replace the certificate or the key. */
+  crt?: string;
+  prv?: string;
+}
+
+export async function updateAuthority(id: number, changes: AuthorityChanges): Promise<void> {
+  await patch('/system/certificate_authority', { id, ...changes });
+}
+
+/** The data of an imported list is replaced with `replaceRevocationText`; this API cannot change it. */
+export async function updateRevocationList(id: number, changes: { descr: string; lifetime?: number }): Promise<void> {
+  await patch('/system/crl', { id, ...changes });
+}
+
+/** Through `companion/`: PATCH cannot change `text`. */
+export async function replaceRevocationText(crlref: string, text: string): Promise<void> {
+  await companion(post('/openui/certificate/revocation_list', { crlref, text }));
+}
+
+/** Through `companion/`: adds the signed certificate to a pending request and links its authority. */
+export async function completeSigningRequest(certref: string, crt: string): Promise<void> {
+  await companion(post('/openui/certificate/complete', { certref, crt }));
 }

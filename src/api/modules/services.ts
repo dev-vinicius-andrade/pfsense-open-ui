@@ -207,14 +207,8 @@ export type SshAuthMethod = 'password_or_key' | 'key' | 'both';
 export interface SshSettings {
   enable: boolean;
   port: number;
-  root_login: boolean;
   auth_method: SshAuthMethod;
   permit_agent_forwarding: boolean;
-  permit_tunnel: boolean;
-  idle_timeout: number;
-  login_grace_time: number;
-  max_sessions: number;
-  max_startups: string;
 }
 
 // --- Cron Job Types ---
@@ -763,14 +757,8 @@ export function normalizeSshSettings(raw: Record<string, unknown>): SshSettings 
   return {
     enable: Boolean(raw.enable),
     port: Number(raw.port ?? 22),
-    root_login: true,
     auth_method: raw.sshdkeyonly === 'enabled' ? 'key' : raw.sshdkeyonly === 'both' ? 'both' : 'password_or_key',
     permit_agent_forwarding: Boolean(raw.sshdagentforwarding),
-    permit_tunnel: false,
-    idle_timeout: 0,
-    login_grace_time: 0,
-    max_sessions: 0,
-    max_startups: '',
   };
 }
 

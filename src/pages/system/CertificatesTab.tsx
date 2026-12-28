@@ -25,6 +25,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import KeyIcon from '@mui/icons-material/Key';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DescriptionIcon from '@mui/icons-material/Description';
+import TaskAltIcon from '@mui/icons-material/TaskAlt';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
@@ -41,6 +42,7 @@ import { CreateCsrDialog, ViewCsrDialog } from './CsrDialogs';
 import { certificateQueryKeys, fetchAuthorities, fetchRevocationLists, renewCertificate } from '@/api/modules/certificates';
 import { AuthoritiesSection } from './AuthoritiesSection';
 import { RevocationSection } from './RevocationSection';
+import { CompleteRequestDialog } from './CertificateEditDialogs';
 import { PlainField } from './KeyFields';
 import { ExportPkcs12Dialog, NewCertificateDialog, SignRequestDialog } from './IssueDialogs';
 import { RenewDialog, Section, SectionHeader } from './certificateCommon';
@@ -89,6 +91,7 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
   const [issuing, setIssuing] = useState<'new' | 'sign' | null>(null);
   const [renewed, setRenewed] = useState<Certificate | null>(null);
   const [exported, setExported] = useState<Certificate | null>(null);
+  const [completed, setCompleted] = useState<Certificate | null>(null);
 
   const authoritiesQuery = useQuery({ queryKey: certificateQueryKeys.authorities, queryFn: fetchAuthorities });
   const listsQuery = useQuery({ queryKey: certificateQueryKeys.revocationLists, queryFn: fetchRevocationLists, enabled: showRevocation });
@@ -199,6 +202,13 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
                           </IconButton>
                         </Tooltip>
                       )}
+                      {isUnsigned(cert) && (
+                        <Tooltip title="Add Signed Certificate">
+                          <IconButton size="small" aria-label={`Complete request ${cert.descr}`} onClick={() => setCompleted(cert)}>
+                            <TaskAltIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       {!isUnsigned(cert) && (
                         <>
                           <Tooltip title="Export Certificate">
@@ -251,6 +261,8 @@ export function CertificatesTab({ config }: CertificatesTabProps) {
       {issuing === 'sign' && <SignRequestDialog authorities={authorities} onClose={() => setIssuing(null)} />}
       {renewed && <RenewDialog name={renewed.descr} renew={(o) => renewCertificate(renewed.refid, o)} onClose={() => setRenewed(null)} />}
       {exported && <ExportPkcs12Dialog refid={exported.refid} name={exported.descr} onClose={() => setExported(null)} />}
+
+      {completed && <CompleteRequestDialog request={completed} onClose={() => setCompleted(null)} />}
 
       {csrDialogOpen && <CreateCsrDialog onClose={() => setCsrDialogOpen(false)} />}
       {viewedRequest?.csr && (

@@ -116,31 +116,7 @@ export function SshTab({ config: _config }: SshTabProps = {}) {
               <MenuItem value="both">Require Both Password and Public Key</MenuItem>
             </Select>
           </FormControl>
-          <TextField
-            label="Idle Timeout (seconds)"
-            type="number"
-            value={effective?.idle_timeout ?? 0}
-            onChange={(e) => handleSettingChange('idle_timeout', Number(e.target.value))}
-            sx={{ maxWidth: 200 }}
-            helperText="0 = no timeout"
-          />
-          <TextField
-            label="Max Sessions"
-            type="number"
-            value={effective?.max_sessions ?? 10}
-            onChange={(e) => handleSettingChange('max_sessions', Number(e.target.value))}
-            sx={{ maxWidth: 200 }}
-          />
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2 }}>
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effective?.root_login ?? false}
-                  onChange={(e) => handleSettingChange('root_login', e.target.checked)}
-                />
-              }
-              label="Root Login"
-            />
             <FormControlLabel
               control={
                 <Checkbox
@@ -149,15 +125,6 @@ export function SshTab({ config: _config }: SshTabProps = {}) {
                 />
               }
               label="Agent Forwarding"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effective?.permit_tunnel ?? false}
-                  onChange={(e) => handleSettingChange('permit_tunnel', e.target.checked)}
-                />
-              }
-              label="Permit Tunnel"
             />
           </Box>
           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>

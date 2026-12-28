@@ -7,6 +7,7 @@ import AddIcon from '@mui/icons-material/Add';
 import AutorenewIcon from '@mui/icons-material/Autorenew';
 import DeleteIcon from '@mui/icons-material/Delete';
 import DownloadIcon from '@mui/icons-material/Download';
+import EditIcon from '@mui/icons-material/Edit';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
@@ -15,6 +16,7 @@ import {
   deleteAuthority, generateAuthority, importAuthority, renewAuthority, type CertificateAuthority,
 } from '@/api/modules/certificates';
 import { EMPTY_KEY_FORM, checkAuthorityForm, toKeyAndSubject, type KeyForm } from './certificateForm';
+import { EditAuthorityDialog } from './CertificateEditDialogs';
 import { KeyFields, PlainField, PlaceFields, SubjectField } from './KeyFields';
 import { Check, FormDialog, PemField, RenewDialog, Section, SectionHeader } from './certificateCommon';
 import { fileName, saveFile, useReloadCertificates } from './certificateFiles';
@@ -84,6 +86,7 @@ export function AuthoritiesSection({ authorities, loading, failed }: {
   const [importing, setImporting] = useState(false);
   const [renewed, setRenewed] = useState<CertificateAuthority | null>(null);
   const [deleted, setDeleted] = useState<CertificateAuthority | null>(null);
+  const [edited, setEdited] = useState<CertificateAuthority | null>(null);
   const deletion = useMutation({
     mutationFn: deleteAuthority,
     // Ids are positions: keep the list out of reach until it is reloaded.
@@ -126,6 +129,11 @@ export function AuthoritiesSection({ authorities, loading, failed }: {
                         <DownloadIcon fontSize="small" />
                       </IconButton>
                     </Tooltip>
+                    <Tooltip title="Edit">
+                      <IconButton size="small" aria-label={`Edit authority ${ca.descr}`} onClick={() => setEdited(ca)}>
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                     <Tooltip title="Renew">
                       <IconButton size="small" aria-label={`Renew authority ${ca.descr}`} onClick={() => setRenewed(ca)}>
                         <AutorenewIcon fontSize="small" />
@@ -145,6 +153,7 @@ export function AuthoritiesSection({ authorities, loading, failed }: {
       )}
       {creating && <CreateAuthorityDialog authorities={authorities} onClose={() => setCreating(false)} />}
       {importing && <ImportAuthorityDialog onClose={() => setImporting(false)} />}
+      {edited && <EditAuthorityDialog authority={edited} onClose={() => setEdited(null)} />}
       {renewed && <RenewDialog name={renewed.descr} renew={(o) => renewAuthority(renewed.refid, o)} onClose={() => setRenewed(null)} />}
       <ConfirmDialog
         open={deleted !== null}
