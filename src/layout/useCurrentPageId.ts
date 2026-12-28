@@ -18,6 +18,7 @@ const PATH_TO_PAGE_ID: Record<string, string> = {
   '/firewall/aliases': 'firewall-aliases',
   '/firewall/schedules': 'firewall-schedules',
   '/firewall/advanced': 'firewall-advanced',
+  '/firewall/shaper': 'firewall-shaper',
   '/nat': 'nat',
   '/interfaces': 'interfaces',
   '/interfaces/gre': 'interfaces-gre',

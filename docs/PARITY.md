@@ -13,10 +13,9 @@ Can be built now, like the rest of the UI.
 | Area | Missing |
 |------|---------|
 | Diagnostics | Configuration history (view), pf tables, delete one ARP entry |
-| Certificates | Attach a signed certificate to a pending signing request, edit an authority or revocation list |
 | DNS | Resolver access lists, host override aliases (resolver and forwarder) |
 | Services | saved Wake-on-LAN devices (the REST API can only send), service watchdog, one NTP time server at a time |
-| Firewall | Traffic shaper queues and limiters |
+| Firewall | Traffic shaper queues nested inside other queues (the API keeps one level and drops the rest when the shaper is saved) |
 | Routing | Default gateway, gateway group priorities |
 | Users | expiration date, user certificates, authorized SSH keys, IPsec pre-shared key |
 | VPN | OpenVPN client-specific overrides and client export, WireGuard service settings, IPsec child SA status |
@@ -29,16 +28,16 @@ The UI needs another way to reach these (see below).
 
 | Area | Stock pages |
 |------|-------------|
-| Backup and recovery | Auto config backup, factory defaults (backup and restore go through our own endpoints, `companion/`) |
+| Backup and recovery | Auto config backup, factory defaults (backup and restore go through our own endpoints, `companion/`; so do NPt, queue status, completing a signing request and replacing an imported revocation list) |
 | DHCP | Empty lease times on an extra pool or static mapping (the API stores 7200 / 86400 instead; the UI copies the server's) |
 | Interfaces | Assigning is covered; PPP, QinQ, GIF, wireless |
 | DNS | Resolver advanced settings page (hide identity, prefetch, query logging and so on), custom options |
 | Services | Captive portal and vouchers, dynamic DNS, RFC 2136, check IP, SNMP, UPnP, IGMP proxy, PPPoE server, NTP ACLs, GPS and PPS |
 | VPN | L2TP, IPsec mobile clients, pre-shared keys and advanced settings |
-| Firewall | NPt, alias import |
-| Diagnostics | File editor |
+| Firewall | Traffic shaper wizards |
+| Diagnostics | Limiter info, file editor |
 | System | User manager settings (which server signs users in, session timeout), update settings, patches, setup wizard |
-| Status | Traffic shaper queues, monitoring (RRD) history, NTP, DNS resolver, filter reload |
+| Status | Monitoring (RRD) history, NTP, DNS resolver, filter reload |
 
 Also to check field by field: general setup, interface settings. Firewall rules still lack: separators,
 multi-select, state and byte counters, the automatic rules, and the options the REST API does not have (tagged match, state

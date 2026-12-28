@@ -22,6 +22,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -36,6 +37,7 @@ import {
   type AliasInput,
 } from '@/api/modules/firewall';
 import { AliasFormDialog } from './AliasFormDialog';
+import { AliasImportDialog } from './AliasImportDialog';
 import { errorMessage, useFirewallWrite } from './useFirewallWrite';
 
 const aliasTypeColorMap: Record<string, 'default' | 'primary' | 'secondary' | 'info' | 'success' | 'warning'> = {
@@ -51,6 +53,7 @@ const aliasTypeColorMap: Record<string, 'default' | 'primary' | 'secondary' | 'i
 export function AliasesPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [formOpen, setFormOpen] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [editing, setEditing] = useState<Alias | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Alias | null>(null);
 
@@ -92,6 +95,9 @@ export function AliasesPage() {
           <>
             <Button startIcon={<RefreshIcon />} onClick={() => refetch()} disabled={isLoading}>
               Refresh
+            </Button>
+            <Button startIcon={<UploadFileIcon />} onClick={() => setImporting(true)} disabled={isLoading}>
+              Import
             </Button>
             <Button
               variant="contained"
@@ -195,6 +201,8 @@ export function AliasesPage() {
           </Table>
         </TableContainer>
       )}
+
+      {importing && <AliasImportDialog existing={aliases.map((a) => a.name)} onClose={() => setImporting(false)} />}
 
       <AliasFormDialog
         open={formOpen}

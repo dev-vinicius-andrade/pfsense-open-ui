@@ -31,7 +31,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   // /vpn/<tab>
   'wireguard', 'openvpn', 'ipsec',
   // /firewall/<sub-page>
-  'rules', 'aliases', 'schedules', 'advanced',
+  'rules', 'aliases', 'schedules', 'advanced', 'shaper',
 ]);
 
 export const SLUG_REQUIRED_MESSAGE = 'URL is required.';

@@ -7,6 +7,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import BlockIcon from '@mui/icons-material/Block';
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
 import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
 import { EmptyState } from '@/components/shared/EmptyState';
@@ -17,6 +18,7 @@ import {
 } from '@/api/modules/certificates';
 import { FormDialog, PemField, Section, SectionHeader } from './certificateCommon';
 import { PlainField } from './KeyFields';
+import { EditRevocationListDialog } from './CertificateEditDialogs';
 import { useReloadCertificates } from './certificateFiles';
 
 function CreateListDialog({ authorities, onClose }: { authorities: CertificateAuthority[]; onClose: () => void }) {
@@ -131,6 +133,7 @@ export function RevocationSection({ lists, authorities, certificates, loading, f
   // By refid: ids are positions and the open list is read again after every change.
   const [opened, setOpened] = useState<string | null>(null);
   const [deleted, setDeleted] = useState<RevocationList | null>(null);
+  const [edited, setEdited] = useState<RevocationList | null>(null);
   const deletion = useMutation({
     mutationFn: deleteRevocationList,
     onSettled: async () => { await reload(); setDeleted(null); },
@@ -172,6 +175,11 @@ export function RevocationSection({ lists, authorities, certificates, loading, f
                         </IconButton>
                       </Tooltip>
                     )}
+                    <Tooltip title="Edit">
+                      <IconButton size="small" aria-label={`Edit list ${list.descr}`} onClick={() => setEdited(list)}>
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                     <Tooltip title="Delete">
                       <IconButton size="small" color="error" aria-label={`Delete list ${list.descr}`} onClick={() => setDeleted(list)}>
                         <DeleteIcon fontSize="small" />
@@ -185,6 +193,7 @@ export function RevocationSection({ lists, authorities, certificates, loading, f
         </TableContainer>
       )}
       {creating && <CreateListDialog authorities={authorities} onClose={() => setCreating(false)} />}
+      {edited && <EditRevocationListDialog list={edited} onClose={() => setEdited(null)} />}
       {openedList && <RevokedDialog list={openedList} certificates={certificates} onClose={() => setOpened(null)} />}
       <ConfirmDialog
         open={deleted !== null}

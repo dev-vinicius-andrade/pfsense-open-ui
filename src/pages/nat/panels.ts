@@ -12,6 +12,10 @@ const OneToOneNatPanel = lazy(() =>
   import('./panels/OneToOneNatPanel').then((m) => ({ default: m.OneToOneNatPanel })),
 );
 
+const NptPanel = lazy(() =>
+  import('./panels/NptPanel').then((m) => ({ default: m.NptPanel })),
+);
+
 // Canvas-based default layout (pixels).
 // Panels arranged vertically: port-forwards, outbound-nat, one-to-one-nat
 const FULL_WIDTH = '100%';
@@ -84,6 +88,20 @@ export const NAT_PANELS: PanelDefinition[] = [
       { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showRefreshButton', label: 'Show Refresh Button', type: 'boolean', defaultValue: true, section: 'Features' },
       { key: 'showAddButton', label: 'Show Add Button', type: 'boolean', defaultValue: true, section: 'Features' },
+    ],
+  },
+  {
+    id: 'npt',
+    title: 'NPt',
+    description: 'IPv6 network prefix translation',
+    component: NptPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'primary',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showInterface', label: 'Show Interface', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description', type: 'boolean', defaultValue: true, section: 'Columns' },
     ],
   },
 ];

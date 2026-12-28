@@ -250,10 +250,35 @@ export const SEED_USER_GROUPS: Row[] = [
   { name: 'all', description: 'All Users', member: ['admin', 'readonly'], priv: [], scope: 'system' },
   { name: 'viewers', description: 'Read-only', member: ['readonly'], priv: ['page-dashboard-all'], scope: 'local' },
 ];
+const queue = (id: number, name: string, extra: Row = {}): Row => ({
+  id, name, enabled: true, priority: null, qlimit: 50, description: '', default: false, bandwidth: 20, bandwidthtype: '%', ...extra,
+});
+export const SEED_SHAPERS: Row[] = [
+  {
+    interface: 'wan', enabled: true, scheduler: 'HFSC', bandwidth: 100, bandwidthtype: 'Mb', qlimit: 50, tbrconfig: null,
+    queue: [queue(0, 'qDefault', { default: true }), queue(1, 'qVoIP', { description: 'Phones', bandwidth: 10 })],
+  },
+];
+export const SEED_LIMITERS: Row[] = [
+  {
+    name: 'GuestDownload', enabled: true, description: 'Per guest host', mask: 'dstaddress', maskbits: 32, maskbitsv6: 128,
+    aqm: 'droptail', sched: 'wf2q+', bandwidth: [{ bw: 20, bwscale: 'Mb', bwsched: 'none' }], queue: [], qlimit: null, ecn: false,
+    delay: null, plr: null, buckets: null,
+  },
+];
+export const SEED_NPT_RULES: Row[] = [
+  {
+    interface: 'wan', disabled: false, descr: 'LAN prefix', src: 'fd00:10::', srcmask: 64, srcnot: false,
+    dsttype: 'network', dst: '2001:db8:10::', dstmask: 64, dstnot: false,
+  },
+];
 
 export const REST_SEED: Record<string, Row[]> = {
   '/users': SEED_USERS,
   '/user/groups': SEED_USER_GROUPS,
+  '/firewall/traffic_shapers': SEED_SHAPERS,
+  '/firewall/traffic_shaper/limiters': SEED_LIMITERS,
+  '/openui/firewall/nat/npt/rules': SEED_NPT_RULES,
   '/firewall/rules': SEED_FIREWALL_RULES,
   '/firewall/nat/port_forwards': SEED_PORT_FORWARDS,
   '/firewall/nat/outbound/mappings': SEED_OUTBOUND_MAPPINGS,

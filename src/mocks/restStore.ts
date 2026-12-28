@@ -549,6 +549,76 @@ G4eIkekCY3DArhpv2TcsdQ86N6IHrrY=
 const OPENVPN_PROTOCOLS = ['UDP4', 'UDP6', 'UDP', 'TCP4', 'TCP6', 'TCP'] as const;
 const OPENVPN_MODES = ['p2p_tls', 'server_tls', 'server_user', 'server_tls_user'] as const;
 
+// --- Traffic shaper, limiters and NPt ---
+
+const params = (prefix: string, names: string[]) =>
+  Object.fromEntries(names.map((name): [string, Field] => [`param_${prefix}_${name}`, num(null)]));
+const limiterQueueFields: Record<string, Field> = {
+  name: needed({ check: (v) => (/^[\w-]+$/.test(v) ? null : 'may only contain letters, numbers, _ and -') }),
+  enabled: bool(), description: str(), mask: str('none', { choices: ['none', 'srcaddress', 'dstaddress'] }),
+  maskbits: num(32, { min: 1, max: 32 }), maskbitsv6: num(128, { min: 1, max: 128 }), qlimit: num(null, { min: 1 }),
+  ecn: bool(), aqm: needed({ choices: ['droptail', 'codel', 'pie', 'red', 'gred'] }),
+  plr: num(null, { min: 0, max: 1 }), buckets: num(null, { min: 16, max: 65535 }), weight: num(null, { min: 1, max: 100 }),
+  pie_onoff: bool(), pie_capdrop: bool(), pie_qdelay: bool(), pie_pderand: bool(),
+  ...params('codel', ['target', 'interval']), ...params('pie', ['target', 'tupdate', 'alpha', 'beta', 'max_burst', 'max_ecnth']),
+  ...params('red', ['w_q', 'min_th', 'max_th', 'max_p']), ...params('gred', ['w_q', 'min_th', 'max_th', 'max_p']),
+};
+const limiterFields: Record<string, Field> = {
+  ...limiterQueueFields,
+  sched: needed({ choices: ['wf2q+', 'fifo', 'qfq', 'rr', 'prio', 'fq_codel', 'fq_pie'] }),
+  delay: num(null, { min: 0, max: 10000 }),
+  bandwidth: { kind: 'object[]', required: true },
+  queue: { kind: 'object[]', init: [], readOnly: true },
+  ...params('fq_codel', ['target', 'interval', 'quantum', 'limit', 'flows']),
+  ...params('fq_pie', ['target', 'tupdate', 'alpha', 'beta', 'max_burst', 'max_ecnth', 'quantum', 'limit', 'flows']),
+};
+const curveFields = (name: string): Record<string, Field> => ({
+  [name]: bool(), [`${name}_m1`]: optional(), [`${name}_d`]: num(null, { min: 1 }), [`${name}_m2`]: optional(),
+});
+const shaperQueueFields: Record<string, Field> = {
+  name: needed({ check: (v) => (/^\w{1,15}$/.test(v) ? null : 'must be at most 15 letters, numbers or _') }),
+  enabled: bool(), priority: num(null, { min: 0, max: 15 }), qlimit: { kind: 'number', required: true, min: 1 },
+  description: str(), default: bool(), red: bool(), rio: bool(), ecn: bool(), codel: bool(), bandwidth: num(null, { min: 1 }),
+  bandwidthtype: optional({ choices: ['%', 'b', 'Kb', 'Mb', 'Gb'] }), buckets: num(null), hogs: num(null), borrow: bool(),
+  ...curveFields('upperlimit'), ...curveFields('realtime'), ...curveFields('linkshare'),
+};
+const QUEUE_PATHS: Record<string, { parents: string; fields: Record<string, Field> }> = {
+  '/firewall/traffic_shaper/queue': { parents: '/firewall/traffic_shapers', fields: shaperQueueFields },
+  '/firewall/traffic_shaper/limiter/queue': { parents: '/firewall/traffic_shaper/limiters', fields: limiterQueueFields },
+};
+
+const shaperCollections = (): Collection[] => [
+  {
+    one: '/firewall/traffic_shaper', many: '/firewall/traffic_shapers', rows: [], applyPath: '/firewall/apply',
+    fields: {
+      interface: needed({ fixed: true }), enabled: bool(true), scheduler: needed({ choices: ['HFSC', 'CBQ', 'FAIRQ', 'CODELQ', 'PRIQ'] }),
+      bandwidth: { kind: 'number', required: true, min: 1 }, bandwidthtype: needed({ choices: ['%', 'b', 'Kb', 'Mb', 'Gb'] }),
+      qlimit: num(null, { min: 1 }), tbrconfig: num(null, { min: 1 }), queue: { kind: 'object[]', init: [], readOnly: true },
+    },
+    validate: (row, current, rowsOf) =>
+      sameAs(row, current, rowsOf('/firewall/traffic_shapers'), ['interface']) ? "Field 'interface' must be unique." : null,
+  },
+  {
+    one: '/firewall/traffic_shaper/limiter', many: '/firewall/traffic_shaper/limiters', rows: [], applyPath: '/firewall/apply',
+    fields: limiterFields,
+    validate: (row, current, rowsOf) =>
+      sameAs(row, current, rowsOf('/firewall/traffic_shaper/limiters'), ['name']) ? "Field 'name' must be unique." : null,
+  },
+  {
+    one: '/openui/firewall/nat/npt/rule', many: '/openui/firewall/nat/npt/rules', rows: [], applyPath: '/firewall/apply',
+    fields: {
+      interface: needed(), disabled: bool(), descr: str(), src: needed(), srcmask: num(64, { min: 1, max: 128 }), srcnot: bool(),
+      dsttype: str('network'), dst: str(), dstmask: num(64, { min: 1, max: 128 }), dstnot: bool(),
+    },
+    validate: (row) => {
+      if (familyOf(String(row.src)) !== 'inet6') return 'Field `src` must be an IPv6 prefix.';
+      if (row.dsttype !== 'network') return null;
+      if (familyOf(String(row.dst)) !== 'inet6') return 'Field `dst` must be an IPv6 prefix.';
+      return row.srcmask === row.dstmask ? null : 'The specified source prefix size must be equal to the destination prefix size.';
+    },
+  },
+];
+
 function collections(isAlias: (name: string) => boolean): Collection[] {
   const address = addressCheck(isAlias);
   const portRange = portCheck({ range: true }, isAlias);
@@ -1402,7 +1472,7 @@ function demoDiagnostics() {
 }
 
 export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}) {
-  const all = collections((name) => aliasNames().includes(name));
+  const all = [...collections((name) => aliasNames().includes(name)), ...shaperCollections()];
   const { demoCapture, demoNetworkTool, demoReport } = demoDiagnostics();
   const single = singletons();
   const pending = new Set<string>();
@@ -1532,6 +1602,22 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
 
   /** Endpoints that do something once. The certificate ones can do no real cryptography here. */
   const actions: Record<string, (input: Row) => Row> = {
+    '/openui/certificate/complete': (input) => {
+      need(input, ['certref', 'crt']);
+      const certificate = byRef('/system/certificates', input.certref, 'certref');
+      if (!certificate.csr || certificate.crt) throw new ApiFailure(409, 'This certificate is not waiting for a signature.');
+      if (!String(input.crt).trim().startsWith('-----BEGIN CERTIFICATE-----')) throw new ApiFailure(400, 'Field `crt` is not a PEM certificate.');
+      Object.assign(certificate, { crt: input.crt, csr: null });
+      return { certref: input.certref };
+    },
+    '/openui/certificate/revocation_list': (input) => {
+      need(input, ['crlref', 'text']);
+      const list = byRef('/system/crls', input.crlref, 'crlref');
+      if (list.method === 'internal') throw new ApiFailure(409, 'The firewall writes this list itself.');
+      if (!String(input.text).trim().startsWith('-----BEGIN X509 CRL-----')) throw new ApiFailure(400, 'Field `text` is not a PEM revocation list.');
+      list.text = input.text;
+      return { crlref: input.crlref };
+    },
     '/openui/diagnostics/packet_capture': (input) => demoCapture(input),
     '/openui/diagnostics/network': (input) => demoNetworkTool(input),
     '/openui/diagnostics/report': (input) => demoReport(input),
@@ -1615,6 +1701,40 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     return entry;
   };
 
+  /** Queues live inside their shaper or limiter and are numbered per parent. */
+  const childQueue = (method: string, path: string, input: Row): Row => {
+    const { parents, fields } = QUEUE_PATHS[path];
+    const owner = all.find((c) => c.many === parents)!;
+    const parent = find(owner, { id: input.parent_id });
+    const queues = (parent.queue ?? []) as Row[];
+    const current = method === 'POST' ? null : queues.find((q) => String(q.id) === String(input.id));
+    if (current === undefined) throw new ApiFailure(404, `Object with ID \`${String(input.id)}\` does not exist.`);
+    let row = current;
+    if (method === 'DELETE') parent.queue = queues.filter((q) => q !== current);
+    else {
+      row = buildRow(fields, input, current);
+      if (sameAs(row, current, queues, ['name'])) throw new ApiFailure(400, "Field 'name' must be unique.");
+      parent.queue = current ? queues.map((q) => (q === current ? row! : q)) : [...queues, row];
+    }
+    (parent.queue as Row[]).forEach((q, i) => { q.id = i; });
+    changed(owner);
+    return row!;
+  };
+
+  /** Made up counters that grow with time, so rates show. */
+  const queueStatus = (): Row[] => {
+    const tick = Math.floor(Date.now() / 100);
+    return rowsOf('/firewall/traffic_shapers').flatMap((shaper) => {
+      const queues = (shaper.queue ?? []) as Row[];
+      return [{ name: shaper.interface, parent: null }, ...queues.map((q) => ({ name: q.name, parent: shaper.interface }))].map(
+        (q, i) => ({
+          interface: shaper.interface, ...q, packets: tick * (i + 1), bytes: tick * 900 * (i + 1), dropped: 0,
+          queue_length: 0, queue_limit: 50, borrows: 0, suspends: 0,
+        }),
+      );
+    }).map((row, id) => ({ id, ...row }));
+  };
+
   const matches = (row: Row, filters: Row) =>
     Object.entries(filters).every(([key, value]) => {
       const [name, op] = key.split('__');
@@ -1660,6 +1780,16 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     if (path === '/system/crl/revoked_certificate') {
       allow(path, method, ['POST', 'DELETE']);
       return { status: 200, data: revoked(method, params) };
+    }
+
+    if (QUEUE_PATHS[path]) {
+      allow(path, method, ['POST', 'PATCH', 'DELETE']);
+      return { status: 200, data: childQueue(method, path, params) };
+    }
+
+    if (path === '/openui/status/queues') {
+      allow(path, method, ['GET']);
+      return { status: 200, data: queueStatus() };
     }
 
     if (actions[path]) {
