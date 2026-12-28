@@ -27,6 +27,16 @@ const CronJobsPanel = lazy(() =>
   import('./panels/CronJobsPanel').then((m) => ({ default: m.CronJobsPanel })),
 );
 
+const Dhcp6ServerPanel = lazy(() =>
+  import('./panels/Dhcp6ServerPanel').then((m) => ({ default: m.Dhcp6ServerPanel })),
+);
+const Dhcp6RelayPanel = lazy(() =>
+  import('./panels/Dhcp6RelayPanel').then((m) => ({ default: m.Dhcp6RelayPanel })),
+);
+const RouterAdvertisementPanel = lazy(() =>
+  import('./panels/RouterAdvertisementPanel').then((m) => ({ default: m.RouterAdvertisementPanel })),
+);
+
 // Canvas-based default layout (pixels).
 // All panels stacked vertically, full width.
 const FULL_WIDTH = '100%';
@@ -143,6 +153,42 @@ export const SERVICES_PANELS: PanelDefinition[] = [
       { key: 'showCommand', label: 'Show Command Column', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
     ],
+  },
+  {
+    id: 'dhcpv6-server',
+    title: 'DHCPv6 Server',
+    description: 'DHCPv6 server settings, pools and static mappings',
+    component: Dhcp6ServerPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showPools', label: 'Show Additional Pools', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showStaticMappings', label: 'Show Static Mappings', type: 'boolean', defaultValue: true, section: 'Display' },
+    ],
+  },
+  {
+    id: 'dhcpv6-relay',
+    title: 'DHCPv6 Relay',
+    description: 'Forward DHCPv6 requests to another server',
+    component: Dhcp6RelayPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'router-advertisement',
+    title: 'Router Advertisement',
+    description: 'IPv6 router advertisements per interface',
+    component: RouterAdvertisementPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
   },
 ];
 
