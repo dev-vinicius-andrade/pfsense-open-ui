@@ -74,7 +74,7 @@ function SettingsForm({ stored, onSaved }: { stored: AcbSettings; onSaved: () =>
       </Box>
       <TextField label="Hint/Identifier" value={values.hint} onChange={(e) => change({ hint: e.target.value })} helperText="Stored in plain text with each backup" />
       <TextField label="Manual Backup Limit" value={values.numman} onChange={(e) => change({ numman: e.target.value.replace(/\D/g, '') })} helperText="Manual backups kept on the server, up to 50" />
-      <FormControlLabel label="List the newest backups first" control={<Checkbox checked={values.reverse} onChange={(e) => change({ reverse: e.target.checked })} />} />
+      <FormControlLabel label="List the newest backups first" control={<Checkbox checked={values.newest_first} onChange={(e) => change({ newest_first: e.target.checked })} />} />
       <Box sx={{ display: 'flex', justifyContent: 'flex-end' }}>
         <Button variant="contained" onClick={() => save.mutate()} disabled={save.isPending || short || mismatch || (!has_password && !password)}>
           Save

@@ -11,4 +11,20 @@ describe('companion files', () => {
       expect(readFileSync(resolve(dir, file), 'utf8'), file).toMatch(new RegExp(`^class ${name}\\b`, 'm'));
     }
   });
+
+  // RESERVED_FIELD_NAMES of the package (Core/Globals.inc). The constructor throws on them, which `php -l` does not
+  // catch, and the installer then removes every endpoint of ours.
+  it('declares no field with a name the REST API package reserves', () => {
+    const reserved = [
+      'id', 'parent_id', '_links', 'apply', 'async', 'limit', 'offset', 'extra', 'placement', 'append', 'remove',
+      'reverse', 'api_host', 'api_port', 'api_protocol', 'api_username', 'api_key', 'validate_certs', 'objects',
+      'lookup_fields', 'parent_lookup_query', 'query_params',
+    ];
+    const dir = resolve('companion', 'Models');
+    for (const file of readdirSync(dir)) {
+      const source = readFileSync(resolve(dir, file), 'utf8');
+      const fields = [...source.matchAll(/^\s*public \w+Field \$(\w+);/gm)].map((match) => match[1]);
+      expect(fields.filter((name) => reserved.includes(name)), file).toEqual([]);
+    }
+  });
 });
