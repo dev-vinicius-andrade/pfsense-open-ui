@@ -284,6 +284,9 @@ Parity gaps vs the stock GUI (not done):
   cannot have empty lease times: the API stores 7200/86400, so the UI sends the server's times for blank ones
   (checked on the box with v1.13.9, also when an edit empties a time). DHCPv6 and relay are missing. Full gap list:
   `docs/PARITY.md`.
+- Reboot button and DNS resolver domain overrides: checked on VM 190 with v1.13.10. An override was added, edited to
+  use TLS, applied (seen in the unbound config) and deleted. The box rebooted from the button and served the UI again
+  after about 84 s; the browser session survived the reboot.
 - State kill, IPsec/OpenVPN dialogs, interface edit pages, settings pages were not exercised live.
 - Disabled `uitest` user left on the lab VM (local users cannot be deleted via the API).
 
