@@ -219,6 +219,7 @@ export const ARP_TABLE_PANELS: PanelDefinition[] = [
       { key: 'showInterface', label: 'Show Interface', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showType', label: 'Show Type', type: 'boolean', defaultValue: true, section: 'Columns' },
       { key: 'showExpires', label: 'Show Expires', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean', defaultValue: true, section: 'Features' },
       { key: 'showSearch', label: 'Show Search Box', type: 'boolean', defaultValue: true, section: 'Features' },
       { key: 'showRefreshButton', label: 'Show Refresh Button', type: 'boolean', defaultValue: true, section: 'Features' },
       { key: 'showEntryCount', label: 'Show Entry Count', type: 'boolean', defaultValue: true, section: 'Features' },
@@ -298,7 +299,35 @@ export const ROUTING_PANELS: PanelDefinition[] = [
   },
 ];
 
+// Default gateway, on the routing page
+ROUTING_PANELS.push({
+  id: 'default-gateway',
+  title: 'Default Gateway',
+  description: 'Which gateway or gateway group is the default',
+  component: lazy(() => import('./panels/DefaultGatewayPanel').then((m) => ({ default: m.DefaultGatewayPanel }))),
+  defaultLayout: { x: 0, y: ROW_HEIGHT * 3, width: FULL_WIDTH, height: 320 },
+  category: 'primary',
+  minWidth: 300,
+  minHeight: 200,
+  componentConfigSchema: [],
+});
+
+export const PF_TABLES_PANELS: PanelDefinition[] = [
+  {
+    id: 'pf-tables',
+    title: 'Tables',
+    description: 'The address tables of the packet filter',
+    component: lazy(() => import('./panels/PfTablesPanel').then((m) => ({ default: m.PfTablesPanel }))),
+    defaultLayout: { x: 0, y: 0, width: '100%', height: 640 },
+    category: 'primary',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+];
+
 // Auto-register on module load
+registerPanels('pf-tables', PF_TABLES_PANELS);
 registerPanels('system', SYSTEM_PANELS);
 registerPanels('arp-table', ARP_TABLE_PANELS);
 registerPanels('routing', ROUTING_PANELS);

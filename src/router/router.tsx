@@ -26,6 +26,7 @@ import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { DhcpLeasesPage } from '@/pages/services/DhcpLeasesPage';
 import { DhcpStaticMappingsPage } from '@/pages/services/DhcpStaticMappingsPage';
 import { ArpTablePage } from '@/pages/system/ArpTablePage';
+import { PfTablesPage } from '@/pages/system/PfTablesPage';
 import { RoutingPage } from '@/pages/system/RoutingPage';
 import { AdvancedPage } from '@/pages/system/AdvancedPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
@@ -172,6 +173,11 @@ const routes: RouteObject[] = [
               path: 'system/arp-table',
               element: <ArpTablePage />,
               handle: { breadcrumb: 'ARP Table' },
+            },
+            {
+              path: 'system/pf-tables',
+              element: <PfTablesPage />,
+              handle: { breadcrumb: 'pf Tables' },
             },
             {
               path: 'system/routing',

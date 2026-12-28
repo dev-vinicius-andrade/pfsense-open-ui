@@ -30,6 +30,7 @@ import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
 import { isMissingEndpoint } from '@/api/modules/backup';
 import { DnsForwarderSettingsFields } from './DnsForwarderSettingsFields';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
+import { HostAliasesButton } from './HostAliases';
 import {
   fetchDnsForwarderSettings,
   updateDnsForwarderSettings,
@@ -344,6 +345,7 @@ export function DnsForwarderTab({ config }: DnsForwarderTabProps = {}) {
                     <TableCell>{override.ip_address}</TableCell>
                     <TableCell>{override.description || '-'}</TableCell>
                     <TableCell align="right">
+                      <HostAliasesButton owner="dns_forwarder" override={override} onChanged={() => setHasPendingChanges(true)} />
                       <Tooltip title="Edit">
                         <IconButton
                           size="small"

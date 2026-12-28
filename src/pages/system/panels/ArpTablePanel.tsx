@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
@@ -12,11 +12,16 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
+  IconButton,
 } from '@mui/material';
+import DeleteIcon from '@mui/icons-material/Delete';
+import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
+import { deleteArpEntry } from '@/api/modules/gaps';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { EmptyState } from '@/components/shared/EmptyState';
-import { fetchArpTable, systemQueryKeys } from '@/api/modules/system';
+import { fetchArpTable, systemQueryKeys, type ArpEntry } from '@/api/modules/system';
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { ARP_TABLE_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';
@@ -37,6 +42,7 @@ export function ArpTablePanel({ panelId, layout }: ArpTablePanelProps) {
     showInterface: (resolved.showInterface as boolean) ?? true,
     showType: (resolved.showType as boolean) ?? true,
     showExpires: (resolved.showExpires as boolean) ?? true,
+    showDeleteAction: (resolved.showDeleteAction as boolean) ?? true,
     showSearch: (resolved.showSearch as boolean) ?? true,
     showRefreshButton: (resolved.showRefreshButton as boolean) ?? true,
     showEntryCount: (resolved.showEntryCount as boolean) ?? true,
@@ -46,6 +52,15 @@ export function ArpTablePanel({ panelId, layout }: ArpTablePanelProps) {
   const showToolbar = config.showSearch || config.showRefreshButton || config.showEntryCount;
 
   const [searchText, setSearchText] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<ArpEntry | null>(null);
+  const queryClient = useQueryClient();
+  const deleteMutation = useMutation({
+    mutationFn: deleteArpEntry,
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: systemQueryKeys.arpTable });
+      setDeleteTarget(null);
+    },
+  });
 
   const {
     data: arpData,
@@ -144,6 +159,7 @@ export function ArpTablePanel({ panelId, layout }: ArpTablePanelProps) {
                   {config.showInterface && <TableCell>Interface</TableCell>}
                   {config.showType && <TableCell>Type</TableCell>}
                   {config.showExpires && <TableCell>Expires</TableCell>}
+                  {config.showDeleteAction && <TableCell align="right">Actions</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -162,6 +178,20 @@ export function ArpTablePanel({ panelId, layout }: ArpTablePanelProps) {
                       </TableCell>
                     )}
                     {config.showExpires && <TableCell>{entry.expires ?? '-'}</TableCell>}
+                    {config.showDeleteAction && (
+                      <TableCell align="right">
+                        <Tooltip title="Delete">
+                          <IconButton
+                            size="small"
+                            color="error"
+                            aria-label={`Delete ARP entry ${entry.ip_address}`}
+                            onClick={() => setDeleteTarget(entry)}
+                          >
+                            <DeleteIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      </TableCell>
+                    )}
                   </TableRow>
                 ))}
               </TableBody>
@@ -169,6 +199,18 @@ export function ArpTablePanel({ panelId, layout }: ArpTablePanelProps) {
           </TableContainer>
         )}
       </Paper>
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete ARP Entry"
+        message={`Delete the ARP entry of ${deleteTarget?.ip_address}? The device is asked for its address again when needed.`}
+        confirmLabel="Delete"
+        destructive
+        onConfirm={() => {
+          if (deleteTarget && !deleteMutation.isPending) deleteMutation.mutate(deleteTarget);
+        }}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </Box>
   );
 }
