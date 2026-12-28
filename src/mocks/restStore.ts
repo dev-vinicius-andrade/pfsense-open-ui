@@ -1105,6 +1105,16 @@ const singletons = (): Record<string, Singleton> => ({
     fields: { mode: needed({ choices: ['automatic', 'hybrid', 'advanced', 'disabled'] }) },
     row: { mode: 'automatic' },
   },
+  '/services/dhcp_relay': {
+    fields: {
+      enable: bool(),
+      interface: { kind: 'string[]', init: [] },
+      agentoption: bool(),
+      carpstatusvip: str('none'),
+      server: { kind: 'string[]', init: [] },
+    },
+    row: { enable: false, interface: [], agentoption: false, carpstatusvip: 'none', server: [] },
+  },
   '/services/ssh': {
     fields: {
       enable: bool(),
@@ -1313,8 +1323,15 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
   const generated = () => ({ crt: SAMPLE_CERTIFICATE, prv: 'kept on the firewall' });
   const keyFields = ['descr', 'keytype', 'digest_alg', 'dn_commonname'];
 
-  /** The endpoints that make, sign or renew something. Nothing here can do real cryptography. */
+  /** Endpoints that do something once. The certificate ones can do no real cryptography here. */
   const actions: Record<string, (input: Row) => Row> = {
+    '/services/wake_on_lan/send': (input) => {
+      need(input, ['interface', 'mac_addr']);
+      if (!/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(String(input.mac_addr))) {
+        throw new ApiFailure(400, 'Field `mac_addr` must be a valid MAC address.');
+      }
+      return { ...input };
+    },
     '/system/certificate_authority/generate': (input) => {
       need(input, input.is_intermediate ? [...keyFields, 'caref'] : keyFields);
       if (input.is_intermediate) byRef('/system/certificate_authorities', input.caref, 'caref');
@@ -1398,6 +1415,11 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       // Like the API, a port inside a LAGG is not listed.
       const bundled = new Set(rowsOf('/interface/laggs').flatMap((l) => l.members as string[]));
       return method === 'GET' ? { status: 200, data: devices(rowsOf).filter((d) => !bundled.has(String(d.if))) } : null;
+    }
+
+    // Like the API: the relay and the DHCP server exclude each other.
+    if (path === '/services/dhcp_relay' && method === 'PATCH' && params.enable === true && rowsOf('/services/dhcp_servers').some((s) => s.enable)) {
+      throw new ApiFailure(409, 'DHCP Relay cannot be enabled while DHCP Server is enabled on any interface.');
     }
 
     const settings = single[path];

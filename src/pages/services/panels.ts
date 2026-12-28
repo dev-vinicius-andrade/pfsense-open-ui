@@ -17,6 +17,12 @@ const NtpPanel = lazy(() =>
 const SshPanel = lazy(() =>
   import('./panels/SshPanel').then((m) => ({ default: m.SshPanel })),
 );
+const DhcpRelayPanel = lazy(() =>
+  import('./panels/DhcpRelayPanel').then((m) => ({ default: m.DhcpRelayPanel })),
+);
+const WakeOnLanPanel = lazy(() =>
+  import('./panels/WakeOnLanPanel').then((m) => ({ default: m.WakeOnLanPanel })),
+);
 const CronJobsPanel = lazy(() =>
   import('./panels/CronJobsPanel').then((m) => ({ default: m.CronJobsPanel })),
 );
@@ -96,6 +102,30 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [
+    ],
+  },
+  {
+    id: 'dhcp-relay',
+    title: 'DHCP Relay',
+    description: 'Forward DHCP requests to another server',
+    component: DhcpRelayPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+  {
+    id: 'wake-on-lan',
+    title: 'Wake-on-LAN',
+    description: 'Wake devices over the network',
+    component: WakeOnLanPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showDevices', label: 'Show Known Devices', type: 'boolean', defaultValue: true, section: 'Display' },
     ],
   },
   {
