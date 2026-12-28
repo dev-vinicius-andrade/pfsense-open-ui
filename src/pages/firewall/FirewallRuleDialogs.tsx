@@ -32,6 +32,8 @@ export function FirewallRuleDialogs() {
  const {
  editingRule,
  setEditingRule,
+ copySource,
+ addAtTop,
  dialogOpen,
  setDialogOpen,
  setHasPendingChanges,
@@ -82,7 +84,9 @@ export function FirewallRuleDialogs() {
  if (editingRule) {
  updateMutation.mutate({ rule: editingRule, input: formData });
  } else {
- createMutation.mutate(formData);
+ // Ids are positions, so a copy goes after its source and "top" is 0.
+ const placement = copySource ? copySource.id + 1 : addAtTop ? 0 : undefined;
+ createMutation.mutate(placement === undefined ? formData : { ...formData, placement });
  }
  };
 
@@ -112,11 +116,11 @@ export function FirewallRuleDialogs() {
  <>
  {/* Create / Edit Dialog */}
  <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth>
- <DialogTitle>{editingRule ? 'Edit Firewall Rule' : 'Create Firewall Rule'}</DialogTitle>
+ <DialogTitle>{editingRule ? 'Edit Firewall Rule' : copySource ? 'Copy Firewall Rule' : 'Create Firewall Rule'}</DialogTitle>
  <Box sx={{ px: 3, pb: 3 }}>
  <MutationErrorAlert error={createMutation.error ?? updateMutation.error} sx={{ mb: 2 }} />
  <FirewallRuleForm
- initialData={editingRule ?? newRuleDefaults}
+ initialData={editingRule ?? copySource ?? newRuleDefaults}
  onSubmit={handleFormSubmit}
  onCancel={() => setDialogOpen(false)}
  isSubmitting={isSubmitting}

@@ -2,6 +2,7 @@ import { get, post, patch, del } from '@/api/client';
 import type { ApiResponse } from '@/api/types';
 import { changedFields } from '@/api/wireDiff';
 import { portToWire } from '@/utils/ports';
+import { isBuiltinAddress, splitInvert } from '@/utils/filterAddress';
 
 // --- Types ---
 
@@ -12,9 +13,48 @@ export const FIREWALL_PROTOCOLS = [
 ] as const;
 export type FirewallProtocol = (typeof FIREWALL_PROTOCOLS)[number];
 export type AddressFamily = 'inet' | 'inet6' | 'inet46';
-export type SourceDestType = 'single' | 'network' | 'alias' | 'any';
+/** `builtin`: an interface's subnets or address, this firewall, or PPPoE / L2TP clients. */
+export type SourceDestType = 'single' | 'network' | 'alias' | 'any' | 'builtin';
 
-export interface FirewallRule {
+export const ICMP_TYPES = [
+  'any', 'althost', 'dataconv', 'echorep', 'echoreq', 'inforep', 'inforeq', 'ipv6-here', 'ipv6-where', 'maskrep',
+  'maskreq', 'mobredir', 'mobregrep', 'mobregreq', 'paramprob', 'photuris', 'redir', 'routeradv', 'routersol', 'skip',
+  'squench', 'timerep', 'timereq', 'timex', 'trace', 'unreach',
+] as const;
+export const STATE_TYPES = ['keep state', 'sloppy state', 'synproxy state', 'none'] as const;
+export type StateType = (typeof STATE_TYPES)[number];
+export const TCP_FLAGS = ['fin', 'syn', 'rst', 'psh', 'ack', 'urg', 'ece', 'cwr'] as const;
+export const DSCP_VALUES = [
+  'af11', 'af12', 'af13', 'af21', 'af22', 'af23', 'af31', 'af32', 'af33', 'af41', 'af42', 'af43', 'VA', 'EF',
+  'cs1', 'cs2', 'cs3', 'cs4', 'cs5', 'cs6', 'cs7', '0x01', '0x02', '0x04',
+] as const;
+export type RuleDirection = 'any' | 'in' | 'out';
+
+/** Fields beyond the basics, shared by a stored rule and what a form sends. Floating only: `quick`, `direction`. */
+export interface FirewallRuleOptions {
+  source_invert?: boolean;
+  destination_invert?: boolean;
+  log?: boolean;
+  /** `''` = the default gateway. */
+  gateway?: string;
+  /** ICMP rules only. */
+  icmptype?: string[];
+  quick?: boolean;
+  direction?: RuleDirection;
+  statetype?: StateType;
+  /** TCP rules only, like the two flag lists. */
+  tcp_flags_any?: boolean;
+  tcp_flags_set?: string[];
+  tcp_flags_out_of?: string[];
+  tag?: string;
+  dscp?: string;
+  dnpipe?: string;
+  pdnpipe?: string;
+  defaultqueue?: string;
+  ackqueue?: string;
+}
+
+export interface FirewallRule extends FirewallRuleOptions {
   id: number;
   position: number;
   enabled: boolean;
@@ -32,13 +72,16 @@ export interface FirewallRule {
   destination_address?: string;
   destination_port?: string;
   schedule?: string;
-  gateway?: string;
+  /** Set on the rule a port forward created; read-only. */
+  associated_rule_id?: string;
   description: string;
   created_at?: string;
   updated_at?: string;
 }
 
-export interface FirewallRuleCreateInput {
+export interface FirewallRuleCreateInput extends FirewallRuleOptions {
+  /** Position in the full rule list; without it the rule goes to the end. */
+  placement?: number;
   enabled?: boolean;
   action: FirewallAction;
   interfaces: string[];
@@ -140,19 +183,20 @@ export const firewallQueryKeys = {
 
 const IP_RE = /^(\d{1,3}\.){3}\d{1,3}(\/\d+)?$|^[0-9a-f:]+(\/\d+)?$/i;
 
-function endpointFromWire(value: unknown): { type: SourceDestType; address?: string } {
-  if (value == null || value === '' || value === 'any') return { type: 'any' };
-  const v = String(value);
-  if (v.includes('/')) return { type: 'network', address: v };
-  if (IP_RE.test(v) && /[.:]/.test(v)) return { type: 'single', address: v };
-  return { type: 'alias', address: v }; // alias name or interface keyword (lan, wan:ip, ...)
+function endpointFromWire(wire: unknown): { type: SourceDestType; address?: string; invert: boolean } {
+  if (wire == null || wire === '' || wire === 'any') return { type: 'any', invert: false };
+  const { invert, value: v } = splitInvert(String(wire));
+  if (isBuiltinAddress(v)) return { type: 'builtin', address: v, invert };
+  if (v.includes('/')) return { type: 'network', address: v, invert };
+  if (IP_RE.test(v) && /[.:]/.test(v)) return { type: 'single', address: v, invert };
+  return { type: 'alias', address: v, invert };
 }
 
 /** Never falls back to `any`: a missing address would silently open the rule to everyone. */
-function endpointToWire(field: string, type: SourceDestType | undefined, address?: string): string {
+function endpointToWire(field: string, type: SourceDestType | undefined, address?: string, invert?: boolean): string {
   if (type === 'any') return 'any';
   if (!address) throw new Error(`The rule ${field} has no address. Choose one, or set the type to Any.`);
-  return address;
+  return invert ? `!${address}` : address;
 }
 
 /**
@@ -176,12 +220,29 @@ export function normalizeFirewallRule(raw: Record<string, unknown>): FirewallRul
     protocol: (raw.protocol == null ? 'any' : String(raw.protocol)) as FirewallProtocol,
     source_type: src.type,
     source_address: src.address,
+    source_invert: src.invert,
     source_port: raw.source_port == null ? undefined : String(raw.source_port),
     destination_type: dst.type,
     destination_address: dst.address,
+    destination_invert: dst.invert,
     destination_port: raw.destination_port == null ? undefined : String(raw.destination_port),
     schedule: raw.sched ? String(raw.sched) : undefined,
     gateway: raw.gateway ? String(raw.gateway) : undefined,
+    log: Boolean(raw.log),
+    icmptype: strList(raw.icmptype).length > 0 ? strList(raw.icmptype) : ['any'],
+    quick: Boolean(raw.quick),
+    direction: (raw.direction || 'any') as RuleDirection,
+    statetype: (raw.statetype || 'keep state') as StateType,
+    tcp_flags_any: Boolean(raw.tcp_flags_any),
+    tcp_flags_set: strList(raw.tcp_flags_set),
+    tcp_flags_out_of: strList(raw.tcp_flags_out_of),
+    tag: String(raw.tag ?? ''),
+    dscp: String(raw.dscp ?? ''),
+    dnpipe: String(raw.dnpipe ?? ''),
+    pdnpipe: String(raw.pdnpipe ?? ''),
+    defaultqueue: String(raw.defaultqueue ?? ''),
+    ackqueue: String(raw.ackqueue ?? ''),
+    associated_rule_id: raw.associated_rule_id ? String(raw.associated_rule_id) : undefined,
     description: String(raw.descr ?? ''),
     created_at: typeof raw.created_time === 'number' ? new Date(raw.created_time * 1000).toISOString() : undefined,
     updated_at: typeof raw.updated_time === 'number' ? new Date(raw.updated_time * 1000).toISOString() : undefined,
@@ -196,16 +257,39 @@ export function toWireFirewallRule(input: Partial<FirewallRuleCreateInput>): Rec
   if (input.address_family !== undefined) wire.ipprotocol = input.address_family;
   if (input.protocol !== undefined) wire.protocol = input.protocol === 'any' ? null : input.protocol;
   if (input.source_type !== undefined || input.source_address !== undefined) {
-    wire.source = endpointToWire('source', input.source_type, input.source_address);
+    wire.source = endpointToWire('source', input.source_type, input.source_address, input.source_invert);
   }
   if (input.destination_type !== undefined || input.destination_address !== undefined) {
-    wire.destination = endpointToWire('destination', input.destination_type, input.destination_address);
+    wire.destination = endpointToWire('destination', input.destination_type, input.destination_address, input.destination_invert);
   }
   if (input.enabled !== undefined) wire.disabled = !input.enabled;
   if (input.description !== undefined) wire.descr = input.description;
   if (input.schedule !== undefined) wire.sched = input.schedule || null;
   if (input.source_port !== undefined) wire.source_port = portToWire(input.source_port);
   if (input.destination_port !== undefined) wire.destination_port = portToWire(input.destination_port);
+  if (input.log !== undefined) wire.log = input.log;
+  if (input.gateway !== undefined) wire.gateway = input.gateway || null;
+  if (input.icmptype !== undefined && (input.protocol ?? 'icmp') === 'icmp') {
+    wire.icmptype = input.icmptype.length > 0 ? input.icmptype : ['any'];
+  }
+  if (input.floating !== false) {
+    if (input.quick !== undefined) wire.quick = input.quick;
+    if (input.direction !== undefined) wire.direction = input.direction;
+  }
+  if (input.statetype !== undefined) wire.statetype = input.statetype;
+  if (input.tcp_flags_any !== undefined) {
+    // Flags of a rule that is no longer TCP are cleared.
+    const tcp = (input.protocol ?? 'tcp') === 'tcp';
+    const flags = (list?: string[]) => (tcp && !input.tcp_flags_any && list?.length ? list : null);
+    wire.tcp_flags_any = tcp && input.tcp_flags_any;
+    wire.tcp_flags_out_of = flags(input.tcp_flags_out_of);
+    wire.tcp_flags_set = flags(input.tcp_flags_set);
+  }
+  if (input.tag !== undefined) wire.tag = input.tag;
+  for (const name of ['dscp', 'dnpipe', 'pdnpipe', 'defaultqueue', 'ackqueue'] as const) {
+    if (input[name] !== undefined) wire[name] = input[name] || null;
+  }
+  if (input.placement !== undefined) wire.placement = input.placement;
   return wire;
 }
 
@@ -217,6 +301,24 @@ export async function fetchFirewallRules(): Promise<ApiResponse<FirewallRule[]>>
 export async function fetchFirewallRule(id: number): Promise<ApiResponse<FirewallRule>> {
   const response = await get<ApiResponse<Record<string, unknown>>>('/firewall/rule', { params: { id } });
   return { ...response, data: normalizeFirewallRule(response.data) };
+}
+
+const childNames = (rows: Record<string, unknown>[], own: boolean): string[] =>
+  rows.flatMap((row) => [
+    ...(own && row.name ? [String(row.name)] : []),
+    ...(Array.isArray(row.queue) ? (row.queue as Record<string, unknown>[]).map((q) => String(q.name)) : []),
+  ]);
+
+/** Names a rule can use as its in/out limiter: every limiter and limiter queue. */
+export async function fetchLimiterNames(): Promise<string[]> {
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/firewall/traffic_shaper/limiters');
+  return childNames(response.data ?? [], true);
+}
+
+/** Names of the traffic shaper queues, over all interfaces. */
+export async function fetchShaperQueueNames(): Promise<string[]> {
+  const response = await get<ApiResponse<Record<string, unknown>[]>>('/firewall/traffic_shapers');
+  return [...new Set(childNames(response.data ?? [], false))];
 }
 
 export async function createFirewallRule(

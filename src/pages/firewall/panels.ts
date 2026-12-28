@@ -54,6 +54,7 @@ export const FIREWALL_PANELS: PanelDefinition[] = [
  { key: 'showSearch', label: 'Show Search Filter', type: 'boolean', defaultValue: true, section: 'Toolbar' },
  { key: 'showRefresh', label: 'Show Refresh Button', type: 'boolean', defaultValue: true, section: 'Toolbar' },
  { key: 'showApplyButton', label: 'Show Apply Changes', type: 'boolean', defaultValue: true, section: 'Toolbar' },
+ { key: 'showAddTop', label: 'Show Add to Top', type: 'boolean', defaultValue: true, section: 'Toolbar' },
  ],
  },
  {

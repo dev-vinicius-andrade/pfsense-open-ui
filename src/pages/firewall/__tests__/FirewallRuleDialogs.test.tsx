@@ -37,6 +37,10 @@ function renderCreateDialog(url: string) {
     setDeleteTarget: vi.fn(),
     handleCreate: vi.fn(),
     handleEdit: vi.fn(),
+    copySource: null,
+    addAtTop: false,
+    handleCreateTop: vi.fn(),
+    handleCopy: vi.fn(),
   } as FirewallRuleContextValue;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

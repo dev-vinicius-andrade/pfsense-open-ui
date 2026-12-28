@@ -25,6 +25,9 @@ import {
   fetchVirtualIps,
   type OneToOneNatMapping,
 } from '@/api/modules/nat';
+import { splitInvert, withInvert } from '@/utils/filterAddress';
+import { AddressField, ToggleField } from './NatAddressFields';
+import { useAddressOptions } from './useAddressOptions';
 
 const oneToOneNatSchema = z.object({
   disabled: z.boolean(),
@@ -33,9 +36,32 @@ const oneToOneNatSchema = z.object({
   source: z.string().min(1, 'Internal IP is required'),
   destination: z.string(),
   descr: z.string(),
+  ipprotocol: z.enum(['inet', 'inet6']),
+  natreflection: z.enum(['default', 'enable', 'disable']),
+  nobinat: z.boolean(),
+  sourceInvert: z.boolean(),
+  destinationInvert: z.boolean(),
 });
 
 type OneToOneNatFormData = z.infer<typeof oneToOneNatSchema>;
+
+function formValues(mapping: OneToOneNatMapping | null): OneToOneNatFormData {
+  const source = splitInvert(mapping?.source ?? '');
+  const destination = splitInvert(mapping?.destination ?? '');
+  return {
+    disabled: mapping?.disabled ?? false,
+    interface: mapping?.interface ?? 'wan',
+    ipprotocol: mapping?.ipprotocol ?? 'inet',
+    external: mapping?.external ?? '',
+    source: source.value,
+    sourceInvert: source.invert,
+    destination: destination.value,
+    destinationInvert: destination.invert,
+    natreflection: mapping?.natreflection ?? 'default',
+    nobinat: mapping?.nobinat ?? false,
+    descr: mapping?.descr ?? '',
+  };
+}
 
 interface OneToOneNatFormDialogProps {
   open: boolean;
@@ -64,39 +90,13 @@ export function OneToOneNatFormDialog({
 
   const form = useForm<OneToOneNatFormData>({
     resolver: zodResolver(oneToOneNatSchema),
-    defaultValues: {
-      disabled: false,
-      interface: 'wan',
-      external: '',
-      source: '',
-      destination: '',
-      descr: '',
-    },
+    defaultValues: formValues(null),
   });
+  const addressOptions = useAddressOptions({ clients: true, subnets: true, addresses: true });
   const externalValue = useWatch({ control: form.control, name: 'external' });
 
   useEffect(() => {
-    if (open) {
-      if (initialValues) {
-        form.reset({
-          disabled: initialValues.disabled,
-          interface: initialValues.interface,
-          external: initialValues.external,
-          source: initialValues.source,
-          destination: initialValues.destination ?? '',
-          descr: initialValues.descr ?? '',
-        });
-      } else {
-        form.reset({
-          disabled: false,
-          interface: 'wan',
-          external: '',
-          source: '',
-          destination: '',
-          descr: '',
-        });
-      }
-    }
+    if (open) form.reset(formValues(initialValues));
   }, [open, initialValues, form]);
 
   const createMutation = useMutation({
@@ -121,7 +121,12 @@ export function OneToOneNatFormDialog({
   const isSubmitting = createMutation.isPending || updateMutation.isPending;
   const submitError = createMutation.error ?? updateMutation.error;
 
-  const handleSubmit = form.handleSubmit((data) => {
+  const handleSubmit = form.handleSubmit(({ sourceInvert, destinationInvert, ...values }) => {
+    const data = {
+      ...values,
+      source: withInvert(sourceInvert, values.source),
+      destination: withInvert(destinationInvert, values.destination),
+    };
     if (initialValues) {
       updateMutation.mutate({ mapping: initialValues, data });
     } else {
@@ -180,6 +185,19 @@ export function OneToOneNatFormDialog({
               />
             )}
           />
+          <Controller
+            name="ipprotocol"
+            control={form.control}
+            render={({ field }) => (
+              <FormControl fullWidth>
+                <InputLabel>Address Family</InputLabel>
+                <Select {...field} label="Address Family">
+                  <MenuItem value="inet">IPv4</MenuItem>
+                  <MenuItem value="inet6">IPv6</MenuItem>
+                </Select>
+              </FormControl>
+            )}
+          />
 
           <Controller
             name="external"
@@ -222,31 +240,63 @@ export function OneToOneNatFormDialog({
             name="source"
             control={form.control}
             render={({ field, fieldState }) => (
-              <TextField
-                {...field}
+              <AddressField
                 label="Internal IP"
                 placeholder="e.g. 192.168.1.100"
-                fullWidth
+                options={addressOptions}
+                value={field.value}
+                onChange={field.onChange}
                 error={!!fieldState.error}
                 helperText={fieldState.error?.message}
               />
             )}
           />
+          <Controller
+            name="sourceInvert"
+            control={form.control}
+            render={({ field }) => <ToggleField label="Invert internal match" value={field.value} onChange={field.onChange} />}
+          />
 
           <Controller
             name="destination"
             control={form.control}
-            render={({ field }) => (
-              <TextField
-                {...field}
+            render={({ field, fieldState }) => (
+              <AddressField
                 label="Destination"
                 placeholder="Leave empty for any"
-                fullWidth
-                helperText="Optional destination filter"
+                options={addressOptions}
+                value={field.value}
+                onChange={field.onChange}
+                error={!!fieldState.error}
+                helperText={fieldState.error?.message || "Optional destination filter"}
               />
             )}
           />
+          <Controller
+            name="destinationInvert"
+            control={form.control}
+            render={({ field }) => <ToggleField label="Invert destination match" value={field.value} onChange={field.onChange} />}
+          />
 
+          <Controller
+            name="natreflection"
+            control={form.control}
+            render={({ field }) => (
+              <FormControl fullWidth>
+                <InputLabel>NAT Reflection</InputLabel>
+                <Select {...field} label="NAT Reflection">
+                  <MenuItem value="default">System default</MenuItem>
+                  <MenuItem value="enable">Enable</MenuItem>
+                  <MenuItem value="disable">Disable</MenuItem>
+                </Select>
+              </FormControl>
+            )}
+          />
+          <Controller
+            name="nobinat"
+            control={form.control}
+            render={({ field }) => <ToggleField label="No BINAT (exclude matching traffic from later mappings)" value={field.value} onChange={field.onChange} />}
+          />
           <Controller
             name="descr"
             control={form.control}

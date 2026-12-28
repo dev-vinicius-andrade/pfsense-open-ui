@@ -25,6 +25,8 @@ import AddIcon from '@mui/icons-material/Add';
 import BlockIcon from '@mui/icons-material/Block';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import RuleIcon from '@mui/icons-material/Rule';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import EditIcon from '@mui/icons-material/Edit';
@@ -58,6 +60,8 @@ import { FLOATING_TAB_KEY, IFACE_PARAM, resolveActiveInterfaceTab } from '../act
 import { resolveComponentConfig } from '@/layout/resolveComponentConfig';
 import { FIREWALL_PANELS } from '../panels';
 import type { PanelLayout } from '@/layout/types';
+import { describeAddress } from '@/utils/filterAddress';
+import type { InterfaceConfig } from '@/api/modules/interfaces';
 
 
 // --- Action Chip Colors ---
@@ -79,7 +83,7 @@ const COL = {
   port: 96,
   gateway: 120,
   schedule: 120,
-  actions: 84,
+  actions: 116,
 } as const;
 
 // Text in a fixed-width cell: one line, ellipsis, full value on hover.
@@ -87,10 +91,12 @@ const cellText = { display: 'block', overflow: 'hidden', textOverflow: 'ellipsis
 
 // --- Helper Functions ---
 
-function formatAddress(type: string, address?: string): string {
+function formatAddress(type: string, address?: string, invert?: boolean, interfaces?: InterfaceConfig[]): string {
   if (type === 'any') return 'Any';
-  if (type === 'alias') return address ? `Alias: ${address}` : 'Alias';
-  return address ?? '-';
+  const not = invert ? 'not ' : '';
+  if (type === 'builtin' && address) return not + describeAddress(address, interfaces);
+  if (type === 'alias') return address ? `${not}Alias: ${address}` : 'Alias';
+  return address ? not + address : '-';
 }
 
 function filterRulesByInterface(rules: FirewallRule[], ifaceId: string): FirewallRule[] {
@@ -123,9 +129,11 @@ interface SortableRowProps {
   /** A move is being saved: ids are positions, so no other change may use them until the list is back. */
   isMoving: boolean;
   config: RuleTableConfig;
+  interfaces?: InterfaceConfig[];
+  onCopy: (rule: FirewallRule) => void;
 }
 
-function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, isMoving, config }: SortableRowProps) {
+function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, isMoving, config, interfaces, onCopy }: SortableRowProps) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: rule.id, disabled: isMobile || isMoving });
 
   const style: React.CSSProperties = {
@@ -170,12 +178,17 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, isM
           size="small"
           variant="outlined"
         />
+        {rule.log && (
+          <Tooltip title="Matches are logged">
+            <ReceiptLongIcon fontSize="inherit" sx={{ ml: 0.5, verticalAlign: 'middle' }} aria-label="Logged" />
+          </Tooltip>
+        )}
       </TableCell>
       {config.showProtocol && <TableCell>{rule.protocol.toUpperCase()}</TableCell>}
       {config.showSource && (
         <TableCell>
-          <Typography variant="body2" sx={cellText} title={formatAddress(rule.source_type, rule.source_address)}>
-            {formatAddress(rule.source_type, rule.source_address)}
+          <Typography variant="body2" sx={cellText} title={formatAddress(rule.source_type, rule.source_address, rule.source_invert, interfaces)}>
+            {formatAddress(rule.source_type, rule.source_address, rule.source_invert, interfaces)}
           </Typography>
         </TableCell>
       )}
@@ -184,9 +197,9 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, isM
           <Typography
             variant="body2"
             sx={cellText}
-            title={formatAddress(rule.destination_type, rule.destination_address)}
+            title={formatAddress(rule.destination_type, rule.destination_address, rule.destination_invert, interfaces)}
           >
-            {formatAddress(rule.destination_type, rule.destination_address)}
+            {formatAddress(rule.destination_type, rule.destination_address, rule.destination_invert, interfaces)}
           </Typography>
         </TableCell>
       )}
@@ -208,6 +221,11 @@ function SortableRow({ rule, onToggle, onEdit, onDelete, isMobile, isTablet, isM
         <Tooltip title="Edit">
           <IconButton size="small" onClick={() => onEdit(rule)} disabled={isMoving} aria-label="Edit rule">
             <EditIcon fontSize="small" />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="Copy">
+          <IconButton size="small" onClick={() => onCopy(rule)} disabled={isMoving} aria-label="Copy rule">
+            <ContentCopyIcon fontSize="small" />
           </IconButton>
         </Tooltip>
         <Tooltip title="Delete">
@@ -240,7 +258,7 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
   const queryClient = useQueryClient();
   const { enqueueSnackbar } = useSnackbar();
   const [searchParams] = useSearchParams();
-  const { setHasPendingChanges, handleEdit, handleCreate, setDeleteTarget } = useFirewallRuleContext();
+  const { setHasPendingChanges, handleEdit, handleCreate, handleCopy, setDeleteTarget } = useFirewallRuleContext();
 
   const definition = FIREWALL_PANELS.find((p) => p.id === panelId);
   const resolved = definition && layout
@@ -469,6 +487,8 @@ export function RuleTablePanel({ panelId, layout }: RuleTablePanelProps) {
                     isTablet={isTablet}
                     isMoving={reorderMutation.isPending}
                     config={config}
+                    interfaces={interfacesData}
+                    onCopy={handleCopy}
                   />
                 ))}
               </TableBody>

@@ -68,6 +68,8 @@ interface Collection {
   /** Extra effect of deleting one row. */
   onDelete?: (row: Row, rows: Row[]) => Row[];
   onCreate?: (row: Row, rows: Row[]) => void;
+  /** Keeps the objects of another list in step with a written or deleted row; returns that list's path. */
+  linked?: (event: 'create' | 'update' | 'delete', row: Row) => string | null;
   /**
    * Rules across fields and objects. Returns the reason for a 400, or throws another failure. `current` is
    * the stored row on update (null on create); `rowsOf` gives the rows of any list. May normalise `row`.
@@ -466,6 +468,30 @@ function phase2Problem(r: Row, phase1s: Row[]): string | null {
   return Number(r.rekey_time) >= Number(r.lifetime) ? "Field `rekey_time` must be less than the `lifetime` field's current value." : null;
 }
 
+// --- Rules of the firewall rule model ---
+
+const TCP_FLAGS = ['fin', 'syn', 'rst', 'psh', 'ack', 'urg', 'ece', 'cwr'];
+const tcpFlags = (when: (r: Row) => boolean): Field => ({
+  kind: 'string[]', init: null, nullable: true, when,
+  check: (v) => (TCP_FLAGS.includes(v) ? null : `must be one of [${TCP_FLAGS.join(', ')}]`),
+});
+
+function validateRule(r: Row): string | null {
+  const interfaces = r.interface as string[];
+  if (!r.floating && interfaces.length !== 1) return 'Field `interface` must have exactly one interface unless `floating` is enabled.';
+  if (r.statetype === 'synproxy state' && r.protocol !== 'tcp') {
+    return 'Field `statetype` cannot be set to `synproxy state` unless `protocol` is set to `tcp`.';
+  }
+  if (r.statetype === 'synproxy state' && r.gateway) return 'Field `statetype` cannot be set to `synproxy state` when a `gateway` value is set.';
+  const missing = ((r.tcp_flags_set ?? []) as string[]).find((flag) => !((r.tcp_flags_out_of ?? []) as string[]).includes(flag));
+  if (missing) return `Field \`tcp_flags_set\` value \`${missing}\` is not present in \`tcp_flags_out_of\`.`;
+  if (r.pdnpipe && !r.dnpipe) return 'Field `pdnpipe` cannot be set unless `dnpipe` is also set.';
+  if (r.pdnpipe && r.pdnpipe === r.dnpipe) return 'Field `pdnpipe` cannot use the same limiter as `dnpipe`.';
+  if (r.ackqueue && !r.defaultqueue) return 'Field `ackqueue` cannot be defined without `defaultqueue`.';
+  if (r.ackqueue && r.ackqueue === r.defaultqueue) return 'Field `ackqueue` cannot match the value of `defaultqueue`.';
+  return null;
+}
+
 // --- Rules of the certificate models ---
 
 /** The package's pattern, which does not cover the backslash it seems to name. */
@@ -567,6 +593,35 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
     row.vpnid = Math.max(0, ...rows.map((r) => Number(r.vpnid ?? 0))) + 1;
   };
 
+  /** The filter rule of a port forward, like the model's pre_apply_create, _update and _delete. */
+  const linkedRule = (event: 'create' | 'update' | 'delete', nat: Row): string | null => {
+    const id = String(nat.associated_rule_id ?? '');
+    if (id === '' || id === 'pass') return null;
+    const rules = result.find((c) => c.many === '/firewall/rules')!;
+    const existing = rules.rows.find((r) => r.associated_rule_id === id);
+    if (event === 'delete') {
+      rules.rows = rules.rows.filter((r) => r !== existing);
+    } else {
+      if (event === 'update' && !existing) return null;
+      // A rule has no protocol `any`: the appliance saves the port forward, then fails here.
+      if (nat.protocol === 'any') {
+        throw new ApiFailure(500, `Failed to ${event} associated firewall rule for port forward rule: Field \`protocol\` is invalid.`);
+      }
+      const values: Row = {
+        type: 'pass', disabled: nat.disabled, interface: [nat.interface], ipprotocol: nat.ipprotocol, protocol: nat.protocol,
+        source: nat.source, source_port: nat.source_port, destination: nat.target, destination_port: nat.local_port,
+      };
+      if (existing) Object.assign(existing, values);
+      else {
+        const rule = buildRow(rules.fields, { ...values, descr: `Associated rule for port forward rule ${id}` }, null);
+        rule.associated_rule_id = id;
+        rules.onCreate?.(rule, rules.rows);
+        rules.rows.push(rule);
+      }
+    }
+    return rules.many;
+  };
+
   const result: Collection[] = [
     {
       one: '/firewall/rule', many: '/firewall/rules', rows: [], applyPath: '/firewall/apply',
@@ -590,12 +645,19 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
         direction: str('any', { choices: ['any', 'in', 'out'], when: (r) => r.floating === true }),
         tracker: num(null, { readOnly: true }),
         associated_rule_id: optional({ readOnly: true }),
+        statetype: str('keep state', { choices: ['keep state', 'sloppy state', 'synproxy state', 'none'] }),
+        tcp_flags_any: bool(),
+        tcp_flags_out_of: tcpFlags((r) => r.tcp_flags_any !== true),
+        tcp_flags_set: tcpFlags((r) => r.tcp_flags_any !== true),
+        tag: str(),
+        dscp: optional({ empty: true }),
+        dnpipe: optional(),
+        pdnpipe: optional(),
+        defaultqueue: optional(),
+        ackqueue: optional(),
       },
       onCreate: (row, rows) => { row.tracker = 1_700_000_000 + rows.length; },
-      validate: (r) =>
-        !r.floating && (r.interface as string[]).length !== 1
-          ? 'Field `interface` must have exactly one interface unless `floating` is enabled.'
-          : null,
+      validate: validateRule,
     },
     {
       one: '/firewall/nat/port_forward', many: '/firewall/nat/port_forwards', rows: [], applyPath: '/firewall/apply',
@@ -616,6 +678,16 @@ function collections(isAlias: (name: string) => boolean): Collection[] {
         natreflection: optional({ choices: ['enable', 'disable', 'purenat'] }),
         associated_rule_id: str(),
       },
+      validate: (r, _current, rowsOf) => {
+        const id = String(r.associated_rule_id);
+        if (['', 'new', 'pass'].includes(id) || rowsOf('/firewall/rules').some((rule) => rule.associated_rule_id === id)) return null;
+        throw new ApiFailure(404, `Field \`associated_rule_id\` could not locate \`Firewall Rule\` object with \`associated_rule_id\` set to \`${id}\``);
+      },
+      // Only a create turns `new` into an id; a PATCH stores the word itself.
+      onCreate: (row, rows) => {
+        if (row.associated_rule_id === 'new') row.associated_rule_id = `nat_${Date.now().toString(16)}${rows.length}`;
+      },
+      linked: linkedRule,
     },
     {
       one: '/firewall/nat/outbound/mapping', many: '/firewall/nat/outbound/mappings', rows: [], applyPath: '/firewall/apply',
@@ -1336,6 +1408,14 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     if (c.applyPath) pending.add(c.applyPath);
   };
 
+  const link = (c: Collection, event: 'create' | 'update' | 'delete', row: Row) => {
+    if (!c.linked) return;
+    // The object is saved even when the linked one then fails.
+    reindex(c);
+    const many = c.linked(event, row);
+    if (many) reindex(all.find((x) => x.many === many)!);
+  };
+
   const create = (c: Collection, input: Row): Row => {
     if (c.parent && input.parent_id === undefined) throw new ApiFailure(400, 'Field `parent_id` is required.');
     const row = buildRow(c.fields, input, null);
@@ -1344,7 +1424,9 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     if (c.parent) row.parent_id = input.parent_id;
     if (c.key === 'string') row.id = input.id ?? `opt${c.rows.length}`;
     c.onCreate?.(row, c.rows);
-    c.rows.push(row);
+    if (typeof input.placement === 'number') c.rows.splice(input.placement, 0, row);
+    else c.rows.push(row);
+    link(c, 'create', row);
     return row;
   };
 
@@ -1360,6 +1442,7 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       c.rows.splice(c.rows.indexOf(row), 1);
       c.rows.splice(input.placement, 0, row);
     }
+    link(c, 'update', row);
     return row;
   };
 
@@ -1367,6 +1450,7 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     const problem = c.inUse?.(row, rowsOf);
     if (problem) throw new ApiFailure(409, problem);
     c.rows = c.onDelete ? c.onDelete(row, c.rows) : c.rows.filter((r) => r !== row);
+    link(c, 'delete', row);
   };
 
   const allow = (path: string, method: string, methods?: readonly string[]) => {

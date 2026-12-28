@@ -68,6 +68,10 @@ function renderTable(handleCreate = vi.fn()) {
     setDeleteTarget: vi.fn(),
     handleCreate,
     handleEdit: vi.fn(),
+    copySource: null,
+    addAtTop: false,
+    handleCreateTop: vi.fn(),
+    handleCopy: vi.fn(),
   } as FirewallRuleContextValue;
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(

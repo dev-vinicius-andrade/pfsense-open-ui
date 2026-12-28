@@ -36,7 +36,16 @@ export interface PortForward {
   local_port: string;
   descr: string;
   nosync: boolean;
+  /** Do not redirect matching traffic. */
+  nordr?: boolean;
+  /**
+   * The filter rule that lets the traffic in: `''` none, `'pass'` pass without a rule, `'new'` create a linked rule
+   * (only when creating), otherwise the id of the linked rule. The API default is none.
+   */
+  associated_rule_id?: string;
 }
+
+export const isLinkedRuleId = (id: string | undefined): id is string => !!id && id !== 'pass' && id !== 'new';
 
 /** API: `source_port`, `destination_port`, `natreflection` of enable|disable|purenat (null = system default). */
 export function normalizePortForward(raw: Wire): PortForward {
@@ -56,11 +65,13 @@ export function normalizePortForward(raw: Wire): PortForward {
     local_port: text(raw.local_port),
     descr: text(raw.descr),
     nosync: Boolean(raw.nosync),
+    nordr: Boolean(raw.nordr),
+    associated_rule_id: text(raw.associated_rule_id),
   };
 }
 
 export function toWirePortForward(data: Partial<PortForward>): Wire {
-  const wire = pick(data, ['disabled', 'interface', 'ipprotocol', 'protocol', 'destination', 'target', 'descr', 'nosync']);
+  const wire = pick(data, ['disabled', 'interface', 'ipprotocol', 'protocol', 'destination', 'target', 'descr', 'nosync', 'nordr', 'associated_rule_id']);
   if (data.source !== undefined) wire.source = addressToWire(data.source);
   if (data.natreflection !== undefined) wire.natreflection = data.natreflection === 'default' ? null : data.natreflection;
   if (data.protocol === undefined || hasPorts(data.protocol)) {
@@ -83,8 +94,28 @@ export async function fetchPortForward(id: number): Promise<PortForward> {
   return normalizePortForward(response.data);
 }
 
+async function findLinkedRule(associatedRuleId: string): Promise<Wire | undefined> {
+  const response = await get<ApiResponse<Wire[]>>('/firewall/rules');
+  return (response.data ?? []).find((rule) => rule.associated_rule_id === associatedRuleId);
+}
+
+/**
+ * The API gives the linked filter rule the first redirect port only, also when the port forward takes a range
+ * (and does so again on every update). The web interface covers the whole range; so does this.
+ */
+async function coverRange(saved: Wire | undefined): Promise<void> {
+  const linked = text(saved?.associated_rule_id);
+  const range = /^(\d+):(\d+)$/.exec(text(saved?.destination_port));
+  const first = Number(saved?.local_port);
+  if (!isLinkedRuleId(linked) || !range || !Number.isInteger(first) || first < 1) return;
+  const rule = await findLinkedRule(linked);
+  const ports = `${first}:${Math.min(65535, first + Number(range[2]) - Number(range[1]))}`;
+  if (rule) await patch('/firewall/rule', { id: rule.id, destination_port: ports });
+}
+
 export async function createPortForward(data: Partial<PortForward>): Promise<PortForward> {
   const response = await post<ApiResponse<PortForward>>('/firewall/nat/port_forward', toWirePortForward(data));
+  await coverRange(response.data as unknown as Wire);
   return response.data;
 }
 
@@ -94,6 +125,14 @@ export async function updatePortForward(rule: PortForward, data: Partial<PortFor
     id: rule.id,
     ...changedFields(toWirePortForward(rule), toWirePortForward({ ...rule, ...data })),
   });
+  const old = rule.associated_rule_id;
+  if (isLinkedRuleId(old) && data.associated_rule_id !== undefined && data.associated_rule_id !== old) {
+    // The API leaves the old linked rule behind; it would keep passing traffic.
+    const orphan = await findLinkedRule(old);
+    if (orphan) await del('/firewall/rule', { params: { id: orphan.id } });
+  } else {
+    await coverRange(response.data as unknown as Wire);
+  }
   return response.data;
 }
 
@@ -141,6 +180,12 @@ export interface OutboundNatMapping {
   staticnatport: boolean;
   nosync: boolean;
   descr: string;
+  /** How addresses of a subnet or alias target are shared out; `''` = system default. */
+  poolopts?: string;
+  /** Only with `source-hash`; the API makes one up when none is sent. */
+  sourceHashKey?: string;
+  /** Prefix length of an IP `target`; a single address without it. */
+  targetSubnet?: number;
   /** API fields stored as `''` that the API refuses to save again; see `updateOutboundNatMapping`. */
   blank_fields: string[];
 }
@@ -165,6 +210,9 @@ export function normalizeOutboundNatMapping(raw: Wire): OutboundNatMapping {
     staticnatport: Boolean(raw.static_nat_port),
     nosync: Boolean(raw.nosync),
     descr: text(raw.descr),
+    poolopts: text(raw.poolopts),
+    sourceHashKey: optionalText(raw.source_hash_key),
+    targetSubnet: raw.target_subnet ? Number(raw.target_subnet) : undefined,
     blank_fields: blankFields(raw, OUTBOUND_NULLABLE),
   };
 }
@@ -183,9 +231,11 @@ export function toWireOutboundNatMapping(data: Partial<OutboundNatMapping>): Wir
     const target = data.target.trim() || `${data.interface || 'wan'}:ip`;
     wire.target = target;
     // The API default (128) is refused for an IPv4 address.
-    if (/^\d+\.\d+\.\d+\.\d+$/.test(target)) wire.target_subnet = 32;
-    else if (/^[0-9a-f:]*:[0-9a-f:]+$/i.test(target) && target.split(':').length > 2) wire.target_subnet = 128;
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(target)) wire.target_subnet = data.targetSubnet ?? 32;
+    else if (/^[0-9a-f:]*:[0-9a-f:]+$/i.test(target) && target.split(':').length > 2) wire.target_subnet = data.targetSubnet ?? 128;
   }
+  if (data.poolopts !== undefined) wire.poolopts = data.poolopts || null;
+  if (data.poolopts === 'source-hash' && data.sourceHashKey) wire.source_hash_key = data.sourceHashKey;
   if (data.staticnatport !== undefined) wire.static_nat_port = data.staticnatport;
   if (!data.staticnatport && data.targetport !== undefined) wire.nat_port = portToWire(data.targetport) ?? '';
   return wire;
@@ -215,7 +265,10 @@ export async function updateOutboundNatMapping(
   mapping: OutboundNatMapping,
   data: Partial<OutboundNatMapping>,
 ): Promise<OutboundNatMapping> {
-  const after = toWireOutboundNatMapping({ ...mapping, ...data });
+  const merged = { ...mapping, ...data };
+  // The stored prefix length belongs to the stored address.
+  if (data.target !== undefined && data.target !== mapping.target && data.targetSubnet === undefined) merged.targetSubnet = undefined;
+  const after = toWireOutboundNatMapping(merged);
   const changes = changedFields(toWireOutboundNatMapping(mapping), after);
   // The prefix length belongs to the address: a new address must not keep the old one's.
   if (changes.target !== undefined && after.target_subnet !== undefined) changes.target_subnet = after.target_subnet;
@@ -243,6 +296,8 @@ export interface OneToOneNatMapping {
   destination: string;
   descr: string;
   natreflection: 'default' | 'enable' | 'disable';
+  /** Exclude matching traffic from a later mapping. */
+  nobinat?: boolean;
 }
 
 export async function fetchOneToOneNatMappings(): Promise<OneToOneNatMapping[]> {
@@ -259,7 +314,7 @@ export async function fetchOneToOneNatMapping(id: number): Promise<OneToOneNatMa
 
 /** The API takes natreflection enable|disable, or null for the system default. */
 export function toWireOneToOneNatMapping(data: Partial<OneToOneNatMapping>): Wire {
-  const wire = pick(data, ['disabled', 'interface', 'ipprotocol', 'external', 'descr']);
+  const wire = pick(data, ['disabled', 'interface', 'ipprotocol', 'external', 'descr', 'nobinat']);
   if (data.source !== undefined) wire.source = addressToWire(data.source);
   if (data.destination !== undefined) wire.destination = addressToWire(data.destination);
   if (data.natreflection !== undefined) wire.natreflection = data.natreflection === 'default' ? null : data.natreflection;
@@ -278,6 +333,7 @@ export function normalizeOneToOneNatMapping(raw: Wire): OneToOneNatMapping {
     destination: text(raw.destination),
     descr: text(raw.descr),
     natreflection: r === 'enable' || r === 'disable' ? r : 'default',
+    nobinat: Boolean(raw.nobinat),
   };
 }
 
