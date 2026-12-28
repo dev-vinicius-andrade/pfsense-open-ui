@@ -26,6 +26,7 @@ import {
   servicesQueryKeys,
   type DhcpLease,
 } from '@/api/modules/services';
+import { Dhcp6LeasesSection } from './dhcp6/Dhcp6LeasesSection';
 
 type LeaseStatus = DhcpLease['status'];
 type SortField = keyof DhcpLease;
@@ -270,6 +271,8 @@ export function DhcpLeasesPage() {
           </TableContainer>
         )}
       </Paper>
+
+      <Dhcp6LeasesSection />
     </Box>
   );
 }

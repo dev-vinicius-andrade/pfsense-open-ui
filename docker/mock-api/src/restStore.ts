@@ -1413,6 +1413,8 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
       return op === 'contains' ? actual.includes(String(value)) : actual === String(value);
     });
 
+  const dhcp6 = createDhcp6Demo();
+
   const run = (method: string, path: string, input: unknown): { status: number; data: unknown } | null => {
     const params = (input ?? {}) as Row;
 
@@ -1430,6 +1432,12 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     // Like the API: the relay and the DHCP server exclude each other.
     if (path === '/services/dhcp_relay' && method === 'PATCH' && params.enable === true && rowsOf('/services/dhcp_servers').some((s) => s.enable)) {
       throw new ApiFailure(409, 'DHCP Relay cannot be enabled while DHCP Server is enabled on any interface.');
+    }
+
+    if (path.startsWith('/openui/dhcp6')) {
+      const answer = dhcp6(method, path, params);
+      if (typeof answer === 'string') throw new ApiFailure(400, answer);
+      return { status: 200, data: answer };
     }
 
     const settings = single[path];
@@ -1528,3 +1536,98 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
 }
 
 export type RestStore = ReturnType<typeof createRestStore>;
+
+/** DHCPv6 server, relay, router advertisements and leases, as the companion endpoints answer. Errors are strings. */
+function createDhcp6Demo() {
+  const scope = {
+    range_from: '', range_to: '', denyunknown: '', domain: '', domainsearchlist: '', defaultleasetime: '', maxleasetime: '',
+    ddnsupdate: false, ddnsforcehostname: false, ddnsreverse: false, ddnsdomain: '', ddnsdomainprimary: '',
+    ddnsdomainsecondary: '', ddnsdomainkeyname: '', ddnsdomainkeyalgorithm: '', ddnsdomainkey_set: false,
+    ddnsclientupdates: '', tftp: '', ldap: '', netboot: false, bootfile_url: '', dnsserver: [], ntpserver: [],
+    numberoptions: [], custom_kea_config: '', pdprefix: '', pdprefixlen: '', pddellen: '',
+  };
+  const ra = {
+    ramode: 'disabled', rapriority: 'medium', rainterface: '', ravalidlifetime: '', rapreferredlifetime: '',
+    raminrtradvinterval: '', ramaxrtradvinterval: '', raadvdefaultlifetime: '', radomainsearchlist: '',
+    pref64_enable: false, pref64_prefix: '', pref64_lifetime: '', radnsserver: [], radvd_dns: true,
+    rasamednsasdhcp6: false, subnets: [],
+  };
+  const lan: Row = {
+    id: 'lan', descr: 'LAN', server_available: true, ra_available: true, address_mode: 'static',
+    subnet: { prefix: 'fd00:1::', length: 64, from: 'fd00:1::', to: 'fd00:1::ffff:ffff:ffff:ffff', delegated_from: '' },
+    settings: {
+      ...scope, enable: true, dhcp6c_dns: true, dnsregpolicy: 'default', earlydnsregpolicy: 'default',
+      range_from: 'fd00:1::1000', range_to: 'fd00:1::2000', prefixrange_from: '', prefixrange_to: '',
+      prefixrange_length: '48', dhcpv6leaseinlocaltime: false,
+    },
+    static_mappings: [{
+      index: 0, duid: '00:01:00:01:2a:2b:2c:2d:aa:bb:cc:dd:ee:ff', ipaddrv6: 'fd00:1::10', hostname: 'nas', descr: 'Storage',
+      earlydnsregpolicy: 'default', filename: '', rootpath: '', pdprefix: '', custom_kea_config: '',
+    }],
+    pools: [], ra: { ...ra, ramode: 'assist' }, ra_interfaces: [],
+  };
+  const state: Row = {
+    backend: 'kea', domain: 'home.arpa', nat64_override: false, interfaces: [lan],
+    relay: { enable: false, interface: [], agentoption: false, carpstatusvip: 'none', server: [] },
+    relay_interfaces: [{ id: 'lan', label: 'LAN' }], carp_vips: [], relay_blocks_server: false, server_blocks_relay: true,
+    kea: {
+      loglevel: 'default', loglevel_leases: 'default', dnsreg: false, earlydnsreg: false, ha_enable: false, ha_role: 'primary',
+      ha_tls: false, ha_mutualtls: false, custom_kea_config: '',
+    },
+    server_certs: [], client_certs: [],
+  };
+  const lease = {
+    interface: 'lan', type: 'dynamic', status: 'active', online: false, iaid: '1', mac: '', vendor: '', descr: '',
+    starts: '2026/12/28 08:00:00', ends: '2026/12/28 10:00:00', routed_to: '',
+  };
+  const leases: Row = {
+    backend: 'kea', available: true, failover: [], prefixes: [],
+    leases: [{ ...lease, ip: 'fd00:1::1001', duid: '00:01:00:01:11:22:33:44:55:66:77:88:99:00', hostname: 'laptop' }],
+  };
+
+  const change = (input: Row): Row | string => {
+    const action = String(input.action);
+    const values = (input.values ?? {}) as Row;
+    const relay = state.relay as Row;
+    if (action === 'save_relay') {
+      const next = { ...relay, ...values };
+      if (next.enable && state.server_blocks_relay) return 'DHCPv6 Relay cannot be enabled while the DHCPv6 Server is enabled on any interface.';
+      state.relay = next;
+    } else if (action === 'save_kea') {
+      state.kea = { ...(state.kea as Row), ...values };
+    } else if (action === 'clear_leases') {
+      leases.leases = [];
+    } else if (action === 'delete_lease' || action === 'delete_prefix') {
+      const key = action === 'delete_lease' ? 'leases' : 'prefixes';
+      leases[key] = (leases[key] as Row[]).filter((l) => l.ip !== input.target);
+    } else {
+      const iface = (state.interfaces as Row[]).find((i) => i.id === input.interface);
+      if (!iface) return 'Unknown interface.';
+      const index = Number(input.index);
+      if (action === 'save_server') iface.settings = { ...(iface.settings as Row), ...values };
+      else if (action === 'save_ra') iface.ra = { ...(iface.ra as Row), ...values };
+      else {
+        const key = action.endsWith('pool') ? 'pools' : 'static_mappings';
+        const rows = [...(iface[key] as Row[])];
+        if (action.startsWith('delete')) rows.splice(index, 1);
+        else {
+          if (key === 'static_mappings' && !/^([0-9a-f]{1,2}[:-])+[0-9a-f]{1,2}$/i.test(String(values.duid ?? rows[index]?.duid))) {
+            return 'A valid DUID must be specified.';
+          }
+          const blank = key === 'pools' ? { ...scope, descr: '' } : { duid: '', ipaddrv6: '', hostname: '', descr: '' };
+          rows[index < 0 ? rows.length : index] = { ...(rows[index] ?? blank), ...values };
+        }
+        iface[key] = rows.map((r, i) => ({ ...r, index: i }));
+      }
+    }
+    return {};
+  };
+
+  return (method: string, path: string, input: Row): Row | string => {
+    if (path === '/openui/dhcp6' && method === 'GET') return { state };
+    if (path === '/openui/dhcp6/leases' && method === 'GET') return { state: leases };
+    if (path === '/openui/dhcp6/change' && method === 'POST') return change(input);
+    return 'Unknown request.';
+  };
+}
+
