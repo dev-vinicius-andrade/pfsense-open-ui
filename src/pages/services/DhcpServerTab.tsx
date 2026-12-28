@@ -37,6 +37,7 @@ import { useApplyChanges } from '@/hooks/useApplyChanges';
 import {
   fetchDhcpServers,
   updateDhcpServer,
+  createDhcpServer,
   fetchDhcpStaticMappings,
   createDhcpStaticMapping,
   updateDhcpStaticMapping,
@@ -48,6 +49,7 @@ import {
   type DhcpStaticMapping,
   type DhcpStaticMappingCreateInput,
 } from '@/api/modules/services';
+import { fetchInterfaces } from '@/api/modules/interfaces';
 
 // --- Static Mapping Form ---
 
@@ -152,9 +154,17 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
     retry: retryUnlessClientError,
   });
 
+  const { data: assigned } = useQuery({ queryKey: ['interfaces'], queryFn: fetchInterfaces });
+
   const servers = serversData?.data ?? [];
+  // An interface can serve DHCP once it has a static address and no gateway of its own, with or without settings yet.
+  const withoutSettings = (assigned ?? [])
+    .filter((i) => i.ipv4_type === 'static' && !i.ipv4_gateway && !servers.some((s) => s.interface === i.id))
+    .map((i) => i.id);
+  const interfaces = [...servers.map((s) => s.interface), ...withoutSettings];
+  const nameOf = (id: string) => assigned?.find((i) => i.id === id)?.descr || id.toUpperCase();
   // Until the user picks one, use the first configured server (a box may have no `lan`).
-  const selectedInterface = chosenInterface || servers[0]?.interface || 'lan';
+  const selectedInterface = chosenInterface || interfaces[0] || '';
   const currentConfig = servers.find((s) => s.interface === selectedInterface);
 
   const {
@@ -195,15 +205,19 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
 
   const handleConfigChange = (field: keyof DhcpServerConfig, value: unknown) => {
     setLocalConfig((prev) => ({ ...prev, [field]: value }));
-    setHasPendingChanges(true);
   };
 
   // --- Mutations ---
 
   const saveConfigMutation = useMutation({
-    mutationFn: () => updateDhcpServer(selectedInterface, localConfig),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpServers });
+    mutationFn: () =>
+      currentConfig
+        ? updateDhcpServer(selectedInterface, localConfig)
+        : createDhcpServer(selectedInterface, localConfig),
+    onSuccess: async () => {
+      setHasPendingChanges(true);
+      // Reload first: until then a second save would try to create the settings again.
+      await queryClient.invalidateQueries({ queryKey: servicesQueryKeys.dhcpServers });
       setLocalConfig({});
     },
   });
@@ -288,7 +302,6 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
     );
   }
 
-  const interfaces = servers.map((s) => s.interface);
   const effectiveConfig = { ...currentConfig, ...localConfig };
 
   return (
@@ -314,11 +327,16 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
           >
             {interfaces.map((iface) => (
               <MenuItem key={iface} value={iface}>
-                {iface.toUpperCase()}
+                {nameOf(iface)}
               </MenuItem>
             ))}
           </Select>
         </FormControl>
+        {interfaces.length === 0 && assigned && (
+          <Typography color="text.secondary" sx={{ mt: 2 }}>
+            No interface can serve DHCP yet: one needs a static IPv4 address and no gateway.
+          </Typography>
+        )}
       </Paper>
 
       {/* DHCP Settings Form */}
@@ -356,14 +374,14 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
             <TextField
               label="Default Lease Time (seconds)"
               type="number"
-              value={effectiveConfig?.default_lease_time ?? ''}
+              value={effectiveConfig?.default_lease_time || ''}
               onChange={(e) => handleConfigChange('default_lease_time', Number(e.target.value))}
               sx={{ flex: 1, minWidth: 200 }}
             />
             <TextField
               label="Max Lease Time (seconds)"
               type="number"
-              value={effectiveConfig?.max_lease_time ?? ''}
+              value={effectiveConfig?.max_lease_time || ''}
               onChange={(e) => handleConfigChange('max_lease_time', Number(e.target.value))}
               sx={{ flex: 1, minWidth: 200 }}
             />
@@ -373,7 +391,7 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
               variant="contained"
               startIcon={<SaveIcon />}
               onClick={() => saveConfigMutation.mutate()}
-              disabled={saveConfigMutation.isPending || Object.keys(localConfig).length === 0}
+              disabled={saveConfigMutation.isPending || !selectedInterface || Object.keys(localConfig).length === 0}
             >
               {saveConfigMutation.isPending ? 'Saving...' : 'Save Settings'}
             </Button>
@@ -389,6 +407,8 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
           <Button
             variant="contained"
             startIcon={<AddIcon />}
+            // A mapping belongs to the interface's settings, which have to be saved first.
+            disabled={!currentConfig}
             onClick={() => {
               setEditingMapping(null);
               setMappingDialogOpen(true);

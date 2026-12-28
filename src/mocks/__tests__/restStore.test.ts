@@ -46,6 +46,12 @@ describe('rest store', () => {
     expect(s.handle('GET', '/firewall/nat/port_forwards')!.body.data).toHaveLength(2);
   });
 
+  it('makes DHCP settings for an interface once, under its name', () => {
+    const s = store();
+    expect(s.handle('POST', '/services/dhcp_server', { interface: 'opt9' })!.body.data).toMatchObject({ id: 'opt9' });
+    expect(s.handle('POST', '/services/dhcp_server', { interface: 'opt9' })).toMatchObject({ status: 400 });
+  });
+
   it('reports pending changes until they are applied', () => {
     const s = store();
     s.handle('DELETE', '/firewall/virtual_ip', { id: 1 });

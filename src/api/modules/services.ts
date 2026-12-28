@@ -270,6 +270,18 @@ export async function updateDhcpServer(
   return patch<ApiResponse<DhcpServerConfig>>('/services/dhcp_server', { id, ...toWireDhcpServer(config) });
 }
 
+/**
+ * The first settings of an interface: the list only holds interfaces that have some, and a PATCH cannot add one.
+ * Empty values are left out, so pfSense's own defaults apply.
+ */
+export async function createDhcpServer(
+  iface: string,
+  config: Partial<DhcpServerConfig>,
+): Promise<ApiResponse<DhcpServerConfig>> {
+  const filled = Object.entries(toWireDhcpServer(config)).filter(([, value]) => value !== null && value !== '');
+  return post<ApiResponse<DhcpServerConfig>>('/services/dhcp_server', { interface: iface, ...Object.fromEntries(filled) });
+}
+
 /** API: `mac`, `ipaddr`, `descr`; `parent_id` is the interface of the DHCP server. Optional values can be null. */
 export function normalizeStaticMapping(raw: Record<string, unknown>): DhcpStaticMapping {
   return {
