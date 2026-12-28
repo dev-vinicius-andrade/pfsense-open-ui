@@ -299,6 +299,10 @@ touches nginx.
 - Installer enables `JWTAuth` in the REST API settings through the package's PHP model (keeps existing
   methods), keeps a customised `config.toml` on upgrade, only deletes folders carrying its
   `.pfsense-open-ui` marker.
+- **Login protection:** pfSense counts each 401 from the API as an attack and blocks the address (web page and SSH)
+  after about three; on 2026-12-27 a page loaded with a dead session did that. `src/api/sessionGate.ts` now sends one
+  request for a session not accepted in the last 30 s and holds the rest, and sends nothing once signed out. Checked
+  with unit tests and a local stand-in box, not yet on the appliance.
 - An upgrade removes the previous build's files. A tab opened before it reloads itself when a lazy file fails to
   load (`src/utils/reloadOnStaleChunk.ts`: at most once a minute, only while the server answers). Checked with two local
   builds, not yet across an upgrade on the box; tabs running a build without this still need a manual reload.
