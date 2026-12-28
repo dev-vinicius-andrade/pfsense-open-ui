@@ -631,3 +631,31 @@ routing, DNS, ARP and pf tables. Open items are in `docs/PARITY.md`.
   every new page loads without writing; then writes, each compared with the stock page and the configuration history.
   Factory reset only on a disposable VM with a snapshot. Also: whether the REST API drops `ldap_caref`, and whether
   deleting one history revision deletes only that one.
+
+## Parity wave two (2026-12-28, PRs #101 to #107)
+
+Built in parallel: BIND, FreeRADIUS, ACME and HAProxy package pages (#101, #102), PPPs, QinQ, GIF and wireless (#103),
+captive portal (#104), system update, patches, setup wizard, monitoring history and status pages (#105), OpenVPN, IPsec
+and the IPsec mobile tunnel (#106), interface client options, General Setup extras and user manager settings (#107).
+Open items are in `docs/PARITY.md`.
+
+- **None of it ran on a firewall.** All companion classes construct on the lab box from a temporary folder (115,
+  `problems=0`), but no endpoint was installed or called; the package pages were not tried with the packages installed.
+  #105 alone had the read paths and the graph fetch of its models run there. Not released.
+- Fixed while merging: ACME and HAProxy secrets are dropped from responses; saving interface options removed stored
+  on/off settings (kept as empty values); the wireless status model is now `PfOpenUIWirelessStatus` (two PRs had used
+  `PfOpenUIWireless`).
+- The typed `UPGRADE` confirmation exists in the UI only. The upgrade goes through the REST API's `POST /system/update`,
+  which asks for nothing.
+
+Check on the box, after the wave one checks (installer builds all endpoints, pages load without writing), then writes,
+each compared with the stock page and the configuration history:
+
+- Packages: install BIND, FreeRADIUS, ACME and HAProxy and use each page; confirm no password, key or token comes back,
+  and that editing with a secret left empty keeps it.
+- Interfaces: save one PPP, QinQ, GIF and wireless clone; wireless settings stay pending until Apply.
+- Captive portal: on a disposable zone, pages, files, vouchers and CSV export, disconnect a session, HA sync.
+- System: update check, a patch, the setup wizard and an upgrade on a disposable VM with a snapshot; save a graph view.
+- VPN: save an OpenVPN server and client and an IPsec phase 1 and 2, then a mobile tunnel and connect a client.
+- Interfaces and users: save a DHCP and a DHCPv6 interface that has switches set and compare `config.xml`; 6rd, General
+  Setup DNS, User Manager settings and the LDAP test.
