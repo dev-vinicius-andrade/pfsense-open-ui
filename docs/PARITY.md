@@ -37,7 +37,7 @@ The UI needs another way to reach these (see below).
 | Services | Captive portal and vouchers, dynamic DNS, RFC 2136, check IP, SNMP, UPnP, IGMP proxy, PPPoE server, NTP ACLs, GPS and PPS |
 | VPN | L2TP, IPsec mobile clients, pre-shared keys and advanced settings |
 | Firewall | NPt, alias import |
-| Diagnostics | Packet capture, traceroute, port test, DNS lookup, sockets, SMART, state summary, system activity, file editor |
+| Diagnostics | File editor |
 | System | Advanced (admin access, networking, miscellaneous), update settings, patches, setup wizard |
 | Status | Traffic shaper queues, monitoring (RRD) history, NTP, DNS resolver, filter reload |
 

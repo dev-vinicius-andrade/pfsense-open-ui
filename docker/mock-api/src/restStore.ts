@@ -1207,8 +1207,90 @@ export interface RestStoreOptions {
   aliasNames?: () => string[];
 }
 
+/** The diagnostics endpoints of `companion/`, with made-up results. */
+function demoDiagnostics() {
+  const capture = { running: false, has: false };
+  const need = (ok: boolean, message: string) => {
+    if (!ok) throw new ApiFailure(400, message);
+  };
+  const host = (input: Row) => {
+    const value = String(input.host ?? '').trim();
+    need(/^[A-Za-z0-9_][A-Za-z0-9_.:%-]*$|^::/.test(value), 'Host must be a valid hostname or IP address.');
+    return value;
+  };
+
+  return {
+    demoCapture(input: Row): Row {
+      const action = String(input.action);
+      if (action === 'start') {
+        need(['em0', 'em1'].includes(String(input.interface)), 'No valid interface selected.');
+        need(!capture.running, 'A capture is already running.');
+        capture.running = capture.has = true;
+      } else if (action === 'stop') {
+        capture.running = false;
+      } else if (action === 'clear') {
+        need(!capture.running, 'Stop the capture first.');
+        capture.has = false;
+      } else if (action === 'view') {
+        need(capture.has, 'There is no capture to show.');
+      } else if (action === 'download') {
+        need(capture.has && !capture.running, 'There is no finished capture to download.');
+      }
+      return {
+        running: capture.running,
+        command: capture.running ? '/usr/sbin/tcpdump -ni em0 -U -w -' : '',
+        interfaces: JSON.stringify([{ value: 'em0', label: 'WAN (em0)' }, { value: 'em1', label: 'LAN (em1)' }]),
+        has_capture: capture.has,
+        started: capture.has ? 1_798_000_000 : 0,
+        stopped: capture.has ? 1_798_000_030 : 0,
+        size: capture.has ? 4096 : 0,
+        output: action === 'view' ? '14:05:01.000000 IP 192.168.1.20.52114 > 1.1.1.1.53: UDP, length 40' : '',
+        truncated: false,
+        filename: action === 'download' ? 'packetcapture-em0-demo.pcap' : null,
+        content: action === 'download' ? btoa('demo capture') : null,
+      };
+    },
+    demoNetworkTool(input: Row): Row {
+      if (input.tool === 'sources') {
+        return { success: true, output: JSON.stringify([{ value: 'wan', label: 'WAN' }, { value: 'lan', label: 'LAN' }]) };
+      }
+      const target = host(input);
+      if (input.tool === 'traceroute') {
+        return { success: true, output: `traceroute to ${target}, ${String(input.ttl)} hops max\n 1  192.0.2.1  0.512 ms` };
+      }
+      if (input.tool === 'dns') {
+        return {
+          success: true,
+          output: JSON.stringify({ records: [{ type: 'A', data: '192.0.2.10' }], servers: [{ server: '127.0.0.1', time: '3 msec' }] }),
+        };
+      }
+      need(Number(input.port) >= 1 && Number(input.port) <= 65535, 'Please enter a valid port number.');
+      const open = Number(input.port) !== 23;
+      return { success: open, output: open ? '' : 'nc: connect failed: Connection refused' };
+    },
+    demoReport(input: Row): Row {
+      if (input.report === 'sockets') {
+        const table = 'USER COMMAND PID FD PROTO LOCAL ADDRESS FOREIGN ADDRESS\nroot nginx 812 6 tcp4 *:443 *:*';
+        return { output: JSON.stringify({ ipv4: table, ipv6: table.replace('tcp4', 'tcp6') }) };
+      }
+      if (input.report === 'states') {
+        const row = {
+          ip: '192.168.1.20', states: 3,
+          protocols: [{ protocol: 'tcp', states: 3, source_ports: 3, destination_ports: 1, top_source_ports: '52114: 1', top_destination_ports: '443: 3' }],
+        };
+        return { output: JSON.stringify({ source: [row], destination: [], total: [row], pair: [] }) };
+      }
+      if (input.report === 'activity') return { output: 'last pid: 812;  load averages:  0.10, 0.12, 0.09' };
+      if (input.smart_action === 'drives') return { output: JSON.stringify(['ada0']) };
+      need(input.device === 'ada0', 'Unknown drive.');
+      return { output: 'SMART overall-health self-assessment test result: PASSED' };
+    },
+  };
+}
+
 export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}) {
   const all = collections((name) => aliasNames().includes(name));
+  const { demoCapture, demoNetworkTool, demoReport } = demoDiagnostics();
   const single = singletons();
   const pending = new Set<string>();
   const applyPaths = new Set(all.map((c) => c.applyPath).filter((p): p is string => p !== undefined));
@@ -1325,6 +1407,9 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
 
   /** Endpoints that do something once. The certificate ones can do no real cryptography here. */
   const actions: Record<string, (input: Row) => Row> = {
+    '/openui/diagnostics/packet_capture': (input) => demoCapture(input),
+    '/openui/diagnostics/network': (input) => demoNetworkTool(input),
+    '/openui/diagnostics/report': (input) => demoReport(input),
     '/openui/config/backup': (input) => ({
       filename: `${input.area ? `${input.area}-` : ''}config-demo.xml`,
       content: btoa(input.area ? `<${input.area}></${input.area}>` : '<pfsense></pfsense>'),
