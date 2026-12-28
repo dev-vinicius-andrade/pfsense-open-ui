@@ -16,7 +16,7 @@ Can be built now, like the rest of the UI.
 | Services | Saved Wake-on-LAN devices (the REST API can only send), reordering watched services |
 | Firewall | Traffic shaper queues nested inside other queues (the API keeps one level and drops the rest when the shaper is saved) |
 | Users | expiration date, user certificates, authorized SSH keys, IPsec pre-shared key |
-| Packages | ACME, BIND, FreeRADIUS, HAProxy |
+| Packages | ACME, HAProxy |
 
 ## 2. The REST API does not offer it
 
@@ -33,6 +33,7 @@ The UI needs another way to reach these (see below).
 | Diagnostics | Limiter info, file editor |
 | System | User manager settings (which server signs users in, session timeout), update settings, patches, setup wizard |
 | Status | Monitoring (RRD) history, NTP GPS data |
+| Packages | FreeRADIUS general settings, XMLRPC sync, certificate wizard, SQL and view-config pages; BIND view-config page |
 
 Also to check field by field: general setup, interface settings. Firewall rules still lack: separators,
 multi-select, state and byte counters, the automatic rules, and the options the REST API does not have (tagged match, state
