@@ -20,6 +20,18 @@ export function checkKeyForm(form: KeyForm): Partial<Record<keyof KeyForm, strin
   return errors;
 }
 
+const PLACE = ['dn_country', 'dn_state', 'dn_city', 'dn_organization', 'dn_organizationalunit'] as const;
+
+/**
+ * An authority needs every name field: the REST API hands the empty ones to OpenSSL, which refuses them.
+ * Certificates and signing requests do not.
+ */
+export function checkAuthorityForm(form: KeyForm): Partial<Record<keyof KeyForm, string>> {
+  const errors = checkKeyForm(form);
+  for (const name of PLACE) if (!form[name].trim()) errors[name] ??= 'Required for an authority';
+  return errors;
+}
+
 export function toKeyAndSubject(form: KeyForm): KeyAndSubject {
   const { type: _type, dn_dns_sans: _dns, dn_ip_sans: _ips, ...rest } = toCsrInput(form);
   return { ...(rest as Omit<KeyAndSubject, 'lifetime'>), lifetime: Number(form.lifetime) };

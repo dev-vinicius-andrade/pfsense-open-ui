@@ -14,7 +14,7 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import {
   deleteAuthority, generateAuthority, importAuthority, renewAuthority, type CertificateAuthority,
 } from '@/api/modules/certificates';
-import { EMPTY_KEY_FORM, checkKeyForm, toKeyAndSubject, type KeyForm } from './certificateForm';
+import { EMPTY_KEY_FORM, checkAuthorityForm, toKeyAndSubject, type KeyForm } from './certificateForm';
 import { KeyFields, PlaceFields, SubjectField } from './KeyFields';
 import { Check, FormDialog, PemField, RenewDialog, Section, SectionHeader } from './certificateCommon';
 import { fileName, saveFile, useReloadCertificates } from './certificateFiles';
@@ -26,11 +26,11 @@ function CreateAuthorityDialog({ authorities, onClose }: { authorities: Certific
   const [randomserial, setRandomserial] = useState(true);
   const [submitted, setSubmitted] = useState(false);
   const change = (patch: Partial<KeyForm>) => setForm((f) => ({ ...f, ...patch }));
-  const errors = submitted ? checkKeyForm(form) : {};
+  const errors = submitted ? checkAuthorityForm(form) : {};
   const fields = { form, onChange: change, errors };
   const submit = () => {
     setSubmitted(true);
-    if (Object.keys(checkKeyForm(form)).length > 0) return undefined;
+    if (Object.keys(checkAuthorityForm(form)).length > 0) return undefined;
     return generateAuthority({
       ...toKeyAndSubject(form), trust, randomserial, is_intermediate: parent !== '', caref: parent || undefined,
     });
@@ -45,6 +45,7 @@ function CreateAuthorityDialog({ authorities, onClose }: { authorities: Certific
       </TextField>
       <KeyFields form={form} onChange={change} />
       <TextField label="Lifetime (days)" value={form.lifetime} onChange={(e) => change({ lifetime: e.target.value })} error={!!errors.lifetime} helperText={errors.lifetime} />
+      <Alert severity="info">A certificate authority needs all five fields below: the firewall's API fails when one is empty.</Alert>
       <PlaceFields {...fields} />
       <Box sx={{ display: 'flex', flexDirection: 'column' }}>
         <Check label="Trust it on this firewall" checked={trust} onChange={setTrust} />

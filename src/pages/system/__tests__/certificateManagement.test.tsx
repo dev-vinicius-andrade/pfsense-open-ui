@@ -1,7 +1,8 @@
 import { beforeEach, describe, it, expect, vi } from 'vitest';
-import { EMPTY_KEY_FORM, checkKeyForm, toKeyAndSubject } from '../certificateForm';
+import { EMPTY_KEY_FORM, checkAuthorityForm, checkKeyForm, toKeyAndSubject } from '../certificateForm';
 
 const filled = { ...EMPTY_KEY_FORM, descr: 'Home CA', dn_commonname: 'home-ca' };
+const place = { dn_country: 'US', dn_state: 'State', dn_city: 'City', dn_organization: 'Lab', dn_organizationalunit: 'Unit' };
 
 /** The API modules against the demo store, which validates like the real REST API. */
 async function load() {
@@ -19,6 +20,12 @@ describe('certificate forms', () => {
     });
   });
 
+  it('asks an authority, and only an authority, for every name field', () => {
+    expect(Object.keys(checkAuthorityForm(filled))).toEqual(Object.keys(place));
+    expect(checkAuthorityForm({ ...filled, ...place })).toEqual({});
+    expect(checkKeyForm(filled)).toEqual({});
+  });
+
   it('refuses a lifetime that is not a number of days', () => {
     expect(checkKeyForm({ ...filled, lifetime: '0' }).lifetime).toBeDefined();
     expect(checkKeyForm(filled)).toEqual({});
@@ -31,7 +38,7 @@ describe('certificate management against the demo firewall', () => {
       system, createRevocationList, deleteAuthority, exportPkcs12, fetchAuthorities, fetchRevocationLists, generateAuthority,
       generateCertificate, renewCertificate, revokeCertificate, signRequest, unrevokeCertificate,
     } = await load();
-    await generateAuthority({ ...toKeyAndSubject(filled), trust: true, randomserial: true, is_intermediate: false });
+    await generateAuthority({ ...toKeyAndSubject({ ...filled, ...place }), trust: true, randomserial: true, is_intermediate: false });
     const ca = (await fetchAuthorities()).find((a) => a.descr === 'Home CA')!;
     expect(ca).toMatchObject({ trust: true, caref: null });
     expect(ca).not.toHaveProperty('prv');

@@ -1318,6 +1318,10 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     '/system/certificate_authority/generate': (input) => {
       need(input, input.is_intermediate ? [...keyFields, 'caref'] : keyFields);
       if (input.is_intermediate) byRef('/system/certificate_authorities', input.caref, 'caref');
+      // Like the API, which passes empty name fields to OpenSSL.
+      if (['dn_country', 'dn_state', 'dn_city', 'dn_organization', 'dn_organizationalunit'].some((name) => !input[name])) {
+        throw new ApiFailure(500, 'Failed to generate the certificate authority for unknown reason.');
+      }
       return append('/system/certificate_authorities', 'ca', {
         descr: input.descr, caref: input.is_intermediate ? input.caref : null, trust: input.trust === true,
         randomserial: input.randomserial === true, serial: 1, ...generated(),
