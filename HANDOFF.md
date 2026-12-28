@@ -287,6 +287,10 @@ Parity gaps vs the stock GUI (not done):
 - Reboot button and DNS resolver domain overrides: checked on VM 190 with v1.13.10. An override was added, edited to
   use TLS, applied (seen in the unbound config) and deleted. The box rebooted from the button and served the UI again
   after about 84 s; the browser session survived the reboot.
+- Certificates: checked on VM 190 with v1.13.12. Authority created and renewed, certificate generated, renewed and
+  exported as PKCS#12 (opened with openssl), outside request signed, revocation list created, certificate revoked and
+  restored, everything deleted. The REST API cannot generate an authority with any empty name field, so the form
+  requires all five.
 - State kill, IPsec/OpenVPN dialogs, interface edit pages, settings pages were not exercised live.
 - Disabled `uitest` user left on the lab VM (local users cannot be deleted via the API).
 
