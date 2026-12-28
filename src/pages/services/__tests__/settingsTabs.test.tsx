@@ -19,7 +19,7 @@ const ANSWERS: Record<string, unknown> = {
   '/services/dns_resolver/settings': { enable: true, port: '53' },
   '/services/dns_resolver/host_overrides': [],
   '/services/ntp/settings': { enable: true, statsgraph: false },
-  '/services/ntp/time_servers': [],
+  '/openui/services/ntp/time_servers': { servers: [] },
   '/services/ssh': { enable: true, port: '22' },
 };
 
@@ -45,13 +45,13 @@ const saveButton = () => screen.getByRole('button', { name: 'Save Settings' }) a
 
 describe('services settings forms', () => {
   it('shows the NTP form and reacts while the time servers are still loading', async () => {
-    pending = ['/services/ntp/time_servers'];
+    pending = ['/openui/services/ntp/time_servers'];
     renderTab(<NtpTab />);
     expect(await screen.findByText('NTP Settings')).toBeTruthy();
     expect(saveButton().disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('Stats Graph'));
     expect(saveButton().disabled).toBe(false);
-    expect(requested()).toContain('/services/ntp/time_servers');
+    expect(requested()).toContain('/openui/services/ntp/time_servers');
   });
 
   it('asks for no time servers when their table is hidden', async () => {

@@ -7,24 +7,18 @@ import {
   FormControlLabel,
   Paper,
   Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
+  TextField,
   Typography,
 } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
-import { EmptyState } from '@/components/shared/EmptyState';
 import {
   fetchNtpSettings,
   updateNtpSettings,
-  fetchNtpTimeServers,
   retryUnlessClientError,
   servicesQueryKeys,
   type NtpSettings,
 } from '@/api/modules/services';
+import { NtpTimeServers } from './companion/NtpTimeServers';
 
 interface NtpTabProps {
   config?: Record<string, unknown>;
@@ -48,19 +42,6 @@ export function NtpTab({ config }: NtpTabProps = {}) {
   });
 
   const settings = settingsData?.data;
-
-  const {
-    data: serversData,
-    isLoading: serversLoading,
-  } = useQuery({
-    queryKey: servicesQueryKeys.ntpTimeServers,
-    queryFn: fetchNtpTimeServers,
-    // Only the table shows them: a hidden table needs no request.
-    enabled: showTimeServers,
-    retry: retryUnlessClientError,
-  });
-
-  const timeServers = serversData?.data ?? [];
 
   // --- Local settings state ---
 
@@ -127,15 +108,6 @@ export function NtpTab({ config }: NtpTabProps = {}) {
             <FormControlLabel
               control={
                 <Checkbox
-                  checked={effectiveSettings?.orphan_mode ?? false}
-                  onChange={(e) => handleSettingChange('orphan_mode', e.target.checked)}
-                />
-              }
-              label="Orphan Mode"
-            />
-            <FormControlLabel
-              control={
-                <Checkbox
                   checked={effectiveSettings?.stats_graph ?? false}
                   onChange={(e) => handleSettingChange('stats_graph', e.target.checked)}
                 />
@@ -151,16 +123,17 @@ export function NtpTab({ config }: NtpTabProps = {}) {
               }
               label="Log Peer"
             />
-            <FormControlLabel
-              control={
-                <Checkbox
-                  checked={effectiveSettings?.kiss_of_death ?? false}
-                  onChange={(e) => handleSettingChange('kiss_of_death', e.target.checked)}
-                />
-              }
-              label="Kiss-o'-Death"
-            />
           </Box>
+          <TextField
+            type="number"
+            label="Orphan Mode Stratum"
+            value={effectiveSettings.orphan_stratum || ''}
+            placeholder="12"
+            onChange={(e) => handleSettingChange('orphan_stratum', e.target.value === '' ? undefined : Number(e.target.value))}
+            helperText="1 to 15. Reported when no other clock is reachable. Kiss-o'-death is set per network under NTP ACLs."
+            slotProps={{ htmlInput: { min: 1, max: 15 } }}
+            sx={{ maxWidth: 420 }}
+          />
           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
             <Button
               variant="contained"
@@ -174,45 +147,7 @@ export function NtpTab({ config }: NtpTabProps = {}) {
         </Box>
       </Paper>
 
-      {/* Time Servers */}
-      {showTimeServers && (
-      <Paper sx={{ p: 3 }}>
-        <Typography variant="h6" sx={{ mb: 2 }}>
-          Time Servers
-        </Typography>
-
-        {serversLoading ? (
-          <Skeleton height={120} />
-        ) : timeServers.length === 0 ? (
-          <EmptyState message="No NTP time servers configured." />
-        ) : (
-          <TableContainer>
-            <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>Server</TableCell>
-                  <TableCell>Prefer</TableCell>
-                  <TableCell>Min Poll</TableCell>
-                  <TableCell>Max Poll</TableCell>
-                  <TableCell>Is Pool</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {timeServers.map((server) => (
-                  <TableRow key={server.id}>
-                    <TableCell>{server.server}</TableCell>
-                    <TableCell>{server.prefer ? 'Yes' : 'No'}</TableCell>
-                    <TableCell>{server.min_poll}</TableCell>
-                    <TableCell>{server.max_poll}</TableCell>
-                    <TableCell>{server.ispool ? 'Yes' : 'No'}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </TableContainer>
-        )}
-      </Paper>
-      )}
+      {showTimeServers && <NtpTimeServers />}
     </Box>
   );
 }
