@@ -54,6 +54,9 @@ const NtpClocksPanel = lazy(() =>
 const PppoeServerPanel = lazy(() =>
   import('./panels/PppoeServerPanel').then((m) => ({ default: m.PppoeServerPanel })),
 );
+const DynamicDnsPanel = lazy(() =>
+  import('./panels/DynamicDnsPanel').then((m) => ({ default: m.DynamicDnsPanel })),
+);
 
 // Canvas-based default layout (pixels).
 // All panels stacked vertically, full width.
@@ -273,6 +276,22 @@ export const SERVICES_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [],
+  },
+  {
+    id: 'dynamic-dns',
+    title: 'Dynamic DNS',
+    description: 'Dynamic DNS, RFC 2136 and check IP clients',
+    component: DynamicDnsPanel,
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+    category: 'services',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showInterface', label: 'Show Interface Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showCachedIp', label: 'Show Cached IP Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'showDescription', label: 'Show Description Column', type: 'boolean', defaultValue: true, section: 'Columns' },
+      { key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' },
+    ],
   },
 ];
 
