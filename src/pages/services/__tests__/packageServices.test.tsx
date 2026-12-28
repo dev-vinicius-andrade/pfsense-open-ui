@@ -1,3 +1,4 @@
+import { scrub } from '@/api/modules/packageServices';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -94,5 +95,12 @@ describe('package sections', { timeout: 30_000 }, () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Issue' }, { timeout: 5000 }));
     expect(await screen.findByText('completed', {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByText('demo-staging', { selector: 'td' })).toBeTruthy();
+  });
+});
+
+describe('secret scrubbing', () => {
+  it('drops secrets at any depth', () => {
+    expect(scrub([{ name: 'c', keypaste: 'k', a_domainlist: [{ name: 'd', cf_token: 't', gd_key: 'g' }] }]))
+      .toEqual([{ name: 'c', a_domainlist: [{ name: 'd' }] }]);
   });
 });

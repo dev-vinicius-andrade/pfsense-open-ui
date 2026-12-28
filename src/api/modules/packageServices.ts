@@ -4,6 +4,7 @@
  */
 import { del, get, patch, post } from '../client';
 import type { ApiResponse } from '../types';
+import { METHOD_FIELDS } from '@/pages/services/packages/acmeMethods';
 
 export type Item = Record<string, unknown> & { id: number };
 
@@ -12,12 +13,28 @@ export const packageQueryKeys = {
   haproxy: ['services', 'haproxy'] as const,
 };
 
+/**
+ * Secrets are write-only here. The API returns several of them (a certificate's private key, many DNS tokens), so they
+ * are dropped before anything can keep them.
+ */
+const SECRETS = new Set([
+  'accountkey', 'keypaste', 'stats_password',
+  ...Object.values(METHOD_FIELDS).flat().filter(([, , extra]) => extra?.secret).map(([key]) => key),
+]);
+
+export function scrub<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(scrub) as T;
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !SECRETS.has(key)).map(([key, v]) => [key, scrub(v)])) as T;
+}
+
 export async function fetchList(path: string): Promise<{ data: Item[] }> {
-  return get<ApiResponse<Item[]>>(path, { params: { limit: 0 } });
+  const response = await get<ApiResponse<Item[]>>(path, { params: { limit: 0 } });
+  return { data: scrub(response.data ?? []) };
 }
 
 export async function fetchObject(path: string): Promise<Record<string, unknown>> {
-  return (await get<ApiResponse<Record<string, unknown>>>(path)).data;
+  return scrub((await get<ApiResponse<Record<string, unknown>>>(path)).data);
 }
 
 export const saveSettings = (path: string, body: Record<string, unknown>) => patch(path, body);
