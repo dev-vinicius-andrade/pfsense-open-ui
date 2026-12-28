@@ -18,8 +18,9 @@ export function IpsecPanel({ panelId, layout }: IpsecPanelProps) {
   const config = {
     showPhase1: (resolved.showPhase1 as boolean) ?? true,
     showPhase2: (resolved.showPhase2 as boolean) ?? true,
-    showMobileUsers: (resolved.showMobileUsers as boolean) ?? false,
-    showPreSharedKeys: (resolved.showPreSharedKeys as boolean) ?? false,
+    showMobileUsers: (resolved.showMobileUsers as boolean) ?? true,
+    showPreSharedKeys: (resolved.showPreSharedKeys as boolean) ?? true,
+    showAdvanced: (resolved.showAdvanced as boolean) ?? true,
     showStatus: (resolved.showStatus as boolean) ?? true,
     compactMode: (resolved.compactMode as boolean) ?? false,
   };

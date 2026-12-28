@@ -12,7 +12,7 @@ const store = () => {
 const rule = { type: 'pass', interface: ['lan'], ipprotocol: 'inet', source: 'any', destination: 'any' };
 
 describe('rest store', () => {
-  it.each(['restStore.ts', 'restSeed.ts', 'restRecovery.ts'])('%s is the same file in docker/mock-api', (name) => {
+  it.each(['restStore.ts', 'restSeed.ts', 'restRecovery.ts', 'dynamicDnsStore.ts'])('%s is the same file in docker/mock-api', (name) => {
     const read = (path: string) => readFileSync(resolve(path), 'utf8').replace(/\r\n/g, '\n');
     expect(read(`docker/mock-api/src/${name}`)).toBe(read(`src/mocks/${name}`));
   });

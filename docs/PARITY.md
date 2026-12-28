@@ -18,8 +18,6 @@ Can be built now, like the rest of the UI.
 | Firewall | Traffic shaper queues nested inside other queues (the API keeps one level and drops the rest when the shaper is saved) |
 | Routing | Default gateway, gateway group priorities |
 | Users | expiration date, user certificates, authorized SSH keys, IPsec pre-shared key |
-| VPN | OpenVPN client-specific overrides and client export, WireGuard service settings, IPsec child SA status |
-| Status | CARP, OpenVPN connections and routes, WireGuard peers, log settings |
 | Packages | ACME, BIND, FreeRADIUS, HAProxy |
 
 ## 2. The REST API does not offer it
@@ -32,11 +30,11 @@ The UI needs another way to reach these (see below).
 | Interfaces | Assigning is covered; PPP, QinQ, GIF, wireless |
 | DNS | Resolver advanced settings page (hide identity, prefetch, query logging and so on), custom options |
 | Services | Captive portal and vouchers, GPS type presets (the commands are typed by hand) |
-| VPN | L2TP, IPsec mobile clients, pre-shared keys and advanced settings |
+| VPN | Creating the IPsec phase 1 for mobile clients; connect and disconnect on Status > IPsec |
 | Firewall | Traffic shaper wizards |
 | Diagnostics | Limiter info, file editor |
 | System | User manager settings (which server signs users in, session timeout), update settings, patches, setup wizard |
-| Status | Monitoring (RRD) history, NTP, DNS resolver, filter reload |
+| Status | Monitoring (RRD) history, NTP GPS data |
 
 Also to check field by field: general setup, interface settings. Firewall rules still lack: separators,
 multi-select, state and byte counters, the automatic rules, and the options the REST API does not have (tagged match, state

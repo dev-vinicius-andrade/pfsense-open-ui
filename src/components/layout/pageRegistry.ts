@@ -43,6 +43,8 @@ export const PAGE_REGISTRY: PageEntry[] = [
   { id: 'vpn-wireguard', label: 'WireGuard', path: '/vpn/wireguard', icon: 'Shield', category: 'vpn', isTopLevel: false },
   { id: 'vpn-ipsec', label: 'IPsec', path: '/vpn/ipsec', icon: 'Lock', category: 'vpn', isTopLevel: false },
 
+  { id: 'vpn-l2tp', label: 'L2TP', path: '/vpn/l2tp', icon: 'VpnKey', category: 'vpn', isTopLevel: false },
+
   // Services sub-pages
   { id: 'dhcp-server', label: 'DHCP Server', path: '/services/dhcp', icon: 'Router', category: 'services', isTopLevel: false },
   { id: 'dhcp-static-mappings', label: 'DHCP Static Mappings', path: '/services/dhcp-static-mappings', icon: 'Assignment', category: 'services', isTopLevel: false },
@@ -71,6 +73,7 @@ export const PAGE_REGISTRY: PageEntry[] = [
   { id: 'monitoring-logs', label: 'Live Logs', path: '/monitoring/logs', icon: 'Receipt', category: 'monitoring', isTopLevel: false },
   { id: 'monitoring-states', label: 'State Table', path: '/monitoring/states', icon: 'TableChart', category: 'monitoring', isTopLevel: false },
   { id: 'monitoring-gateways', label: 'Gateways', path: '/monitoring/gateways', icon: 'CellTower', category: 'monitoring', isTopLevel: false },
+  { id: 'status', label: 'Status', path: '/monitoring/status', icon: 'MonitorHeart', category: 'monitoring', isTopLevel: false },
 ];
 
 /** Display names of the page categories (the ids are stable keys, not labels). */

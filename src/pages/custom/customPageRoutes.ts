@@ -29,7 +29,7 @@ export const RESERVED_SLUGS: ReadonlySet<string> = new Set([
   'dashboard', 'firewall', 'nat', 'interfaces', 'vpn', 'services', 'system', 'settings',
   'monitoring', 'ui-preferences', 'login', 'p',
   // /vpn/<tab>
-  'wireguard', 'openvpn', 'ipsec',
+  'wireguard', 'openvpn', 'ipsec', 'l2tp',
   // /firewall/<sub-page>
   'rules', 'aliases', 'schedules', 'advanced', 'shaper',
 ]);

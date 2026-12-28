@@ -29,6 +29,7 @@ const PATH_TO_PAGE_ID: Record<string, string> = {
   '/vpn/wireguard': 'vpn-wireguard',
   '/vpn/openvpn': 'vpn-openvpn',
   '/vpn/ipsec': 'vpn-ipsec',
+  '/vpn/l2tp': 'vpn-l2tp',
   '/services': 'services',
   '/services/dhcp-leases': 'dhcp-leases',
   '/services/dhcp-static-mappings': 'dhcp-static-mappings',
@@ -37,6 +38,7 @@ const PATH_TO_PAGE_ID: Record<string, string> = {
   '/system/routing': 'routing',
   '/system/advanced': 'system-advanced',
   '/monitoring': 'monitoring',
+  '/monitoring/status': 'status',
   '/ui-preferences': 'ui-preferences',
 };
 

@@ -32,11 +32,12 @@ function VpnTabBar() {
   const customTabs = useMemo(() => customPagesUnder(customPages, 'vpn'), [customPages]);
   const tabParam = useMatch('/vpn/:tab/*')?.params.tab;
   const isCustomTab = tabParam !== undefined && customTabs.some((p) => effectiveSlug(p) === tabParam);
-  const activeTab = isVpnTabId(tabParam) || isCustomTab ? tabParam : undefined;
+  const activeTab = isVpnTabId(tabParam) || isCustomTab || tabParam === 'l2tp' ? tabParam : undefined;
 
   const items = useMemo(
     () => [
       ...VPN_TABS.map((id) => ({ id: id as string, label: vpnTabLabel(id, tabs[id].badge) })),
+      { id: 'l2tp', label: 'L2TP' },
       // User-created pages placed under VPN, after the built-in tabs
       ...customTabs.map((p) => ({ id: effectiveSlug(p), label: p.title })),
     ],

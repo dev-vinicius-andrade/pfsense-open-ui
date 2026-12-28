@@ -48,6 +48,11 @@ import {
   updateIpsecPhase2,
 } from '@/api/modules/vpn';
 
+import { Expandable } from '@/components/shared/Expandable';
+import { IpsecMobileSection } from './extras/IpsecMobileSection';
+import { IpsecKeysSection } from './extras/IpsecKeysSection';
+import { IpsecAdvancedSection } from './extras/IpsecAdvancedSection';
+
 interface IpsecTabProps {
   config?: Record<string, unknown>;
 }
@@ -56,8 +61,9 @@ export function IpsecTab({ config }: IpsecTabProps) {
   const queryClient = useQueryClient();
   const showPhase1 = (config?.showPhase1 as boolean) ?? true;
   const showPhase2 = (config?.showPhase2 as boolean) ?? true;
-  const showMobileUsers = (config?.showMobileUsers as boolean) ?? false;
-  const showPreSharedKeys = (config?.showPreSharedKeys as boolean) ?? false;
+  const showMobileUsers = (config?.showMobileUsers as boolean) ?? true;
+  const showPreSharedKeys = (config?.showPreSharedKeys as boolean) ?? true;
+  const showAdvanced = (config?.showAdvanced as boolean) ?? true;
   const showStatus = (config?.showStatus as boolean) ?? true;
   const compactMode = (config?.compactMode as boolean) ?? false;
   const denseCellSx = compactMode ? { '& .MuiTableCell-root': { py: 0.5 } } : undefined;
@@ -356,21 +362,21 @@ export function IpsecTab({ config }: IpsecTabProps) {
       )}
 
       {showMobileUsers && (
-        <>
-          <Typography variant="h6" sx={{ mb: 2 }}>Mobile Users</Typography>
-          <Paper sx={{ mb: 3 }}>
-            <EmptyState message="No mobile users configured." />
-          </Paper>
-        </>
+        <Expandable title="Mobile Clients">
+          <IpsecMobileSection />
+        </Expandable>
       )}
 
       {showPreSharedKeys && (
-        <>
-          <Typography variant="h6" sx={{ mb: 2 }}>Pre-Shared Keys</Typography>
-          <Paper sx={{ mb: 3 }}>
-            <EmptyState message="No pre-shared keys configured." />
-          </Paper>
-        </>
+        <Expandable title="Pre-Shared Keys">
+          <IpsecKeysSection dense={compactMode} />
+        </Expandable>
+      )}
+
+      {showAdvanced && (
+        <Expandable title="Advanced Settings">
+          <IpsecAdvancedSection />
+        </Expandable>
       )}
 
       {/* Dialogs */}

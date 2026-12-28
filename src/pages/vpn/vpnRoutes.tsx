@@ -1,6 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router-dom';
 import { VpnDashboardPage, VpnDefaultRedirect, VpnTabPage } from './VpnDashboardPage';
 import { VPN_TABS, VPN_TAB_LABELS } from './vpnTabs';
+import { L2tpPage } from './L2tpPage';
 import { NestedCustomPage } from '@/pages/custom/CustomPage';
 
 /**
@@ -19,6 +20,7 @@ export const vpnRoute: RouteObject = {
       element: <VpnTabPage tab={tab} />,
       handle: { breadcrumb: VPN_TAB_LABELS[tab] },
     })),
+    { path: 'l2tp', element: <L2tpPage />, handle: { breadcrumb: 'L2TP' } },
     // User-created pages placed under VPN show as extra tabs; built-in tabs above win over :slug.
     {
       path: ':slug',
