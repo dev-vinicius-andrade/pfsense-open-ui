@@ -34,6 +34,7 @@ const PATH_TO_PAGE_ID: Record<string, string> = {
   '/system': 'settings',
   '/system/arp-table': 'arp-table',
   '/system/routing': 'routing',
+  '/system/advanced': 'system-advanced',
   '/monitoring': 'monitoring',
   '/ui-preferences': 'ui-preferences',
 };

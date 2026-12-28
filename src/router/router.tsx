@@ -20,12 +20,12 @@ import { NatPage } from '@/pages/nat/NatPage';
 import { FirewallRulesPage } from '@/pages/firewall/FirewallRulesPage';
 import { AliasesPage } from '@/pages/firewall/AliasesPage';
 import { SchedulesPage } from '@/pages/firewall/SchedulesPage';
-import { FirewallAdvancedSettingsPage } from '@/pages/firewall/FirewallAdvancedSettingsPage';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { DhcpLeasesPage } from '@/pages/services/DhcpLeasesPage';
 import { DhcpStaticMappingsPage } from '@/pages/services/DhcpStaticMappingsPage';
 import { ArpTablePage } from '@/pages/system/ArpTablePage';
 import { RoutingPage } from '@/pages/system/RoutingPage';
+import { AdvancedPage } from '@/pages/system/AdvancedPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { CustomPage, NestedCustomPage } from '@/pages/custom/CustomPage';
 
@@ -84,7 +84,7 @@ const routes: RouteObject[] = [
                 },
                 {
                   path: 'advanced',
-                  element: <FirewallAdvancedSettingsPage />,
+                  element: <Navigate to="/system/advanced" replace />,
                   handle: { breadcrumb: 'Advanced Settings' },
                 },
                 // User-created pages placed under Firewall; static sub-pages above win over :slug.
@@ -170,6 +170,11 @@ const routes: RouteObject[] = [
               path: 'system/routing',
               element: <RoutingPage />,
               handle: { breadcrumb: 'Routing' },
+            },
+            {
+              path: 'system/advanced',
+              element: <AdvancedPage />,
+              handle: { breadcrumb: 'Advanced' },
             },
             {
               path: 'system/*',

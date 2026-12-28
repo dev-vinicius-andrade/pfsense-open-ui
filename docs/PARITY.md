@@ -15,11 +15,10 @@ Can be built now, like the rest of the UI.
 | Diagnostics | Configuration history (view), pf tables, delete one ARP entry |
 | Certificates | Attach a signed certificate to a pending signing request, edit an authority or revocation list |
 | DNS | Resolver access lists, host override aliases (resolver and forwarder) |
-| Services | DHCP server backend (ISC or Kea), saved Wake-on-LAN devices (the REST API can only send), service watchdog, one NTP time server at a time |
+| Services | saved Wake-on-LAN devices (the REST API can only send), service watchdog, one NTP time server at a time |
 | Firewall | Traffic shaper queues and limiters |
 | Routing | Default gateway, gateway group priorities |
-| System | Web GUI settings (port, certificate), console, email notifications, high availability sync, authentication servers (LDAP, RADIUS) |
-| Users | API keys, expiration date, user certificates, authorized SSH keys, IPsec pre-shared key |
+| Users | expiration date, user certificates, authorized SSH keys, IPsec pre-shared key |
 | VPN | OpenVPN client-specific overrides and client export, WireGuard service settings, IPsec child SA status |
 | Status | CARP, OpenVPN connections and routes, WireGuard peers, log settings |
 | Packages | ACME, BIND, FreeRADIUS, HAProxy |
@@ -38,7 +37,7 @@ The UI needs another way to reach these (see below).
 | VPN | L2TP, IPsec mobile clients, pre-shared keys and advanced settings |
 | Firewall | NPt, alias import |
 | Diagnostics | File editor |
-| System | Advanced (admin access, networking, miscellaneous), update settings, patches, setup wizard |
+| System | User manager settings (which server signs users in, session timeout), update settings, patches, setup wizard |
 | Status | Traffic shaper queues, monitoring (RRD) history, NTP, DNS resolver, filter reload |
 
 Also to check field by field: general setup, interface settings. Firewall rules still lack: separators,

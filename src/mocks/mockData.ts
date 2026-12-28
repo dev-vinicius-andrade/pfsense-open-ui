@@ -53,15 +53,3 @@ export const MOCK_SCHEDULES = [
   { id: 1, name: 'Weekend', descr: 'Saturday and Sunday all day', active: false, timerange: [{ id: 0, position: [6, 7], month: null, day: null, hour: '00:00-23:59', rangedescr: '' }] },
   { id: 2, name: 'Holidays', descr: 'Christmas and New Year', active: false, timerange: [{ id: 0, position: null, month: [12, 1], day: [25, 1], hour: '00:00-23:59', rangedescr: 'Fixed dates' }] },
 ];
-
-export const MOCK_FIREWALL_ADVANCED_SETTINGS = {
-  disable_filter: false,
-  allow_private_networks: false,
-  bogon_networks: true,
-  rfc_1918: true,
-  max_states: 131072,
-  max_src_nodes: 1000,
-  max_src_conn: 1000,
-  max_src_conn_rate_count: 100,
-  max_src_conn_rate_seconds: 10,
-};

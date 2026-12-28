@@ -16,9 +16,9 @@ import {
   MOCK_LOGS,
   MOCK_STATE_TABLE_SIZE,
   MOCK_SCHEDULES,
-  MOCK_FIREWALL_ADVANCED_SETTINGS,
 } from './mockData';
 import { createRestStore } from './restStore';
+import { systemSettingsMock } from './systemSettingsMock';
 import { REST_SEED, SEED_ALIASES, SEED_DHCP_LEASES, SEED_GATEWAY_STATUS, SEED_INTERFACE_STATUS } from './restSeed';
 
 const delay = (ms = import.meta.env.MODE === 'test' ? 0 : 200) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -118,7 +118,6 @@ const ROUTES: Record<string, () => MockResponse> = {
   // Firewall
   'GET /api/v2/firewall/aliases': () => ok(aliases),
   'GET /api/v2/firewall/schedules': () => ok(schedules),
-  'GET /api/v2/firewall/advanced_settings': () => ok(MOCK_FIREWALL_ADVANCED_SETTINGS),
   // Interfaces
   'GET /api/v2/interface/vlans': () => ok([
     { id: '0', if: 'em1', tag: 10, pcp: 0, descr: 'Servers' },
@@ -176,6 +175,11 @@ export async function mockFetch(method: string, url: string, body?: unknown): Pr
   const normalizedUrl = cleanUrl.startsWith('/api/v2') ? cleanUrl : `/api/v2${cleanUrl}`;
   const key = `${method.toUpperCase()} ${normalizedUrl}`;
   const params = query && !Array.isArray(body) ? { ...Object.fromEntries(new URLSearchParams(query)), ...(body as Body) } : body;
+  const settings = systemSettingsMock(method.toUpperCase(), normalizedUrl.replace('/api/v2', ''), params);
+  if (settings) {
+    if (settings.error) throw new DemoApiError(400, settings.error);
+    return ok(settings.data);
+  }
   const stored = demoStore.handle(method, normalizedUrl.replace('/api/v2', ''), params);
   if (stored) {
     if (stored.status >= 400) throw new DemoApiError(stored.status, stored.body.message ?? '');
