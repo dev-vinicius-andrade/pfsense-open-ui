@@ -13,7 +13,7 @@ export function PendingChangesBanner({
   onApply,
   isApplying,
   title = 'Pending Changes',
-  message = 'You have unsaved changes. Apply them to make them active.',
+  message = 'Your changes are saved but not active yet. Apply them to make them active.',
 }: PendingChangesBannerProps) {
   if (!hasChanges) return null;
 

@@ -3,11 +3,9 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
   Button,
-  Checkbox,
   Dialog,
   DialogTitle,
   FormControl,
-  FormControlLabel,
   IconButton,
   InputLabel,
   MenuItem,
@@ -34,6 +32,10 @@ import { EmptyState } from '@/components/shared/EmptyState';
 import { PendingChangesBanner } from '@/components/shared/PendingChangesBanner';
 import { StatusChip } from '@/components/shared/StatusChip';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
+import { DhcpSettingsForm } from './DhcpSettingsForm';
+import { DhcpServerExtras } from './DhcpServerExtras';
+import { ClientOptions, Group, LeaseTimes, Row } from './dhcpFields';
+import { dhcpFields, inUse } from './dhcpFieldSet';
 import {
   fetchDhcpServers,
   updateDhcpServer,
@@ -73,9 +75,19 @@ function StaticMappingForm({
   const [hostname, setHostname] = useState(initialData?.hostname ?? '');
   const [description, setDescription] = useState(initialData?.description ?? '');
 
+  // The optional part: identity extras and server options for this one device.
+  const [extra, setExtra] = useState<Partial<DhcpStaticMappingCreateInput>>(() => {
+    if (!initialData) return {};
+    const { id: _id, mac_address: _m, ip_address: _i, hostname: _h, description: _d, interface: _n, ...rest } = initialData;
+    return rest;
+  });
+  const change = (field: string, next: unknown) => setExtra((prev) => ({ ...prev, [field]: next }));
+  const f = dhcpFields(extra, change);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onSubmit({
+      ...extra,
       mac_address: macAddress,
       ip_address: ipAddress,
       hostname: hostname || undefined,
@@ -114,6 +126,18 @@ function StaticMappingForm({
         onChange={(e) => setDescription(e.target.value)}
         fullWidth
       />
+      <Box>
+        <Group
+          title="Options for this device"
+          gap={2}
+          inUse={inUse(extra, 'cid', 'arp_table_static_entry', 'gateway', 'domain_name', 'domainsearchlist', 'dns_servers', 'winsserver', 'ntpserver')}
+        >
+          <Row>{f.text('cid', 'Client Identifier')}</Row>
+          {f.flag('arp_table_static_entry', 'Static ARP entry')}
+          <ClientOptions value={extra} onChange={change} />
+          <LeaseTimes value={extra} onChange={change} />
+        </Group>
+      </Box>
       <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
         <Button onClick={onCancel}>Cancel</Button>
         <Button type="submit" variant="contained" disabled={isSubmitting}>
@@ -258,6 +282,8 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
     invalidateKeys: [
       [...servicesQueryKeys.dhcpServers],
       [...servicesQueryKeys.dhcpStaticMappings],
+      [...servicesQueryKeys.dhcpAddressPools],
+      [...servicesQueryKeys.dhcpCustomOptions],
       [...servicesQueryKeys.dhcpLeases],
     ],
     onSuccess: () => setHasPendingChanges(false),
@@ -345,47 +371,14 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
           DHCP Server Settings
         </Typography>
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: compactMode ? 1.5 : 2 }}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                checked={effectiveConfig?.enable ?? false}
-                onChange={(e) => handleConfigChange('enable', e.target.checked)}
-              />
-            }
-            label="Enable DHCP Server"
+          <DhcpSettingsForm
+            // A new interface starts with fresh fields.
+            key={selectedInterface}
+            value={effectiveConfig}
+            iface={assigned?.find((i) => i.id === selectedInterface)}
+            gap={compactMode ? 1.5 : 2}
+            onChange={handleConfigChange}
           />
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-            <TextField
-              label="Range From"
-              value={effectiveConfig?.range_from ?? ''}
-              onChange={(e) => handleConfigChange('range_from', e.target.value)}
-              sx={{ flex: 1, minWidth: 200 }}
-              placeholder="192.168.1.100"
-            />
-            <TextField
-              label="Range To"
-              value={effectiveConfig?.range_to ?? ''}
-              onChange={(e) => handleConfigChange('range_to', e.target.value)}
-              sx={{ flex: 1, minWidth: 200 }}
-              placeholder="192.168.1.199"
-            />
-          </Box>
-          <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-            <TextField
-              label="Default Lease Time (seconds)"
-              type="number"
-              value={effectiveConfig?.default_lease_time || ''}
-              onChange={(e) => handleConfigChange('default_lease_time', Number(e.target.value))}
-              sx={{ flex: 1, minWidth: 200 }}
-            />
-            <TextField
-              label="Max Lease Time (seconds)"
-              type="number"
-              value={effectiveConfig?.max_lease_time || ''}
-              onChange={(e) => handleConfigChange('max_lease_time', Number(e.target.value))}
-              sx={{ flex: 1, minWidth: 200 }}
-            />
-          </Box>
           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
             <Button
               variant="contained"
@@ -474,6 +467,10 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
       </Paper>
       )}
 
+      {currentConfig && (
+        <DhcpServerExtras key={selectedInterface} iface={selectedInterface} onChanged={() => setHasPendingChanges(true)} />
+      )}
+
       {/* Active Leases */}
       {showLeases && (
       <Paper sx={{ p: compactMode ? 2 : 3 }}>
@@ -529,7 +526,7 @@ export function DhcpServerTab({ config }: DhcpServerTabProps = {}) {
       <Dialog
         open={mappingDialogOpen}
         onClose={() => setMappingDialogOpen(false)}
-        maxWidth="sm"
+        maxWidth="md"
         fullWidth
       >
         <DialogTitle>

@@ -7,6 +7,7 @@ This file provides guidance to Claude Code when working with code in this reposi
 - **Repo**: `/root/repos/github/dev-vinicius-andrade/pfsense-ui`
 - **Stack**: React 19 + TypeScript + MUI 9 + Vite 8 + TanStack Query v5 + Zustand + React Router v7 + Recharts
 - **Goal**: Modern web UI for pfSense firewalls with full per-panel customization and persistent user preferences.
+- **Parity**: everything pfSense's own web interface can do must be possible here. `docs/PARITY.md` lists what is missing; keep it current.
 - **Demo site**: https://dev-vinicius-andrade/pfsense-open-ui (GitHub Pages, `VITE_DEMO_MODE=true`)
 - **Login credentials (demo)**: `admin` / `pfsense`
 
