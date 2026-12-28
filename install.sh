@@ -148,7 +148,7 @@ install_companion() { # install_companion <dir>
     [ -d "$1" ] || return 0
     [ -d "$RESTAPI_DIR" ] || return 0
     for f in "$1"/Models/*.inc "$1"/Models/*.php "$1"/Endpoints/*.inc; do
-        /usr/local/bin/php -l "$f" >/dev/null 2>&1 || { warn "$(basename "$f") does not load on this PHP; backup and restore are not available"; return 0; }
+        /usr/local/bin/php -l "$f" >/dev/null 2>&1 || { warn "$(basename "$f") does not load on this PHP; the pfsense-open-ui endpoints were not installed"; return 0; }
     done
     remove_companion
     # The package takes every Models/*.inc for a model class named like the file, so shared code is *.php.
@@ -164,8 +164,8 @@ foreach (glob('/usr/local/pkg/RESTAPI/Endpoints/PfOpenUI*.inc') as $file) {
     if (!(new $class())->build_endpoint_url()) { echo "could not build $class\n"; exit(1); }
 }
 PHP
-    if out=$(/usr/local/bin/php "$php_file" 2>&1); then info "REST API: backup and restore endpoints installed"
-    else remove_companion; warn "could not add the backup and restore endpoints ($out)"; fi
+    if out=$(/usr/local/bin/php "$php_file" 2>&1); then info "REST API: pfsense-open-ui endpoints installed"
+    else remove_companion; warn "could not add the pfsense-open-ui endpoints ($out)"; fi
     rm -f "$php_file"
 }
 
