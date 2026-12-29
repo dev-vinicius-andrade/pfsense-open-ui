@@ -1,18 +1,14 @@
 import { useRef, useEffect } from 'react';
-import { Box, Alert } from '@mui/material';
-import { useAuthStore } from '@/auth/authStore';
+import { Box } from '@mui/material';
 import { useTerminal } from './useTerminal';
-
-const REQUIRED_PRIVILEGE = 'page-diagnostics-command-prompt';
 
 export function Terminal() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const user = useAuthStore((state) => state.user);
-  const hasPrivilege = (user?.privileges ?? []).includes(REQUIRED_PRIVILEGE);
+  // No check here: sign-in does not say which privileges the account has. pfSense refuses the command itself.
 
   const { clearHistory } = useTerminal({
     containerRef,
-    enabled: hasPrivilege,
+    enabled: true,
   });
 
   // Clear history on unmount (logout scenario handled by auth store listener elsewhere)
@@ -21,14 +17,6 @@ export function Terminal() {
       clearHistory();
     };
   }, [clearHistory]);
-
-  if (!hasPrivilege) {
-    return (
-      <Alert severity="warning" sx={{ m: 2 }}>
-        Insufficient privileges for command prompt access.
-      </Alert>
-    );
-  }
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>

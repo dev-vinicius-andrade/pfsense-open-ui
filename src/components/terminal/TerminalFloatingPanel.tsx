@@ -2,14 +2,12 @@ import { useState, useRef, useCallback, useEffect, lazy, Suspense, useMemo } fro
 import { Box, IconButton, Paper, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import { useAuthStore } from '@/auth/authStore';
 import CircularProgress from '@mui/material/CircularProgress';
 
 const Terminal = lazy(() =>
  import('./Terminal').then((m) => ({ default: m.Terminal })),
 );
 
-const REQUIRED_PRIVILEGE = 'page-diagnostics-command-prompt';
 
 interface Position {
  x: number;
@@ -27,14 +25,12 @@ interface TerminalFloatingPanelProps {
 }
 
 export function TerminalFloatingPanel({ open, onClose }: TerminalFloatingPanelProps) {
- const user = useAuthStore((state) => state.user);
  const [dragPosition, setPosition] = useState<Position | null>(null);
  const [size, setSize] = useState<Size>({ width: 700, height: 450 });
  const [isDragging, setIsDragging] = useState(false);
  const dragStartRef = useRef<{ mouseX: number; mouseY: number; posX: number; posY: number } | null>(null);
  const panelRef = useRef<HTMLDivElement>(null);
 
- const hasPrivilege = user?.privileges.includes(REQUIRED_PRIVILEGE) ?? false;
 
  // Bottom-right until the user drags or resizes (which stores an explicit position)
  const position = useMemo<Position>(
@@ -127,7 +123,7 @@ export function TerminalFloatingPanel({ open, onClose }: TerminalFloatingPanelPr
  window.addEventListener('mouseup', handleMouseUp);
  }, [size, position]);
 
- if (!open || !hasPrivilege) return null;
+ if (!open) return null;
 
  return (
  <Paper

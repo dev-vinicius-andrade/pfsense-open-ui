@@ -25,7 +25,6 @@ const TerminalFloatingPanel = lazy(() =>
  import('@/components/terminal/TerminalFloatingPanel').then((m) => ({ default: m.TerminalFloatingPanel })),
 );
 
-const TERMINAL_PRIVILEGE = 'page-diagnostics-command-prompt';
 
 interface TopBarProps {
   onSearchClick?: () => void;
@@ -53,8 +52,6 @@ export function TopBar({ onSearchClick }: TopBarProps) {
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPod|iPhone|iPad/.test(navigator.platform);
   const shortcutHint = isMac ? '⌘K' : 'Ctrl+K';
-
-  const hasTerminalPrivilege = user?.privileges.includes(TERMINAL_PRIVILEGE) ?? false;
 
   const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
@@ -157,7 +154,7 @@ export function TopBar({ onSearchClick }: TopBarProps) {
           )}
 
           {/* Terminal toggle: hidden on mobile */}
-          {!isMobile && hasTerminalPrivilege && (
+          {!isMobile && (
             <IconButton
               color={floatingTerminalOpen ? 'primary' : 'inherit'}
               aria-label="toggle floating terminal"
@@ -210,14 +207,12 @@ export function TopBar({ onSearchClick }: TopBarProps) {
         </Box>
       </Toolbar>
 
-      {hasTerminalPrivilege && (
-        <Suspense fallback={null}>
-          <TerminalFloatingPanel
-            open={floatingTerminalOpen}
-            onClose={() => useUiStore.getState().setFloatingTerminalOpen(false)}
-          />
-        </Suspense>
-      )}
+      <Suspense fallback={null}>
+        <TerminalFloatingPanel
+          open={floatingTerminalOpen}
+          onClose={() => useUiStore.getState().setFloatingTerminalOpen(false)}
+        />
+      </Suspense>
     </AppBar>
   );
 }
