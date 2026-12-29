@@ -207,3 +207,51 @@ export const VIRTUAL_IPS_PANELS: PanelDefinition[] = [
 ];
 
 registerPanels('interfaces-vips', VIRTUAL_IPS_PANELS);
+
+// --- PPPs, QinQs, GIFs and Wireless page panels ---
+const PppsPanel = lazy(() => import('./panels/PppsPanel').then((m) => ({ default: m.PppsPanel })));
+const QinqsPanel = lazy(() => import('./panels/QinqsPanel').then((m) => ({ default: m.QinqsPanel })));
+const GifsPanel = lazy(() => import('./panels/GifsPanel').then((m) => ({ default: m.GifsPanel })));
+const WirelessClonesPanel = lazy(() =>
+  import('./panels/WirelessClonesPanel').then((m) => ({ default: m.WirelessClonesPanel })),
+);
+const WirelessSettingsPanel = lazy(() =>
+  import('./panels/WirelessSettingsPanel').then((m) => ({ default: m.WirelessSettingsPanel })),
+);
+
+const typePanel = (
+  id: string, title: string, description: string, component: PanelDefinition['component'], y = 0, editOnly = false,
+): PanelDefinition => ({
+  id,
+  title,
+  description,
+  component,
+  defaultLayout: { x: 0, y, width: '100%', height: 512 },
+  category: 'primary',
+  minWidth: 300,
+  minHeight: 200,
+  componentConfigSchema: [
+    { key: 'showDetails', label: 'Show Detail Columns', type: 'boolean', defaultValue: true, section: 'Columns' },
+    ...(editOnly
+      ? []
+      : [
+          { key: 'showDescription', label: 'Show Description', type: 'boolean' as const, defaultValue: true, section: 'Columns' },
+          { key: 'showAddButton', label: 'Show Add Button', type: 'boolean' as const, defaultValue: true, section: 'Features' },
+          { key: 'showDeleteAction', label: 'Show Delete Action', type: 'boolean' as const, defaultValue: true, section: 'Features' },
+        ]),
+    { key: 'showEditAction', label: 'Show Edit Action', type: 'boolean', defaultValue: true, section: 'Features' },
+  ],
+});
+
+export const PPPS_PANELS = [typePanel('ppps-list', 'PPPs', 'PPP, PPPoE, PPTP and L2TP links', PppsPanel)];
+export const QINQ_PANELS = [typePanel('qinqs-list', 'QinQs', 'Stacked VLANs', QinqsPanel)];
+export const GIF_PANELS = [typePanel('gifs-list', 'GIF Tunnels', 'Generic tunnel interfaces', GifsPanel)];
+export const WIRELESS_PANELS = [
+  typePanel('wireless-clones', 'Wireless Interfaces', 'Cloned wireless interfaces', WirelessClonesPanel),
+  typePanel('wireless-settings', 'Wireless Settings', 'Settings of assigned wireless interfaces', WirelessSettingsPanel, 528, true),
+];
+
+registerPanels('interfaces-ppps', PPPS_PANELS);
+registerPanels('interfaces-qinqs', QINQ_PANELS);
+registerPanels('interfaces-gifs', GIF_PANELS);
+registerPanels('interfaces-wireless', WIRELESS_PANELS);

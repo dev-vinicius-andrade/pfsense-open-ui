@@ -24,7 +24,7 @@ The UI needs another way to reach these (see below).
 | Area | Stock pages |
 |------|-------------|
 | DHCP | Empty lease times on an extra pool or static mapping (the API stores 7200 / 86400 instead; the UI copies the server's) |
-| Interfaces | Assigning is covered; PPP, QinQ, GIF, wireless |
+| Interfaces | Assigning, PPPs, QinQ, GIF and wireless are covered; the mobile provider lists of a PPP (3G/4G modem) link |
 | DNS | Resolver advanced settings page (hide identity, prefetch, query logging and so on), custom options |
 | Services | Captive portal and vouchers, GPS type presets (the commands are typed by hand) |
 | VPN | Creating the IPsec phase 1 for mobile clients; connect and disconnect on Status > IPsec |
