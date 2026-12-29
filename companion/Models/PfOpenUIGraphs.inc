@@ -27,6 +27,18 @@ class PfOpenUIGraphs extends Model {
         return $names;
     }
 
+    /**
+     * Saved views are stored as view0, view1, ..., as the stock page does. A plain list here makes pfSense write an
+     * invalid config.xml, because savedviews is not one of its list tags.
+     */
+    private function keyed(array $views): array {
+        $keyed = [];
+        foreach (array_values($views) as $index => $view) {
+            $keyed["view{$index}"] = $view;
+        }
+        return $keyed;
+    }
+
     private function slug(string $title): string {
         return strtolower(trim(preg_replace('/[^A-Za-z0-9]+/', '-', $title), '-'));
     }
@@ -70,7 +82,7 @@ class PfOpenUIGraphs extends Model {
                     $this->section('rrd/savedviews'),
                     fn ($v) => $this->slug((string) ($v['title'] ?? '')) !== $slug,
                 ));
-                $this->set_or_delete('rrd/savedviews', $views ?: '');
+                $this->set_or_delete('rrd/savedviews', $views ? $this->keyed($views) : '');
                 write_config('Removed a saved graph view.');
                 return;
             case 'enable':
@@ -123,7 +135,7 @@ class PfOpenUIGraphs extends Model {
             $views = array_values($this->section('rrd/savedviews'));
             $views = array_values(array_filter($views, fn ($v) => $this->slug((string) ($v['title'] ?? '')) !== $slug));
             $views[] = ['title' => $title, 'category' => $query];
-            config_set_path('rrd/savedviews', $views);
+            config_set_path('rrd/savedviews', $this->keyed($views));
         }
         write_config('Saved a graph view.');
     }
