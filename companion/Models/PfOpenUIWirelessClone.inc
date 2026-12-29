@@ -5,6 +5,8 @@ namespace RESTAPI\Models;
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
+require_once __DIR__ . '/PfOpenUIIfTypesTrait.php';
+
 /** pfsense-open-ui: Interfaces > Wireless (the cloned wireless interfaces). */
 class PfOpenUIWirelessClone extends Model {
     use PfOpenUIIfTypesTrait;

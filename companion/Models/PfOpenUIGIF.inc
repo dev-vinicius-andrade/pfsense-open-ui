@@ -5,6 +5,8 @@ namespace RESTAPI\Models;
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
+require_once __DIR__ . '/PfOpenUIIfTypesTrait.php';
+
 /** pfsense-open-ui: Interfaces > GIFs. */
 class PfOpenUIGIF extends Model {
     use PfOpenUIIfTypesTrait;
