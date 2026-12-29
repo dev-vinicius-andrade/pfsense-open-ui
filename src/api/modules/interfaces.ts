@@ -25,6 +25,10 @@ export interface InterfaceConfig {
   ipv6_gateway?: string;
   track6_interface?: string;
   track6_prefix_id_hex?: string;
+  /** 6rd only: the ISP's IPv6 prefix, its IPv4 border relay and how many IPv4 bits the prefix leaves out. */
+  prefix_6rd?: string;
+  gateway_6rd?: string;
+  prefix_6rd_v4plen?: number;
   mtu?: number;
   mss?: number;
   speed_duplex?: string;
@@ -200,6 +204,9 @@ export function normalizeInterfaceConfig(raw: Record<string, unknown>, live?: Li
     ipv6_gateway: text(raw.gatewayv6),
     track6_interface: text(raw.track6_interface),
     track6_prefix_id_hex: text(raw.track6_prefix_id_hex),
+    prefix_6rd: text(raw.prefix_6rd),
+    gateway_6rd: text(raw.gateway_6rd),
+    prefix_6rd_v4plen: num(raw.prefix_6rd_v4plen),
     mtu: num(raw.mtu),
     mss: num(raw.mss),
     speed_duplex: text(raw.media),
@@ -246,11 +253,17 @@ export interface SaveLosses {
 export function settingsLostOnSave(
   iface: InterfaceConfig,
   next: Pick<UpdateInterfacePayload, 'ipv4_type' | 'ipv6_type'>,
+  /** Saving through `openui/interface/options`, which keeps the DHCP, DHCPv6 and prefix ID settings. */
+  withOptions = false,
 ): SaveLosses {
   const keeps4 = (type: Ipv4ConfigType) => iface.ipv4_type === type && next.ipv4_type === type;
   const keeps6 = (type: Ipv6ConfigType) => iface.ipv6_type === type && next.ipv6_type === type;
   const certain: string[] = [];
   const possible: string[] = [];
+  if (withOptions) {
+    if (/_wlan\d+$/.test(iface.if)) certain.push('wireless settings');
+    return { certain, possible };
+  }
   if (keeps4('dhcp') && iface.has_advanced_dhcp) certain.push('advanced DHCP client options');
   // pfSense keeps the ID in `track6-prefix-id`, the package reads and writes `track6-prefix-id--hex`.
   if (keeps6('track6')) certain.push('IPv6 prefix ID (without it the interface gets no IPv6 prefix)');
@@ -290,6 +303,13 @@ export function toWireInterface(p: UpdateInterfacePayload): Record<string, unkno
   } else if (p.ipv6_type !== 'none') {
     wire.ipaddrv6 = p.ipv6_type;
   }
+  if (p.ipv6_type === '6rd') {
+    Object.assign(wire, {
+      prefix_6rd: p.prefix_6rd,
+      gateway_6rd: p.gateway_6rd,
+      prefix_6rd_v4plen: p.prefix_6rd_v4plen ?? 0,
+    });
+  }
   if (p.ipv6_type === 'track6') {
     Object.assign(wire, { track6_interface: p.track6_interface, track6_prefix_id_hex: p.track6_prefix_id_hex || '0' });
   }
@@ -301,7 +321,12 @@ export async function updateInterface(iface: InterfaceConfig, payload: UpdateInt
   if (isPppInterface(iface)) throw new Error('This pfSense REST API cannot edit PPP interfaces.');
   const { certain } = settingsLostOnSave(iface, payload);
   if (certain.length > 0) throw new Error(`Not saved: the pfSense REST API would delete these settings: ${certain.join('; ')}.`);
-  await patch('/interface', { id: iface.id, ...changedFields(toWireInterface(iface), toWireInterface(payload)) });
+  await patch('/interface', { id: iface.id, ...interfaceChanges(iface, payload) });
+}
+
+/** The changed settings, as the API's interface model takes them. */
+export function interfaceChanges(iface: InterfaceConfig, payload: UpdateInterfacePayload): Record<string, unknown> {
+  return changedFields(toWireInterface(iface), toWireInterface(payload));
 }
 
 /**
@@ -309,9 +334,14 @@ export async function updateInterface(iface: InterfaceConfig, payload: UpdateInt
  * there is none, else `optN`). Empty settings are left out, the model has defaults for them.
  */
 export async function createInterface(port: string, payload: UpdateInterfacePayload): Promise<string> {
-  const wire = Object.entries(toWireInterface(payload)).filter(([, value]) => value !== null && value !== '' && value !== undefined);
-  const response = await post<ApiResponse<{ id?: string }>>('/interface', { if: port, ...Object.fromEntries(wire) });
+  const response = await post<ApiResponse<{ id?: string }>>('/interface', newInterfaceWire(port, payload));
   return String(response.data?.id ?? '');
+}
+
+/** The body of a new interface. */
+export function newInterfaceWire(port: string, payload: UpdateInterfacePayload): Record<string, unknown> {
+  const wire = Object.entries(toWireInterface(payload)).filter(([, value]) => value !== null && value !== '' && value !== undefined);
+  return { if: port, ...Object.fromEntries(wire) };
 }
 
 export async function deleteInterface(id: string): Promise<void> {

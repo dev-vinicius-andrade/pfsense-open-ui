@@ -19,6 +19,10 @@ interface Props {
   onClose: () => void;
   /** The gateway to edit, or null to add one. */
   initialValues: RoutingGateway | null;
+  /** Pre-filled values of a new gateway. */
+  defaults?: Partial<RoutingGatewayInput>;
+  /** Told the name of a gateway once it is saved. */
+  onSaved?: (name: string) => void;
 }
 
 type FormControlOf = Control<RoutingGatewayInput>;
@@ -55,20 +59,21 @@ function TextInput({ control, name, label, hint, placeholder, disabled }: {
   );
 }
 
-function GatewayFormDialogForm({ open, onClose, initialValues }: Props) {
+function GatewayFormDialogForm({ open, onClose, initialValues, defaults, onSaved }: Props) {
   const queryClient = useQueryClient();
   const isEdit = initialValues !== null;
   const { control, handleSubmit } = useForm<RoutingGatewayInput>({
     resolver: zodResolver(gatewaySchema),
-    defaultValues: initialValues ?? GATEWAY_DEFAULTS,
+    defaultValues: initialValues ?? { ...GATEWAY_DEFAULTS, ...defaults },
   });
   const monitorDisabled = useWatch({ control, name: 'monitor_disable' });
 
   const mutation = useMutation({
     mutationFn: (input: RoutingGatewayInput) =>
       initialValues ? updateRoutingGateway(initialValues, input) : createRoutingGateway(input),
-    onSuccess: async () => {
+    onSuccess: async (_result, input) => {
       await queryClient.invalidateQueries({ queryKey: routingQueryKeys.all });
+      onSaved?.(input.name);
       onClose();
     },
   });

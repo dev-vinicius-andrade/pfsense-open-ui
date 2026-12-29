@@ -32,13 +32,24 @@ import {
   fetchAvailableInterfaces,
   fetchInterfaces,
   fetchInterfacesPending,
+  interfaceChanges,
   isPppInterface,
+  newInterfaceWire,
   settingsLostOnSave,
   updateInterface,
 } from '@/api/modules/interfaces';
 import type { Ipv6ConfigType } from '@/api/modules/interfaces';
 import { useApplyChanges } from '@/hooks/useApplyChanges';
 import { getErrorMessage } from '@/utils/errorMessage';
+import {
+  fetchInterfaceOptions,
+  interfaceOptionsKey,
+  isMissingEndpoint,
+  saveInterfaceWithOptions,
+  type OptionValue,
+} from '@/api/modules/openuiSystem';
+import { GatewayPicker } from './GatewayPicker';
+import { InterfaceOptionFields } from './InterfaceOptionFields';
 
 const ipv4ConfigTypes = [
   { value: 'none', label: 'None' },
@@ -71,6 +82,9 @@ const formSchema = z.object({
   ipv6_gateway: z.string().optional(),
   track6_interface: z.string().optional(),
   track6_prefix_id_hex: z.string().regex(/^[0-9a-fA-F]*$/, 'Enter a hexadecimal number').optional(),
+  prefix_6rd: z.string().optional(),
+  gateway_6rd: z.string().optional(),
+  prefix_6rd_v4plen: z.number().int().min(0).max(32).optional(),
   mtu: z.number().int().positive().optional(),
   mss: z.number().int().positive().optional(),
   speed_duplex: z.string().optional(),
@@ -81,6 +95,10 @@ const formSchema = z.object({
   if (data.ipv4_type === 'static') {
     if (!data.ipv4_address) ctx.addIssue({ code: 'custom', message: 'Enter the address', path: ['ipv4_address'] });
     if (!data.ipv4_subnet) ctx.addIssue({ code: 'custom', message: 'Enter the subnet size', path: ['ipv4_subnet'] });
+  }
+  if (data.ipv6_type === '6rd') {
+    if (!data.prefix_6rd) ctx.addIssue({ code: 'custom', message: 'Enter the 6rd prefix', path: ['prefix_6rd'] });
+    if (!data.gateway_6rd) ctx.addIssue({ code: 'custom', message: 'Enter the border relay', path: ['gateway_6rd'] });
   }
   if (data.ipv6_type === 'track6' && !data.track6_interface) {
     ctx.addIssue({ code: 'custom', message: 'Choose the interface to track', path: ['track6_interface'] });
@@ -131,6 +149,15 @@ export function InterfaceConfigPage() {
   const freePorts = (ports ?? []).filter((p) => !p.inUseBy);
   const onlyWan = isNew && interfaces?.length === 1;
 
+  // Our own endpoint: the settings the REST API has no field for, or loses on save.
+  const optionsQuery = useQuery({ queryKey: interfaceOptionsKey, queryFn: fetchInterfaceOptions, retry: false });
+  const withOptions = !!optionsQuery.data;
+  const extra = id ? optionsQuery.data?.interfaces[id] : undefined;
+  /** Only what was changed here; the rest keeps its stored value. */
+  const [optionEdits, setOptionEdits] = useState<Record<string, OptionValue>>({});
+  const [mediaEdit, setMediaEdit] = useState<string>();
+  const optionValues = { ...extra?.options, ...optionEdits };
+
   const { control, handleSubmit, reset } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -160,6 +187,9 @@ export function InterfaceConfigPage() {
         ipv6_gateway: existingInterface.ipv6_gateway,
         track6_interface: existingInterface.track6_interface,
         track6_prefix_id_hex: existingInterface.track6_prefix_id_hex,
+        prefix_6rd: existingInterface.prefix_6rd,
+        gateway_6rd: existingInterface.gateway_6rd,
+        prefix_6rd_v4plen: existingInterface.prefix_6rd_v4plen,
         mtu: existingInterface.mtu,
         mss: existingInterface.mss,
         speed_duplex: existingInterface.speed_duplex,
@@ -179,8 +209,21 @@ export function InterfaceConfigPage() {
   });
 
   const saveMutation = useMutation({
-    mutationFn: (data: FormValues) => updateInterface(existingInterface!, data),
+    mutationFn: async (data: FormValues) => {
+      if (!withOptions) return updateInterface(existingInterface!, data);
+      await saveInterfaceWithOptions({
+        id: existingInterface!.id,
+        // With a list of speeds, speed and duplex go through `media`.
+        base: interfaceChanges(existingInterface!, extra?.media_choices.length
+          ? { ...data, speed_duplex: existingInterface!.speed_duplex }
+          : data),
+        options: optionsFor(data),
+        media: mediaEdit,
+      });
+    },
     onSuccess: () => {
+      setOptionEdits({});
+      setMediaEdit(undefined);
       void queryClient.invalidateQueries({ queryKey: ['interfaces'] });
       enqueueSnackbar('Interface configuration saved', { variant: 'success' });
     },
@@ -189,11 +232,24 @@ export function InterfaceConfigPage() {
     },
   });
 
+  /** The prefix ID is always sent for a tracking interface: pfSense needs it to hand out a prefix. */
+  const optionsFor = (data: FormValues) =>
+    data.ipv6_type === 'track6'
+      ? { ...optionEdits, 'track6-prefix-id': optionValues['track6-prefix-id'] ?? '0' }
+      : optionEdits;
+
   /** Why the last assignment was refused, when the fix is something to do on this form. */
   const [dhcpRefusal, setDhcpRefusal] = useState<string | null>(null);
 
   const createMutation = useMutation({
-    mutationFn: (data: FormValues) => createInterface(data.port ?? '', data),
+    mutationFn: async (data: FormValues) => {
+      if (!withOptions) return createInterface(data.port ?? '', data);
+      const saved = await saveInterfaceWithOptions({
+        base: newInterfaceWire(data.port ?? '', data),
+        options: optionsFor(data),
+      });
+      return saved.saved_id;
+    },
     onMutate: () => setDhcpRefusal(null),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: ['interfaces'] });
@@ -209,7 +265,7 @@ export function InterfaceConfigPage() {
   const saving = saveMutation.isPending || createMutation.isPending;
 
   const lost = existingInterface
-    ? settingsLostOnSave(existingInterface, { ipv4_type: ipv4Type, ipv6_type: ipv6Type })
+    ? settingsLostOnSave(existingInterface, { ipv4_type: ipv4Type, ipv6_type: ipv6Type }, withOptions)
     : { certain: [], possible: [] };
 
   const onSubmit = (data: FormValues) => {
@@ -220,7 +276,7 @@ export function InterfaceConfigPage() {
     else void saveMutation.mutateAsync(data);
   };
 
-  if (isLoading) {
+  if (isLoading || optionsQuery.isLoading) {
     return (
       <Box>
         <PageHeader title={isNew ? 'Assign Interface' : 'Edit Interface'} />
@@ -273,11 +329,9 @@ export function InterfaceConfigPage() {
     );
   }
 
-  // The form has no 6rd settings, so 6rd can be kept but not chosen. The API stores the tracked prefix ID under a key
-  // pfSense does not read, so a new interface is not offered "Track Interface" either.
-  const ipv6Options = ipv6ConfigTypes.filter(
-    (t) => (t.value !== '6rd' || existingInterface?.ipv6_type === '6rd') && !(isNew && t.value === 'track6'),
-  );
+  // The API stores the tracked prefix ID under a key pfSense does not read, so without our endpoint a new interface is
+  // not offered "Track Interface".
+  const ipv6Options = ipv6ConfigTypes.filter((t) => !(isNew && !withOptions && t.value === 'track6'));
   const trackable = (interfaces ?? []).filter((i) => i.id !== id && i.ipv6_type !== 'none');
 
   return (
@@ -309,6 +363,14 @@ export function InterfaceConfigPage() {
           action={<Button color="inherit" onClick={() => navigate('/interfaces/vlans')}>VLANs</Button>}
         >
           Every network port is assigned already. Add a network card or create a VLAN first.
+        </Alert>
+      )}
+
+      {optionsQuery.isError && (
+        <Alert severity={isMissingEndpoint(optionsQuery.error) ? 'info' : 'warning'} sx={{ mb: 3 }}>
+          {isMissingEndpoint(optionsQuery.error)
+            ? 'DHCP and DHCPv6 client options, speed and duplex lists and the tracked prefix ID need the companion endpoints of this UI. Run install.sh on the firewall to add them.'
+            : 'The additional interface settings could not be loaded.'}
         </Alert>
       )}
 
@@ -463,7 +525,10 @@ export function InterfaceConfigPage() {
                     name="ipv4_gateway"
                     control={control}
                     render={({ field }) => (
-                      <TextField {...field} label="Gateway" fullWidth />
+                      <GatewayPicker
+                        label="Gateway" family="inet" value={field.value ?? ''} onChange={field.onChange}
+                        interfaceId={id} canAdd={existingInterface?.ipv4_type === 'static'}
+                      />
                     )}
                   />
                 </>
@@ -522,7 +587,10 @@ export function InterfaceConfigPage() {
                     name="ipv6_gateway"
                     control={control}
                     render={({ field }) => (
-                      <TextField {...field} label="IPv6 Gateway" fullWidth />
+                      <GatewayPicker
+                        label="IPv6 Gateway" family="inet6" value={field.value ?? ''} onChange={field.onChange}
+                        interfaceId={id} canAdd={existingInterface?.ipv6_type === 'static'}
+                      />
                     )}
                   />
                 </>
@@ -551,22 +619,69 @@ export function InterfaceConfigPage() {
                       </TextField>
                     )}
                   />
+                  {!withOptions && (
+                    <Controller
+                      name="track6_prefix_id_hex"
+                      control={control}
+                      render={({ field, fieldState }) => (
+                        <TextField
+                          {...field}
+                          value={field.value ?? ''}
+                          label="IPv6 Prefix ID (hexadecimal)"
+                          placeholder="0"
+                          fullWidth
+                          error={!!fieldState.error}
+                          helperText={fieldState.error?.message}
+                        />
+                      )}
+                    />
+                  )}
+                </>
+              )}
+
+              {ipv6Type === '6rd' && (
+                <>
+                  {([
+                    ['prefix_6rd', '6rd prefix', 'The IPv6 prefix your provider assigned, like 2001:db8::/32'],
+                    ['gateway_6rd', '6rd border relay', 'The IPv4 address of the relay of your provider'],
+                  ] as const).map(([name, label, hint]) => (
+                    <Controller
+                      key={name}
+                      name={name}
+                      control={control}
+                      render={({ field, fieldState }) => (
+                        <TextField
+                          {...field} value={field.value ?? ''} label={label} fullWidth required
+                          error={!!fieldState.error} helperText={fieldState.error?.message ?? hint}
+                        />
+                      )}
+                    />
+                  ))}
                   <Controller
-                    name="track6_prefix_id_hex"
+                    name="prefix_6rd_v4plen"
                     control={control}
-                    render={({ field, fieldState }) => (
+                    render={({ field }) => (
                       <TextField
                         {...field}
                         value={field.value ?? ''}
-                        label="IPv6 Prefix ID (hexadecimal)"
-                        placeholder="0"
-                        fullWidth
-                        error={!!fieldState.error}
-                        helperText={fieldState.error?.message}
+                        onChange={(e) => field.onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+                        label="6rd IPv4 prefix length" type="number" fullWidth
+                        slotProps={{ htmlInput: { min: 0, max: 32 } }}
+                        helperText="0 embeds the whole IPv4 address"
                       />
                     )}
                   />
                 </>
+              )}
+
+              {withOptions && (
+                <InterfaceOptionFields
+                  type4={ipv4Type}
+                  type6={ipv6Type}
+                  values={optionValues}
+                  extra={extra}
+                  onChange={(key, value) => setOptionEdits((old) => ({ ...old, [key]: value }))}
+                />
               )}
 
               <Divider />
@@ -611,13 +726,26 @@ export function InterfaceConfigPage() {
                 )}
               />
 
-              <Controller
-                name="speed_duplex"
-                control={control}
-                render={({ field }) => (
-                  <TextField {...field} label="Speed / Duplex" fullWidth helperText="e.g., 1000full, autoselect" />
-                )}
-              />
+              {extra?.media_choices.length ? (
+                <TextField
+                  select label="Speed / Duplex" fullWidth value={mediaEdit ?? extra.media}
+                  onChange={(e) => setMediaEdit(e.target.value)}
+                  slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}
+                >
+                  <MenuItem value="">Default (no preference)</MenuItem>
+                  {[...new Set([...(extra.media ? [extra.media] : []), ...extra.media_choices])].map((m) => (
+                    <MenuItem key={m} value={m}>{m}</MenuItem>
+                  ))}
+                </TextField>
+              ) : (
+                <Controller
+                  name="speed_duplex"
+                  control={control}
+                  render={({ field }) => (
+                    <TextField {...field} label="Speed / Duplex" fullWidth helperText="e.g., 1000full, autoselect" />
+                  )}
+                />
+              )}
 
               <Controller
                 name="spoofmac"

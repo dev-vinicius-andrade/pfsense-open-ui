@@ -5,6 +5,7 @@ import { handleCaptivePortalMock } from './captivePortalMock';
 import { handleSystemOpenUi } from './openuiSystemMock';
 
 type Row = Record<string, unknown>;
+type MockStore = { handle: (method: string, path: string, body?: Row) => { status: number; body: unknown } | null };
 
 const ok = (data: unknown) => ({ status: 'ok', data });
 
@@ -84,6 +85,13 @@ function writeOpenUi(path: string, input: Row) {
   if (path === 'ipsec/mobile') current.settings = fields;
   else if (path === 'ipsec/mobile-tunnel') writeMobileTunnel(current, input);
   else if (path === 'ipsec/settings') state[path] = fields;
+  else if (path === 'system/general') {
+    const { webgui, ...rest } = input;
+    state[path] = { ...current, ...rest, webgui: { ...(current.webgui as Row), ...(webgui as Row) } };
+  } else if (path === 'system/user_settings') {
+    if (input.test) current.test = { connection: true, bind: true, units: [] };
+    else Object.assign(current, input, { test: null });
+  }
   else if (path === 'status/filter_reload') current.status = 'Done';
   else if (path === 'status/carp') current.demotion = 0;
   else if (path === 'ipsec/keys' || action === 'user_save' || action === 'user_delete') {
@@ -100,9 +108,62 @@ function writeOpenUi(path: string, input: Row) {
   }
 }
 
+Object.assign(state, {
+  'system/general': {
+    dns: [{ server: '1.1.1.1', host: 'cloudflare-dns.com', gateway: '' }, { server: '8.8.8.8', host: '', gateway: '' }],
+    dnsallowoverride: true, dnslocalhost: '', timeservers: '2.pfsense.pool.ntp.org',
+    webgui: {
+      language: 'en_US', webguicss: 'pfSense.css', webguifixedmenu: '', webguihostnamemenu: '', dashboardcolumns: '2',
+      logincss: '1e3f75;', login_message: '', interfacessort: false, dashboardavailablewidgetspanel: false,
+      systemlogsfilterpanel: false, systemlogsmanagelogpanel: false, statusmonitoringsettingspanel: false,
+      requirestatefilter: false, requirefirewallinterface: false, webguileftcolumnhyper: false,
+      disablealiaspopupdetail: false, roworderdragging: false, loginshowhost: false,
+    },
+    gateways: [{ value: 'WAN_DHCP', family: 'inet' }],
+    languages: { en_US: 'English', pt_BR: 'Portuguese (Brazil)' },
+    themes: { 'pfSense.css': 'pfSense', 'pfSense-dark.css': 'pfSense dark' },
+  },
+  'system/user_settings': {
+    session_timeout: '', authmode: 'Local Database', pwhash: 'bcrypt', shellauth: false, auth_refresh_time: '',
+    servers: [{ name: 'Local Database', type: 'Local Auth' }], hash_types: ['bcrypt', 'sha512'], test: null,
+  },
+  'interface/options': { interfaces: {}, saved_id: '' },
+});
+
+/** The demo has no interface options until one is saved; every interface is offered the same choices. */
+function interfaceOptions(store?: MockStore) {
+  const stored = state['interface/options'].interfaces as Record<string, Row>;
+  const listed = (store?.handle('GET', '/interfaces')?.body as { data?: Row[] } | undefined)?.data ?? [];
+  const interfaces = Object.fromEntries(listed.map((i) => [String(i.id), {
+    options: {}, has_secret: {}, media: '', media_choices: ['autoselect', '1000baseT full-duplex', '100baseTX full-duplex'],
+    is_vlan: String(i.if).includes('.'), ...stored[String(i.id)],
+  }]));
+  return { interfaces, saved_id: state['interface/options'].saved_id };
+}
+
+function saveInterface(input: Row, store?: MockStore) {
+  const id = String(input.id ?? '');
+  const base = (input.base ?? {}) as Row;
+  const result = store?.handle(id ? 'PATCH' : 'POST', '/interface', id ? { id, ...base } : base);
+  const body = result?.body as { data?: Row; message?: string } | undefined;
+  if (result && result.status >= 400) {
+    throw Object.assign(new Error(body?.message), { response: { status: result.status, data: body } });
+  }
+  const saved = id || String(body?.data?.id ?? '');
+  const stored = state['interface/options'].interfaces as Record<string, { options?: Row; media?: string }>;
+  const entry = (stored[saved] ??= {});
+  entry.options = { ...entry.options, ...(input.options as Row) };
+  if (input.media !== undefined) entry.media = String(input.media);
+  state['interface/options'].saved_id = saved;
+}
+
 /** Returns null when the request is not one of these. */
-export function handleOpenUiMock(method: string, path: string, body: unknown): { status: 'ok'; data: unknown } | null {
+export function handleOpenUiMock(method: string, path: string, body: unknown, store?: MockStore): { status: 'ok'; data: unknown } | null {
   const input = (body ?? {}) as Row;
+  if (path === '/openui/interface/options') {
+    if (method === 'PATCH') saveInterface(JSON.parse(String(input.input)) as Row, store);
+    return ok({ data: JSON.stringify(interfaceOptions(store)) }) as { status: 'ok'; data: unknown };
+  }
   if (path.startsWith('/openui/')) {
     const name = path.slice('/openui/'.length);
     const types = handleInterfaceTypesMock(method, name, body);

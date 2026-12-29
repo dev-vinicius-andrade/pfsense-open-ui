@@ -30,11 +30,10 @@ The UI needs another way to reach these (see below).
 | VPN | Certificate revocation list of an OpenVPN server; IPsec TFC padding and PKCS#11; connect and disconnect on Status > IPsec |
 | Firewall | Traffic shaper wizards |
 | Diagnostics | Limiter info, file editor |
-| System | User manager settings (which server signs users in, session timeout) |
 | Status | Monitoring graph types other than lines, saved-view refresh interval; satellites in view of a GPS clock |
 | Packages | FreeRADIUS general settings, XMLRPC sync, certificate wizard, SQL and view-config pages; BIND view-config page |
 
-Also to check field by field: general setup, interface settings. Firewall rules still lack: separators,
+Firewall rules still lack: separators,
 multi-select, state and byte counters, the automatic rules, and the options the REST API does not have (tagged match, state
 limits and timeout, source OS, IP options, reply-to, pfsync and XMLRPC sync, VLAN priority).
 

@@ -377,7 +377,7 @@ export interface VirtualIp {
   advskew?: number;
 }
 
-export type VirtualIpInput = Omit<VirtualIp, 'id' | 'type' | 'noexpand'> & { password?: string };
+export type VirtualIpInput = Omit<VirtualIp, 'id' | 'type' | 'noexpand'> & { noexpand?: boolean; password?: string };
 
 const vipNum = (v: unknown): number | undefined =>
   typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v)) ? Number(v) : undefined;
@@ -408,6 +408,7 @@ export function toWireVirtualIp(v: VirtualIpInput): Record<string, unknown> {
     subnet_bits: v.subnet_bits,
   };
   if (v.descr) wire.descr = v.descr;
+  if ((v.mode === 'proxyarp' || v.mode === 'other') && v.noexpand !== undefined) wire.noexpand = v.noexpand;
   if (v.mode === 'carp') {
     if (v.vhid !== undefined) wire.vhid = v.vhid;
     if (v.advbase !== undefined) wire.advbase = v.advbase;

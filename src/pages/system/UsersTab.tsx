@@ -43,6 +43,7 @@ import {
 } from '@/api/modules/system';
 import { useAuthStore } from '@/auth/authStore';
 import { UserForm, GroupForm } from './UserForms';
+import { UserManagerSettings } from './UserManagerSettings';
 
 // --- Main Users Tab Component ---
 
@@ -55,7 +56,7 @@ export function UsersTab({ config }: UsersTabProps) {
   const showPrivileges = (config?.showPrivileges as boolean) ?? true;
   const queryClient = useQueryClient();
   const signedInAs = useAuthStore((state) => state.user?.username);
-  const [subTab, setSubTab] = useState<'users' | 'groups'>('users');
+  const [subTab, setSubTab] = useState<'users' | 'groups' | 'settings'>('users');
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
@@ -150,7 +151,10 @@ export function UsersTab({ config }: UsersTabProps) {
       >
         <Tab label="Users" value="users" />
         {showGroups && <Tab label="Groups" value="groups" />}
+        <Tab label="Settings" value="settings" />
       </Tabs>
+
+      {subTab === 'settings' && <UserManagerSettings />}
 
       {subTab === 'users' && (
         <Box>
