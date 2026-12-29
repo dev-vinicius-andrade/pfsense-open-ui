@@ -374,5 +374,17 @@ SERVICES_PANELS.push({
   ],
 });
 
+SERVICES_PANELS.push({
+  id: 'captive-portal',
+  title: 'Captive Portal',
+  description: 'Zones, allowed devices, vouchers and portal pages',
+  component: lazy(() => import('./panels/CaptivePortalPanel').then((m) => ({ default: m.CaptivePortalPanel }))),
+  defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+  category: 'services',
+  minWidth: 300,
+  minHeight: 200,
+  componentConfigSchema: [{ key: 'compactMode', label: 'Compact Mode', type: 'boolean', defaultValue: false, section: 'Display' }],
+});
+
 // Auto-register on module load
 registerPanels('services', SERVICES_PANELS);

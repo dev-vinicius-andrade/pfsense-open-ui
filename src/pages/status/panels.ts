@@ -31,4 +31,6 @@ export const STATUS_PANELS: PanelDefinition[] = [
   panel(7, 'log-settings', 'Log Settings', 'Logging and remote syslog', load('LogSettingsPanel'), [toggle('showRemote', 'Show Remote Logging')]),
 ];
 
+STATUS_PANELS.push(panel(8, 'captive-portal-status', 'Captive Portal', 'Logged in users and vouchers', load('CaptivePortalStatusPanel'), [toggle('showMac', 'Show MAC Address Column'), toggle('showTraffic', 'Show Traffic Column'), compact]));
+
 registerPanels('status', STATUS_PANELS);
