@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\BooleanField;
 use RESTAPI\Fields\ObjectField;
@@ -98,7 +100,7 @@ class PfOpenUIIGMPProxy extends Model {
         }
         config_set_path('igmpproxy/igmpentry', $this->rows());
         config_set_path('syslog/igmpxverbose', $this->verbose->value);
-        $this->write_config('IGMP Proxy settings saved');
+        pfoui_checked_write(fn () => $this->write_config('IGMP Proxy settings saved'));
         services_igmpproxy_configure();
     }
 

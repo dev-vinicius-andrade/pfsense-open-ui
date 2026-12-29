@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 use RESTAPI\Responses\ConflictError;
@@ -63,6 +65,6 @@ class PfOpenUICertificateComplete extends Model {
 
         csr_complete($cert, $crt);
         config_set_path("cert/{$found['idx']}", $cert);
-        $this->write_config('Completed a certificate signing request via API');
+        pfoui_checked_write(fn () => $this->write_config('Completed a certificate signing request via API'));
     }
 }

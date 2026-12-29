@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\BooleanField;
 use RESTAPI\Fields\ObjectField;
@@ -88,7 +90,7 @@ class PfOpenUINTPACL extends Model {
             $rows[] = $entry;
         }
         config_set_path('ntpd/restrictions/row', $rows);
-        $this->write_config('Updated NTP ACL Settings');
+        pfoui_checked_write(fn () => $this->write_config('Updated NTP ACL Settings'));
         system_ntp_configure();
     }
 

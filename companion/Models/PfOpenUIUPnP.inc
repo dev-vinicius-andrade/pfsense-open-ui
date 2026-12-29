@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\BooleanField;
 use RESTAPI\Fields\StringField;
@@ -169,7 +171,7 @@ class PfOpenUIUPnP extends Model {
         $config['iface_array'] = implode(',', $this->iface_array->value);
         $config['row'] = array_map(fn($rule) => ['permuser' => $rule], $this->rules->value);
         config_set_path(self::PATH, $config);
-        $this->write_config('UPnP IGD & PCP: saved settings');
+        pfoui_checked_write(fn () => $this->write_config('UPnP IGD & PCP: saved settings'));
         sync_package_miniupnpd();
     }
 

@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 use RESTAPI\Responses\ValidationError;
@@ -93,6 +95,6 @@ class PfOpenUIDefaultGateway extends Model {
         }
 
         mark_subsystem_dirty('staticroutes');
-        write_config('Default gateway changed');
+        pfoui_write_config('Default gateway changed');
     }
 }

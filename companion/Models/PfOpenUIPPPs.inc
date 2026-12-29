@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
@@ -291,7 +293,7 @@ class PfOpenUIPPPs extends Model {
         } else {
             config_set_path("ppps/ppp/{$index}", $ppp);
         }
-        $this->write_config('PPP interface saved');
+        pfoui_checked_write(fn () => $this->write_config('PPP interface saved'));
         configure_cron();
 
         $assigned = $this->assigned_to($ppp['if']);
@@ -311,7 +313,7 @@ class PfOpenUIPPPs extends Model {
         }
         handle_pppoe_reset(['ptpid' => $ppp['ptpid'], 'type' => $ppp['type']]);
         config_del_path("ppps/ppp/{$index}");
-        $this->write_config('PPP interface deleted');
+        pfoui_checked_write(fn () => $this->write_config('PPP interface deleted'));
         configure_cron();
     }
 }

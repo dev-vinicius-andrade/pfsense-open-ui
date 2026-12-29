@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
@@ -83,7 +85,7 @@ class PfOpenUIWirelessClone extends Model {
         }
         usort($clones, fn($a, $b) => strnatcmp($a['cloneif'], $b['cloneif']));
         config_set_path('wireless/clone', $clones);
-        $this->write_config('Wireless interface saved');
+        pfoui_checked_write(fn () => $this->write_config('Wireless interface saved'));
     }
 
     protected function delete_item(string $key): void {
@@ -97,6 +99,6 @@ class PfOpenUIWirelessClone extends Model {
             pfSense_interface_destroy($key);
         }
         config_del_path("wireless/clone/{$index}");
-        $this->write_config('Wireless interface deleted');
+        pfoui_checked_write(fn () => $this->write_config('Wireless interface deleted'));
     }
 }

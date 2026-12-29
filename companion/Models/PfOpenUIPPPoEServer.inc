@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\ObjectField;
 use RESTAPI\Responses\ValidationError;
@@ -288,7 +290,7 @@ class PfOpenUIPPPoEServer extends Model {
             $previous[intval($old['pppoeid'] ?? 0)] = $old;
         }
         config_set_path('pppoes/pppoe', $items);
-        $this->write_config('PPPoE Server settings saved');
+        pfoui_checked_write(fn () => $this->write_config('PPPoE Server settings saved'));
 
         foreach (array_diff(array_keys($previous), array_column($items, 'pppoeid')) as $id) {
             if ($id > 0) {

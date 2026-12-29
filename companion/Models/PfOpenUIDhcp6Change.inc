@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\IntegerField;
 use RESTAPI\Fields\ObjectField;
@@ -432,13 +434,13 @@ class PfOpenUIDhcp6Change extends Model {
         }
 
         config_set_path($new ? "dhcpdv6/{$if}/pool/" : $path, $conf);
-        $this->write_config('DHCPv6 Server settings saved');
+        pfoui_checked_write(fn () => $this->write_config('DHCPv6 Server settings saved'));
         $this->apply_server();
     }
 
     private function delete_pool(string $if): void {
         config_del_path($this->pool_path($if, $this->index->value, true));
-        $this->write_config('DHCPv6 Server pool deleted');
+        pfoui_checked_write(fn () => $this->write_config('DHCPv6 Server pool deleted'));
         $this->apply_server();
     }
 
@@ -538,7 +540,7 @@ class PfOpenUIDhcp6Change extends Model {
         $maps = config_get_path("dhcpdv6/{$if}/staticmap", []);
         usort($maps, fn($a, $b) => ipcmp($a['ipaddrv6'], $b['ipaddrv6']));
         config_set_path("dhcpdv6/{$if}/staticmap", $maps);
-        $this->write_config('DHCPv6 server static maps saved');
+        pfoui_checked_write(fn () => $this->write_config('DHCPv6 server static maps saved'));
 
         if ($old && $old['duid'] != $entry['duid']) {
             $this->forget_kea_lease($if, $old);
@@ -549,7 +551,7 @@ class PfOpenUIDhcp6Change extends Model {
     private function delete_mapping(string $if): void {
         $map = $this->stored_mapping($if);
         config_del_path("dhcpdv6/{$if}/staticmap/{$this->index->value}");
-        $this->write_config('DHCPv6 server static map deleted');
+        pfoui_checked_write(fn () => $this->write_config('DHCPv6 server static map deleted'));
         $this->forget_kea_lease($if, $map);
         $this->apply_mappings($if);
     }
@@ -664,7 +666,7 @@ class PfOpenUIDhcp6Change extends Model {
         }
 
         config_set_path("dhcpdv6/{$if}", $conf);
-        $this->write_config('Router Advertisements settings saved');
+        pfoui_checked_write(fn () => $this->write_config('Router Advertisements settings saved'));
         services_radvd_configure();
     }
 
@@ -723,7 +725,7 @@ class PfOpenUIDhcp6Change extends Model {
         $conf['server'] = implode(',', $servers);
         $conf['carpstatusvip'] = $s['carpstatusvip'];
         config_set_path('dhcrelay6', $conf);
-        $this->write_config('DHCPv6 Relay settings saved');
+        pfoui_checked_write(fn () => $this->write_config('DHCPv6 Relay settings saved'));
         services_dhcrelay6_configure();
     }
 

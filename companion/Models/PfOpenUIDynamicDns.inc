@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\IntegerField;
 use RESTAPI\Fields\ObjectField;
@@ -478,7 +480,7 @@ class PfOpenUIDynamicDns extends Model {
             config_set_path(self::PATHS['client'] . "/{$i}/id", $i);
         }
         $row['id'] = $index;
-        write_config('Dynamic DNS client configured.');
+        pfoui_write_config('Dynamic DNS client configured.');
         services_dyndns_configure_client($row);
     }
 
@@ -559,7 +561,7 @@ class PfOpenUIDynamicDns extends Model {
         # pfSense reads these flags with isset(), so one that is off is left out, not stored as false.
         $row = array_filter($row, fn($value) => $value !== false);
         config_set_path(self::PATHS['rfc2136'] . ($current !== null ? "/{$index}" : '/'), $row);
-        write_config('New/Edited RFC2136 dnsupdate entry was posted.');
+        pfoui_write_config('New/Edited RFC2136 dnsupdate entry was posted.');
         if (!empty($entry['force'])) {
             services_dnsupdate_process('', $row['host'], true);
         } else {
@@ -600,16 +602,16 @@ class PfOpenUIDynamicDns extends Model {
         ];
         $row = array_filter($row, fn($value) => $value !== false);
         config_set_path(self::PATHS['checkip'] . ($current !== null ? "/{$index}" : '/'), $row);
-        write_config('New/Edited Check IP Services entry was posted.');
+        pfoui_write_config('New/Edited Check IP Services entry was posted.');
     }
 
     private function toggle_builtin(): void {
         if (config_path_enabled('checkipservices', 'disable_factory_default')) {
             config_del_path('checkipservices/disable_factory_default');
-            write_config('Enabled the default check IP service.');
+            pfoui_write_config('Enabled the default check IP service.');
         } else {
             config_set_path('checkipservices/disable_factory_default', true);
-            write_config('Disabled the default check IP service.');
+            pfoui_write_config('Disabled the default check IP service.');
         }
     }
 
@@ -630,13 +632,13 @@ class PfOpenUIDynamicDns extends Model {
                 unlink_if_exists("{$cache}_v6.cache");
             }
             config_del_path($path);
-            write_config("{$label} deleted.");
+            pfoui_write_config("{$label} deleted.");
         } elseif (config_path_enabled($path)) {
             config_del_path("{$path}/enable");
-            write_config("{$label} disabled.");
+            pfoui_write_config("{$label} disabled.");
         } else {
             config_set_path("{$path}/enable", true);
-            write_config("{$label} enabled.");
+            pfoui_write_config("{$label} enabled.");
         }
 
         if ($kind === 'client') {

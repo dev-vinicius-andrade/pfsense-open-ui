@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -113,6 +114,6 @@ class PfOpenUIUpdate extends Model {
         }
         config_set_path('system/pkg_repo_conf_path', $repo['name']);
         pkg_switch_repo();
-        write_config('Saved system update settings.');
+        pfoui_write_config('Saved system update settings.');
     }
 }

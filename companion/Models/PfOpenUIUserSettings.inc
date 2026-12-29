@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once 'RESTAPI/autoloader.inc';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
@@ -107,7 +108,7 @@ class PfOpenUIUserSettings extends Model {
         } else {
             config_del_path('system/webgui/shellauth');
         }
-        write_config('User Manager settings saved through pfsense-open-ui');
+        pfoui_write_config('User Manager settings saved through pfsense-open-ui');
         set_pam_auth();
     }
 }

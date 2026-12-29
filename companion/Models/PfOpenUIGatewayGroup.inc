@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 use RESTAPI\Responses\ValidationError;
@@ -115,6 +117,6 @@ class PfOpenUIGatewayGroup extends Model {
 
         mark_subsystem_dirty('staticroutes');
         mark_subsystem_dirty('gwgroup.' . $name);
-        write_config('Gateway Groups settings saved');
+        pfoui_write_config('Gateway Groups settings saved');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -141,7 +142,7 @@ class PfOpenUIL2tp extends Model {
             $l2tp['radius'] = $radius;
         }
         config_set_path('l2tp', $l2tp);
-        write_config('L2TP VPN configuration changed.');
+        pfoui_write_config('L2TP VPN configuration changed.');
         vpn_l2tp_configure();
     }
 
@@ -194,7 +195,7 @@ class PfOpenUIL2tp extends Model {
         if (!$delete) {
             l2tp_users_sort();
         }
-        write_config($delete ? 'Deleted a L2TP VPN user.' : 'Configured a L2TP VPN user.');
+        pfoui_write_config($delete ? 'Deleted a L2TP VPN user.' : 'Configured a L2TP VPN user.');
         vpn_l2tp_updatesecret();
     }
 }

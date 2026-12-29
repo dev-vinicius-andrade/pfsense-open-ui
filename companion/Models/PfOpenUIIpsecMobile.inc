@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -140,7 +141,7 @@ class PfOpenUIIpsecMobile extends Model {
         }
         config_set_path('ipsec/client/radiusaccounting', $flag('radiusaccounting') ? 'enabled' : 'disabled');
         config_set_path('ipsec/client/group_source', $flag('group_source') ? 'enabled' : 'disabled');
-        write_config('Saved IPsec Mobile Clients configuration.');
+        pfoui_write_config('Saved IPsec Mobile Clients configuration.');
         mark_subsystem_dirty('ipsec');
     }
 }

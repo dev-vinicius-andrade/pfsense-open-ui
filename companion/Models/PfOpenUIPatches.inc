@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -99,7 +100,7 @@ class PfOpenUIPatches extends Model {
                 return;
             case 'autoapply':
                 $this->set_or_delete('installedpackages/patches/autoapply_recommended', !empty($input['enabled']));
-                write_config('System Patches: saved configuration.');
+                pfoui_write_config('System Patches: saved configuration.');
                 return;
             case 'exclude':
                 $ids = $input['excluded'] ?? [];
@@ -144,7 +145,7 @@ class PfOpenUIPatches extends Model {
                     $this->reject('The patch could not be ' . ($apply ? 'applied.' : 'reverted.'));
                 }
                 patchlog(($apply ? 'Patch applied' : 'Patch reverted') . patch_descr($patch));
-                write_config('System Patches: ' . ($apply ? 'applied' : 'reverted') . ' a patch.');
+                pfoui_write_config('System Patches: ' . ($apply ? 'applied' : 'reverted') . ' a patch.');
                 return;
         }
 
@@ -169,7 +170,7 @@ class PfOpenUIPatches extends Model {
             $this->reject('Unknown action.');
         }
         config_set_path('installedpackages/patches/item', $patches);
-        write_config('System Patches: saved configuration.');
+        pfoui_write_config('System Patches: saved configuration.');
     }
 
     private function all(string $type, bool $apply): void {
@@ -183,7 +184,7 @@ class PfOpenUIPatches extends Model {
         }
         $this->message = ($apply ? 'Applied ' : 'Reverted ') . "{$done} {$type} patches.";
         patchlog($this->message);
-        write_config('System Patches: ' . $this->message);
+        pfoui_write_config('System Patches: ' . $this->message);
     }
 
     private function save_patch(array $input): void {
@@ -242,7 +243,7 @@ class PfOpenUIPatches extends Model {
         }
         $patches[$index] = $patch;
         config_set_path('installedpackages/patches/item', $patches);
-        write_config('System Patches: edited a patch.');
+        pfoui_write_config('System Patches: edited a patch.');
         if (isset($patch['autoapply'])) {
             patch_add_shellcmd();
         }

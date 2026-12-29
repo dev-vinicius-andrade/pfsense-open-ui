@@ -675,8 +675,7 @@ unchanged. All behaved.
 
 **Found: saving a graph view wrote an invalid `config.xml`** (pfSense restored the previous one; the request answered
 200). Fixed in #113, verified on the box with the patched class, not released yet. Rule: a numbered list may only be
-written under a tag in `listtags()` (`/etc/inc/xmlparse.inc`); check new writes against it. Our models also ignore a
-failing `write_config()`, so such a failure looks like success.
+written under a tag in `listtags()` (`/etc/inc/xmlparse.inc`); check new writes against it. All our writes now go through `PfOpenUIConfigWrite.php`, which refuses a config that would not parse and fails when the new revision is not on disk. Use it for every new write.
 
 Not checked: PPPs and anything needing a password or key, wireless (no hardware), OpenVPN, IPsec phase 1/2 and mobile,
 the package pages (packages not installed), captive portal vouchers/files/HA, setup wizard, upgrade, restore, factory

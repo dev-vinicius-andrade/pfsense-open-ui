@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -101,7 +102,7 @@ class PfOpenUIIpsecKeys extends Model {
         }
 
         config_set_path('ipsec/mobilekey', $keys);
-        write_config($message);
+        pfoui_write_config($message);
         mark_subsystem_dirty('ipsec');
     }
 }
