@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\ObjectField;
 use RESTAPI\Responses\ValidationError;
@@ -86,7 +88,7 @@ class PfOpenUINTPServers extends Model {
                 config_del_path("ntpd/$name");
             }
         }
-        $this->write_config('Updated NTP time servers');
+        pfoui_checked_write(fn () => $this->write_config('Updated NTP time servers'));
         system_ntp_configure();
     }
 

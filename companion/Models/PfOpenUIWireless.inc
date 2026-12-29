@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
@@ -324,7 +326,7 @@ class PfOpenUIWireless extends Model {
         }
         interface_sync_wireless_clones($config, true);
         config_set_path("interfaces/{$key}", $config);
-        $this->write_config('Wireless settings saved');
+        pfoui_checked_write(fn () => $this->write_config('Wireless settings saved'));
 
         # Pending, in the format Apply reads. An earlier pending entry holds what is running, so it stays.
         $file = g_get('tmp_path') . '/.interfaces.apply';

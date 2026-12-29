@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -166,7 +167,7 @@ class PfOpenUIWizard extends Model {
             local_user_set_password($entry, $password);
             local_user_set($admin);
         }
-        write_config('Configuration saved on completion of the pfSense setup wizard.');
+        pfoui_write_config('Configuration saved on completion of the pfSense setup wizard.');
         reload_all();
         mwexec_bg('/etc/rc.update_bogons.sh now');
     }

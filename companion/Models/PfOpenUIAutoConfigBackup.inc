@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 use RESTAPI\Responses\ServerError;
@@ -164,7 +166,7 @@ class PfOpenUIAutoConfigBackup extends Model {
                 }
                 touch($acb_force_file);
                 $reason = $reason === '' ? 'Backup invoked via Auto Config Backup.' : $reason;
-                if (!write_config($reason . '-MaNuAlBaCkUp')) {
+                if (!pfoui_write_config($reason . '-MaNuAlBaCkUp')) {
                     $this->fail('Backup not completed.');
                 }
                 config_read_file(true);
@@ -181,7 +183,7 @@ class PfOpenUIAutoConfigBackup extends Model {
                     $this->fail('A new key could not be generated.');
                 }
                 config_set_path('system/acb/device_key', $new);
-                write_config(sprintf('Changed the AutoConfigBackup device key from %s to %s', $old, $new));
+                pfoui_write_config(sprintf('Changed the AutoConfigBackup device key from %s to %s', $old, $new));
                 $result = ['device_key' => $new];
                 break;
         }

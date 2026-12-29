@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
@@ -100,7 +102,7 @@ class PfOpenUIGIF extends Model {
         } else {
             config_set_path("gifs/gif/{$index}", $gif);
         }
-        $this->write_config('GIF interface saved');
+        pfoui_checked_write(fn () => $this->write_config('GIF interface saved'));
 
         $assigned = $this->assigned_to($gif['gifif']);
         if ($assigned !== '') {
@@ -119,6 +121,6 @@ class PfOpenUIGIF extends Model {
             pfSense_interface_destroy($key);
         }
         config_del_path("gifs/gif/{$index}");
-        $this->write_config('GIF interface deleted');
+        pfoui_checked_write(fn () => $this->write_config('GIF interface deleted'));
     }
 }

@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\BooleanField;
 use RESTAPI\Fields\ObjectField;
@@ -153,7 +155,7 @@ class PfOpenUISNMP extends Model {
         } else {
             config_set_path('snmpd/bindip', implode(',', $this->bindip->value));
         }
-        $this->write_config('SNMP settings saved');
+        pfoui_checked_write(fn () => $this->write_config('SNMP settings saved'));
         services_snmpd_configure();
     }
 

@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -273,7 +274,7 @@ class PfOpenUIIpsecMobileTunnel extends Model {
         } else {
             config_set_path("ipsec/phase1/{$index}", $entry);
         }
-        write_config('Saved the IPsec mobile phase 1.');
+        pfoui_write_config('Saved the IPsec mobile phase 1.');
     }
 
     private function identifier(array $input, string $key, string $type): string {
@@ -308,7 +309,7 @@ class PfOpenUIIpsecMobileTunnel extends Model {
         config_set_path('ipsec/phase2', $phase2s);
         config_del_path("ipsec/phase1/{$index}");
         config_set_path('ipsec/phase1', array_values($this->section('ipsec/phase1')));
-        write_config('Deleted the IPsec mobile phase 1 and its phase 2 entries.');
+        pfoui_write_config('Deleted the IPsec mobile phase 1 and its phase 2 entries.');
     }
 
     private function phase2_index(string $uniqid, mixed $ikeid): int {
@@ -412,13 +413,13 @@ class PfOpenUIIpsecMobileTunnel extends Model {
         } else {
             config_set_path("ipsec/phase2/{$index}", $entry);
         }
-        write_config('Saved an IPsec mobile phase 2.');
+        pfoui_write_config('Saved an IPsec mobile phase 2.');
     }
 
     private function delete_phase2(array $input): void {
         $index = $this->phase2_index($this->text($input, 'uniqid', 64), $this->mobile_ikeid());
         config_del_path("ipsec/phase2/{$index}");
         config_set_path('ipsec/phase2', array_values($this->section('ipsec/phase2')));
-        write_config('Deleted an IPsec mobile phase 2.');
+        pfoui_write_config('Deleted an IPsec mobile phase 2.');
     }
 }

@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -249,7 +250,7 @@ class PfOpenUICaptivePortal extends Model {
             }
         }
         config_set_path("captiveportal/{$zone}", ['descr' => $this->text($input, 'descr'), 'localauth_priv' => true]);
-        write_config('Captive portal zone saved');
+        pfoui_write_config('Captive portal zone saved');
     }
 
     private function zone_delete(string $zone): void {
@@ -260,7 +261,7 @@ class PfOpenUICaptivePortal extends Model {
         unlink_if_exists("/var/db/captiveportal{$zone}.db");
         unlink_if_exists("/var/db/captiveportal_usedmacs_{$zone}.db");
         unlink_if_exists("/var/db/voucher_{$zone}_*.db");
-        write_config('Captive portal zone deleted');
+        pfoui_write_config('Captive portal zone deleted');
         filter_configure();
     }
 
@@ -428,7 +429,7 @@ class PfOpenUICaptivePortal extends Model {
             $reload = $reload || ($old[$key] ?? '') !== ($new[$key] ?? '');
         }
         config_set_path("captiveportal/{$zone}", $new);
-        write_config('Captive portal settings saved');
+        pfoui_write_config('Captive portal settings saved');
         filter_configure();
         captiveportal_configure_zone($new, $reload);
     }
@@ -472,7 +473,7 @@ class PfOpenUICaptivePortal extends Model {
         $rows = array_values($rows);
         usort($rows, fn($a, $b) => strcmp((string) ($a[$sort] ?? ''), (string) ($b[$sort] ?? '')));
         config_set_path($path, $rows);
-        write_config($message);
+        pfoui_write_config($message);
     }
 
     private function save_mac(string $zone, array $input, bool $delete): void {
@@ -487,7 +488,7 @@ class PfOpenUICaptivePortal extends Model {
             captiveportal_passthrumac_delete_entry($old);
             unset($rows[$index]);
             config_set_path($path, array_values($rows));
-            write_config('Captive portal passthrough MAC deleted');
+            pfoui_write_config('Captive portal passthrough MAC deleted');
             return;
         }
         [$mac, $mask] = array_pad(explode('/', $this->text($input, 'mac', 24), 2), 2, null);
@@ -545,7 +546,7 @@ class PfOpenUICaptivePortal extends Model {
             }
             unset($rows[$index]);
             config_set_path($path, array_values($rows));
-            write_config('Captive portal allowed IPs saved');
+            pfoui_write_config('Captive portal allowed IPs saved');
             return;
         }
         $ip = $this->text($input, 'ip', 64);
@@ -638,7 +639,7 @@ class PfOpenUICaptivePortal extends Model {
 
     /** Applies the stored zone, so an enabled portal serves the new pages and files. */
     private function reconfigure(string $zone, string $message): void {
-        write_config($message);
+        pfoui_write_config($message);
         filter_configure();
         captiveportal_configure_zone(config_get_path("captiveportal/{$zone}", []));
     }
@@ -737,7 +738,7 @@ class PfOpenUICaptivePortal extends Model {
         $this->unlink_element((string) $elements[$index]['name']);
         unset($elements[$index]);
         config_set_path("captiveportal/{$zone}/element", array_values($elements));
-        write_config('Captive portal file manager: file deleted');
+        pfoui_write_config('Captive portal file manager: file deleted');
     }
 
     private function key(array $input, string $key, string $marker): string {
@@ -809,7 +810,7 @@ class PfOpenUICaptivePortal extends Model {
         $voucher['descrmsgnoaccess'] = $this->text($input, 'msgnoaccess');
         $voucher['descrmsgexpired'] = $this->text($input, 'msgexpired');
         config_set_path("voucher/{$zone}", $voucher);
-        write_config('Updated vouchers settings');
+        pfoui_write_config('Updated vouchers settings');
         voucher_configure_zone();
         captiveportal_configure_zone(config_get_path("captiveportal/{$zone}", []));
     }
@@ -827,7 +828,7 @@ class PfOpenUICaptivePortal extends Model {
             unset($rows[$index]);
             config_set_path($path, array_values($rows));
             unlock($lock);
-            write_config('Deleted voucher roll');
+            pfoui_write_config('Deleted voucher roll');
             return;
         }
         if (!config_path_enabled("voucher/{$zone}")) {
@@ -899,7 +900,7 @@ class PfOpenUICaptivePortal extends Model {
             $rows[$index] = $roll;
         }
         config_set_path($path, array_values($rows));
-        write_config('Captive portal vouchers edited');
+        pfoui_write_config('Captive portal vouchers edited');
     }
 
     private function roll_csv(string $zone, array $input): void {
@@ -994,6 +995,6 @@ class PfOpenUICaptivePortal extends Model {
             }
             captiveportal_write_usedmacs_db(unserialize_data(base64_decode($response['usedmacs']), []));
         }
-        write_config('Updated captiveportal backward HA settings');
+        pfoui_write_config('Updated captiveportal backward HA settings');
     }
 }

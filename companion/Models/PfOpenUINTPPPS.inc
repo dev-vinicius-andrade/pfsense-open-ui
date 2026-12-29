@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\BooleanField;
 use RESTAPI\Fields\StringField;
@@ -80,7 +82,7 @@ class PfOpenUINTPPPS extends Model {
         foreach (self::BOOLS as $name) {
             self::store("ntpd/pps/$name", $this->$name->value ? 'yes' : '');
         }
-        $this->write_config('Updated NTP PPS Settings');
+        pfoui_checked_write(fn () => $this->write_config('Updated NTP PPS Settings'));
         system_ntp_configure();
     }
 

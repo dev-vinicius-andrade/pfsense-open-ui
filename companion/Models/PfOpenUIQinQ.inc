@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
@@ -163,7 +165,7 @@ class PfOpenUIQinQ extends Model {
         if ($autogroup) {
             $this->group($qinq, $members);
         }
-        $this->write_config('QinQ interface saved');
+        pfoui_checked_write(fn () => $this->write_config('QinQ interface saved'));
     }
 
     /** Adds the interfaces of the entry to the interface group "QinQ". */
@@ -203,6 +205,6 @@ class PfOpenUIQinQ extends Model {
             pfSense_interface_destroy($qinq['vlanif']);
         }
         config_del_path("qinqs/qinqentry/{$index}");
-        $this->write_config('QinQ interface deleted');
+        pfoui_checked_write(fn () => $this->write_config('QinQ interface deleted'));
     }
 }

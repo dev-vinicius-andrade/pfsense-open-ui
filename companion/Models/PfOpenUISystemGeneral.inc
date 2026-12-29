@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once 'RESTAPI/autoloader.inc';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
@@ -221,7 +222,7 @@ class PfOpenUISystemGeneral extends Model {
                 $this->set_or_delete("system/webgui/{$key}", $value);
             }
         }
-        write_config('System: General Setup saved through pfsense-open-ui');
+        pfoui_write_config('System: General Setup saved through pfsense-open-ui');
 
         if ($dns === null && $localhost === null && $timeservers === null && !array_key_exists('dnsallowoverride', $input)) {
             return;

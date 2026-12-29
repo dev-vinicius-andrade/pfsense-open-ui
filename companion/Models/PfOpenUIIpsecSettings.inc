@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -138,7 +139,7 @@ class PfOpenUIIpsecSettings extends Model {
         config_set_path('ipsec/bypassrules', $rules ? ['rule' => $rules] : []);
         $this->set_or_delete('ipsec/port', $port);
         $this->set_or_delete('ipsec/port_nat_t', $natport);
-        write_config('Saved IPsec advanced settings.');
+        pfoui_write_config('Saved IPsec advanced settings.');
         filter_configure();
         ipsec_configure($restart, $filterdns);
         system_setup_sysctl();

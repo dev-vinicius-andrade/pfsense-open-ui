@@ -34,6 +34,21 @@ describe('companion files', () => {
     for (const value of writes) expect(value).toContain('$this->keyed($views)');
   });
 
+  // write_config() answers success even when pfSense threw the new config away, so only the checked helper may call it.
+  it('writes the config only through the checked helper', () => {
+    const dir = resolve('companion', 'Models');
+    for (const file of readdirSync(dir).filter((name) => name !== 'PfOpenUIConfigWrite.php')) {
+      const source = readFileSync(resolve(dir, file), 'utf8').replace(/^\s*(\/\/|\/?\*).*$/gm, '');
+      const unchecked = source
+        .replace(/pfoui_checked_write\(fn \(\) => \$this->write_config\(/g, '')
+        .match(/(?<![\w])write_config\(/g);
+      expect(unchecked, file).toBeNull();
+      if (/pfoui_(checked_write|write_config)\(/.test(source)) {
+        expect(source, file).toContain("require_once __DIR__ . '/PfOpenUIConfigWrite.php';");
+      }
+    }
+  });
+
   // RESERVED_FIELD_NAMES of the package (Core/Globals.inc). The constructor throws on them, which `php -l` does not
   // catch, and the installer then removes every endpoint of ours.
   it('declares no field with a name the REST API package reserves', () => {

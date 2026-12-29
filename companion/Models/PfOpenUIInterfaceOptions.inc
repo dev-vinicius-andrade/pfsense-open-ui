@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once 'RESTAPI/autoloader.inc';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
@@ -277,7 +278,7 @@ class PfOpenUIInterfaceOptions extends Model {
             }
         }
         config_set_path("interfaces/{$id}", $config);
-        write_config("Interface {$id} saved through pfsense-open-ui");
+        pfoui_write_config("Interface {$id} saved through pfsense-open-ui");
         $this->saved_id = $id;
     }
 }

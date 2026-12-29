@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 use RESTAPI\Responses\ServerError;
@@ -154,7 +156,7 @@ class PfOpenUIConfigHistory extends Model {
                 } else {
                     config_set_path('system/backupcount', $count);
                 }
-                write_config(sprintf('Changed backup revision count to %s', $count === '' ? 'platform default' : $count));
+                pfoui_write_config(sprintf('Changed backup revision count to %s', $count === '' ? 'platform default' : $count));
                 $result = ['count' => $count];
                 break;
         }

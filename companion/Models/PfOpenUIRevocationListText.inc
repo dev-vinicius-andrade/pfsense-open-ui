@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 use RESTAPI\Responses\ConflictError;
@@ -57,7 +59,7 @@ class PfOpenUIRevocationListText extends Model {
 
         $crl['text'] = base64_encode($text);
         config_set_path("crl/{$found['idx']}", $crl);
-        $this->write_config('Replaced an imported CRL via API');
+        pfoui_checked_write(fn () => $this->write_config('Replaced an imported CRL via API'));
         openvpn_refresh_crls();
         ipsec_configure();
     }

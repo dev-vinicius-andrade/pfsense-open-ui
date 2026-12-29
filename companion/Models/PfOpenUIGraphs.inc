@@ -2,6 +2,7 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
 require_once __DIR__ . '/PfOpenUIJsonTrait.php';
 
 use RESTAPI\Core\Model;
@@ -83,13 +84,13 @@ class PfOpenUIGraphs extends Model {
                     fn ($v) => $this->slug((string) ($v['title'] ?? '')) !== $slug,
                 ));
                 $this->set_or_delete('rrd/savedviews', $views ? $this->keyed($views) : '');
-                write_config('Removed a saved graph view.');
+                pfoui_write_config('Removed a saved graph view.');
                 return;
             case 'enable':
                 require_once 'rrd.inc';
                 $enabled = !empty($input['enabled']);
                 $this->set_or_delete('rrd/enable', $enabled);
-                write_config('RRD graphing has been ' . ($enabled ? 'enabled.' : 'disabled.'));
+                pfoui_write_config('RRD graphing has been ' . ($enabled ? 'enabled.' : 'disabled.'));
                 enable_rrd_graphing();
                 return;
             case 'reset':
@@ -137,7 +138,7 @@ class PfOpenUIGraphs extends Model {
             $views[] = ['title' => $title, 'category' => $query];
             config_set_path('rrd/savedviews', $this->keyed($views));
         }
-        write_config('Saved a graph view.');
+        pfoui_write_config('Saved a graph view.');
     }
 
     private function fetch(array $input): array {

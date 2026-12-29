@@ -2,6 +2,8 @@
 
 namespace RESTAPI\Models;
 
+require_once __DIR__ . '/PfOpenUIConfigWrite.php';
+
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\BooleanField;
 use RESTAPI\Fields\StringField;
@@ -186,7 +188,7 @@ class PfOpenUINTPGPS extends Model {
             config_del_path('ntpd/gps/initcmd');
             config_del_path('ntpd/gps/nmeaset');
         }
-        $this->write_config('Updated NTP GPS Settings');
+        pfoui_checked_write(fn () => $this->write_config('Updated NTP GPS Settings'));
         system_ntp_configure();
     }
 
