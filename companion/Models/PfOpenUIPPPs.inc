@@ -5,6 +5,8 @@ namespace RESTAPI\Models;
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
+require_once __DIR__ . '/PfOpenUIIfTypesTrait.php';
+
 /**
  * pfsense-open-ui: Interfaces > PPPs (PPP, PPPoE, PPTP, L2TP). Passwords, the L2TP secret and the SIM PIN are never
  * returned; an empty one keeps what is stored.

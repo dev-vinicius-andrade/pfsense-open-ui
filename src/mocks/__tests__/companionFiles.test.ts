@@ -12,6 +12,20 @@ describe('companion files', () => {
     }
   });
 
+  // The package autoloads classes from *.inc only, so a file using a shared trait has to require its *.php itself.
+  // Without that the installer removes every endpoint of ours.
+  it('requires the file of every trait it uses', () => {
+    for (const folder of ['Models', 'Endpoints']) {
+      const dir = resolve('companion', folder);
+      for (const file of readdirSync(dir)) {
+        const source = readFileSync(resolve(dir, file), 'utf8');
+        for (const [, trait] of source.matchAll(/^\s+use (PfOpenUI\w+Trait);/gm)) {
+          expect(source, `${file} uses ${trait}`).toContain(`require_once __DIR__ . '/${trait}.php';`);
+        }
+      }
+    }
+  });
+
   // RESERVED_FIELD_NAMES of the package (Core/Globals.inc). The constructor throws on them, which `php -l` does not
   // catch, and the installer then removes every endpoint of ours.
   it('declares no field with a name the REST API package reserves', () => {

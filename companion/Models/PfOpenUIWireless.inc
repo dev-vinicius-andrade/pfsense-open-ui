@@ -5,6 +5,8 @@ namespace RESTAPI\Models;
 use RESTAPI\Core\Model;
 use RESTAPI\Fields\StringField;
 
+require_once __DIR__ . '/PfOpenUIIfTypesTrait.php';
+
 /**
  * pfsense-open-ui: the wireless part of the stock Interfaces > (interface) page, for assigned wireless interfaces.
  * Saving leaves the change pending, as that page does; POST /interface/apply activates it. Keys and passwords are
