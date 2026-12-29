@@ -26,6 +26,14 @@ describe('companion files', () => {
     }
   });
 
+  // `savedviews` is not a pfSense list tag: writing a numbered list there produces an invalid config.xml.
+  it('stores saved graph views under view<N> keys', () => {
+    const source = readFileSync(resolve('companion', 'Models', 'PfOpenUIGraphs.inc'), 'utf8');
+    const writes = [...source.matchAll(/(?:config_set_path|set_or_delete)\('rrd\/savedviews', (.*)\);/g)].map((m) => m[1]);
+    expect(writes.length).toBeGreaterThan(0);
+    for (const value of writes) expect(value).toContain('$this->keyed($views)');
+  });
+
   // RESERVED_FIELD_NAMES of the package (Core/Globals.inc). The constructor throws on them, which `php -l` does not
   // catch, and the installer then removes every endpoint of ours.
   it('declares no field with a name the REST API package reserves', () => {
