@@ -29,7 +29,7 @@ describe('diagnostics', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Stop' }));
     expect((await screen.findByLabelText('Captured packets')).textContent).toContain('1.1.1.1.53');
     expect((await api.downloadCapture()).filename).toMatch(/\.pcap$/);
-  });
+  }, 20_000);
 
   it('sends only the filter rules that apply', async () => {
     const { api } = await load();

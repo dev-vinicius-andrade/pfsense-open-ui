@@ -13,6 +13,12 @@ const state: Record<string, Row> = {
     settings: { enable: false, user_source: 'Local Database', group_source: false, auth_groups: '', pool_address: '', pool_netbits: '24' },
     groups: ['admins'], auth_servers: ['Local Database'], has_phase1: false,
   },
+  'ipsec/mobile-tunnel': {
+    phase1: null, has_psk: false, phase2s: [],
+    interfaces: [{ value: 'wan', label: 'WAN' }, { value: 'lan', label: 'LAN' }],
+    certificates: [{ value: 'demo-cert', label: 'webConfigurator default' }],
+    authorities: [{ value: 'demo-ca', label: 'Demo CA' }],
+  },
   'ipsec/settings': {
     logging_ike: '2', logging_chd: '2', logging_cfg: '2', uniqueids: '', filtermode: 'enc', autoexcludelanaddress: true,
     makebeforebreak: false, maxexchange: '', port: '', port_nat_t: '', bypass_rules: '',
@@ -55,10 +61,28 @@ const lists: Record<string, Row[]> = {
   '/status/wireguard/peers': [{ tunnel_device: 'tun_wg0', descr: 'Laptop', public_key: 'bW9jay1wdWJsaWMta2V5LW5vdC1yZWFsLWF0LWFsbD0=', endpoint: '203.0.113.9:51820', allowed_ips: ['10.9.0.2/32'], latest_handshake: 1798459200, transfer_rx: 10240, transfer_tx: 20480 }],
 };
 
+function writeMobileTunnel(current: Row, input: Row) {
+  const { action, uniqid, pre_shared_key, ...fields } = input;
+  const phase2s = current.phase2s as Row[];
+  if (action === 'save_phase1') {
+    current.phase1 = { ...fields, ikeid: '1' };
+    current.has_psk = current.has_psk || !!pre_shared_key;
+  } else if (action === 'delete_phase1') {
+    Object.assign(current, { phase1: null, has_psk: false, phase2s: [] });
+  } else if (action === 'delete_phase2') {
+    current.phase2s = phase2s.filter((p) => p.uniqid !== uniqid);
+  } else {
+    const id = uniqid || `m${Date.now()}`;
+    const row = { ...fields, uniqid: id };
+    current.phase2s = uniqid ? phase2s.map((p) => (p.uniqid === id ? row : p)) : [...phase2s, row];
+  }
+}
+
 function writeOpenUi(path: string, input: Row) {
   const current = state[path];
   const { action, id, previous_ident: _a, previous_name: _b, psk: _c, password: _d, secret, radiussecret, clear_secret, ...fields } = input;
   if (path === 'ipsec/mobile') current.settings = fields;
+  else if (path === 'ipsec/mobile-tunnel') writeMobileTunnel(current, input);
   else if (path === 'ipsec/settings') state[path] = fields;
   else if (path === 'status/filter_reload') current.status = 'Done';
   else if (path === 'status/carp') current.demotion = 0;

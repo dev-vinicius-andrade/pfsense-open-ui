@@ -27,7 +27,7 @@ The UI needs another way to reach these (see below).
 | Interfaces | Assigning, PPPs, QinQ, GIF and wireless are covered; the mobile provider lists of a PPP (3G/4G modem) link |
 | DNS | Resolver advanced settings page (hide identity, prefetch, query logging and so on), custom options |
 | Services | GPS type presets (the commands are typed by hand) |
-| VPN | Creating the IPsec phase 1 for mobile clients; connect and disconnect on Status > IPsec |
+| VPN | Certificate revocation list of an OpenVPN server; IPsec TFC padding and PKCS#11; connect and disconnect on Status > IPsec |
 | Firewall | Traffic shaper wizards |
 | Diagnostics | Limiter info, file editor |
 | System | User manager settings (which server signs users in, session timeout) |

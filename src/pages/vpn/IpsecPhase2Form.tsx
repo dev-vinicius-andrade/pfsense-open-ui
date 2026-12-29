@@ -1,12 +1,19 @@
+import { useState } from 'react';
 import { useForm, useWatch, Controller, type Control, type FieldPath } from 'react-hook-form';
 import { useQuery } from '@tanstack/react-query';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Box, Button, FormControlLabel, MenuItem, Switch, TextField } from '@mui/material';
+import { Alert, Box, Button, FormControlLabel, MenuItem, Switch, TextField } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
 import { fetchInterfaces } from '@/api/modules/interfaces';
-import type { IpsecPhase1, IpsecPhase2 } from '@/api/modules/vpn';
+import type { IpsecEncryption, IpsecHash, IpsecPhase1, IpsecPhase2 } from '@/api/modules/vpn';
+import type { FormValues } from '@/api/modules/openui';
+import { phase2Specs, readSettings, settingsProblem, writeSettings } from '@/api/modules/vpnFields';
+import { CipherChoice, RemoveButton } from './extras/ProposalList';
+import { DEFAULT_KEYLEN } from './extras/proposals';
+import { SettingsGroups } from './extras/SettingsGroups';
 import { parseNumberInput } from '@/utils/numberInput';
-import { DH_GROUP_OPTIONS, ENCRYPTION_OPTIONS, HASH_OPTIONS } from './ipsecOptions';
+import { DH_GROUP_OPTIONS, HASH_OPTIONS } from './ipsecOptions';
 
 const DH_GROUPS = ['0', '1', '2', '5', '14', '15', '16', '17', '18', '19', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '30', '31', '32'] as const;
 
@@ -20,8 +27,6 @@ const fields = z.object({
   remoteid_type: z.enum(['network', 'address'], 'Choose network or address'),
   remoteid_address: z.string().trim(),
   protocol: z.enum(['esp', 'ah']),
-  encryption_algorithm: z.enum(['aes', 'aes128gcm', 'aes192gcm', 'aes256gcm', 'chacha20poly1305']),
-  hash_algorithm: z.enum(['sha1', 'sha256', 'sha384', 'sha512', 'aesxcbc']),
   dhgroup: z.enum(DH_GROUPS),
   lifetime: z.number('Enter a number').int().min(60),
 });
@@ -49,7 +54,15 @@ const schema = fields.superRefine((d, ctx) => {
   issue('remoteid_address', addressProblem(d.mode, d.remoteid_type, d.remoteid_address));
 });
 
-export type IpsecPhase2FormData = z.infer<typeof schema>;
+export type IpsecPhase2FormData = z.infer<typeof schema> & {
+  /** The first algorithm of each list, and the whole lists. */
+  encryption_algorithm: IpsecEncryption;
+  hash_algorithm: IpsecHash;
+  ciphers?: { name: IpsecEncryption; keylen?: number }[];
+  hashes?: IpsecHash[];
+  /** The other settings, in wire form. */
+  extra?: Record<string, unknown>;
+};
 
 interface IpsecPhase2FormProps {
   phase1s: IpsecPhase1[];
@@ -84,8 +97,8 @@ const PROTOCOL_OPTIONS: Option[] = [
 const PFS_OPTIONS: Option[] = [{ value: '0', label: 'Off' }, ...DH_GROUP_OPTIONS];
 
 interface FieldProps {
-  control: Control<IpsecPhase2FormData>;
-  name: FieldPath<IpsecPhase2FormData>;
+  control: Control<z.infer<typeof schema>>;
+  name: FieldPath<z.infer<typeof schema>>;
   label: string;
   helperText?: string;
 }
@@ -127,7 +140,7 @@ function AddressField({ type, mode, ...props }: FieldProps & { type: string; mod
 }
 
 export function IpsecPhase2Form({ phase1s, initialData, onSubmit, onCancel, isSubmitting }: IpsecPhase2FormProps) {
-  const { control, handleSubmit } = useForm<IpsecPhase2FormData>({
+  const { control, handleSubmit } = useForm<z.infer<typeof schema>>({
     resolver: zodResolver(schema),
     defaultValues: {
       ikeid: initialData?.ikeid ?? phase1s[0]?.ikeid,
@@ -139,8 +152,6 @@ export function IpsecPhase2Form({ phase1s, initialData, onSubmit, onCancel, isSu
       remoteid_type: initialData?.remoteid_type ?? 'network',
       remoteid_address: initialData?.remoteid_address ?? '',
       protocol: initialData?.protocol ?? 'esp',
-      encryption_algorithm: initialData?.encryption_algorithm ?? 'aes',
-      hash_algorithm: initialData?.hash_algorithm ?? 'sha256',
       dhgroup: initialData?.dhgroup ?? '14',
       lifetime: initialData?.lifetime ?? 3600,
     },
@@ -151,7 +162,20 @@ export function IpsecPhase2Form({ phase1s, initialData, onSubmit, onCancel, isSu
   const localType = useWatch({ control, name: 'localid_type' });
   const remoteType = useWatch({ control, name: 'remoteid_type' });
   const protocol = useWatch({ control, name: 'protocol' });
-  const encryption = useWatch({ control, name: 'encryption_algorithm' });
+  const [ciphers, setCiphers] = useState<{ name: IpsecEncryption; keylen?: number }[]>(() => {
+    const kept = (initialData?.encryption_options ?? []).map((o) => ({
+      name: String(o.name) as IpsecEncryption,
+      keylen: o.keylen == null || o.keylen === '' ? undefined : Number(o.keylen),
+    }));
+    const first = initialData?.encryption_algorithm ?? 'aes';
+    return kept.length > 0 ? kept : [{ name: first, keylen: DEFAULT_KEYLEN[first] }];
+  });
+  const [hashes, setHashes] = useState<IpsecHash[]>(() => {
+    const kept = (initialData?.hash_options ?? []).map((h) => h.replace(/^hmac_/, '') as IpsecHash);
+    return kept.length > 0 ? kept : [initialData?.hash_algorithm ?? 'sha256'];
+  });
+  const [extra, setExtra] = useState<FormValues>(() => ({ ...readSettings(phase2Specs([])), ...initialData?.settings }));
+  const [problem, setProblem] = useState<string | null>(null);
   const encrypts = protocol === 'esp';
 
   const interfaceOptions = interfaces.map((i) => ({ value: i.id, label: `${i.descr || i.id} subnet` }));
@@ -160,8 +184,24 @@ export function IpsecPhase2Form({ phase1s, initialData, onSubmit, onCancel, isSu
     interfaceOptions.push({ value: localType, label: `${localType} subnet` });
   }
 
+  const specs = phase2Specs(interfaces.map((i) => [i.id, `${i.descr || i.id} subnet`]));
+
+  const submit = (data: z.infer<typeof schema>) => {
+    const found = hashes.length === 0 ? 'Choose a hash algorithm' : settingsProblem(specs, extra, { mode: data.mode });
+    setProblem(found);
+    if (found) return;
+    onSubmit({
+      ...data,
+      encryption_algorithm: ciphers[0].name,
+      hash_algorithm: hashes[0],
+      ciphers,
+      hashes,
+      extra: writeSettings(specs, extra, { mode: data.mode }),
+    });
+  };
+
   return (
-    <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box component="form" onSubmit={handleSubmit(submit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <FormControlLabel
         control={
           <Controller name="enabled" control={control} render={({ field }) => <Switch checked={field.value} onChange={field.onChange} />} />
@@ -198,14 +238,36 @@ export function IpsecPhase2Form({ phase1s, initialData, onSubmit, onCancel, isSu
       )}
 
       <SelectField control={control} name="protocol" label="Protocol" options={PROTOCOL_OPTIONS} />
-      {encrypts && <SelectField control={control} name="encryption_algorithm" label="Encryption Algorithm" options={ENCRYPTION_OPTIONS} />}
-      <SelectField
-        control={control}
-        name="hash_algorithm"
-        label="Hash Algorithm"
-        options={HASH_OPTIONS}
-        helperText={encrypts && encryption !== 'aes' ? 'Not used by this encryption algorithm' : undefined}
-      />
+      {encrypts && (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+          {ciphers.map((c, i) => (
+            <Box key={i} sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
+              <CipherChoice
+                suffix={i === 0 ? '' : ` ${i + 1}`}
+                name={c.name}
+                keylen={c.keylen}
+                onChange={(name, keylen) => setCiphers(ciphers.map((old, at) => (at === i ? { name, keylen } : old)))}
+              />
+              {ciphers.length > 1 && <RemoveButton label={`Remove encryption algorithm ${i + 1}`} onClick={() => setCiphers(ciphers.filter((_, at) => at !== i))} />}
+            </Box>
+          ))}
+          <Button size="small" startIcon={<AddIcon />} sx={{ alignSelf: 'flex-start' }} onClick={() => setCiphers([...ciphers, { name: 'aes256gcm', keylen: 128 }])}>
+            Add encryption algorithm
+          </Button>
+        </Box>
+      )}
+      <TextField
+        select
+        fullWidth
+        label="Hash Algorithms"
+        value={hashes}
+        onChange={(e) => setHashes(e.target.value as unknown as IpsecHash[])}
+        slotProps={{ select: { multiple: true } }}
+        error={hashes.length === 0}
+        helperText={hashes.length === 0 ? 'Choose at least one' : encrypts && ciphers.every((c) => c.name !== 'aes') ? 'Not used by AEAD encryption algorithms' : undefined}
+      >
+        {HASH_OPTIONS.map((o) => <MenuItem key={o.value} value={o.value}>{o.label}</MenuItem>)}
+      </TextField>
       <SelectField control={control} name="dhgroup" label="PFS Group" options={PFS_OPTIONS} />
 
       <Controller
@@ -224,6 +286,9 @@ export function IpsecPhase2Form({ phase1s, initialData, onSubmit, onCancel, isSu
           />
         )}
       />
+
+      <SettingsGroups specs={specs} values={extra} context={{ mode }} onChange={setExtra} />
+      {problem && <Alert severity="error">{problem}</Alert>}
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
         <Button onClick={onCancel} disabled={isSubmitting}>Cancel</Button>

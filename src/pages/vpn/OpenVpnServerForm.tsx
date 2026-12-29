@@ -1,9 +1,10 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { parseNumberInput } from '@/utils/numberInput';
 import {
+  Alert,
   Box,
   Button,
   FormControl,
@@ -17,10 +18,13 @@ import {
 } from '@mui/material';
 import { CertificateAuthoritySelector } from '@/components/shared/CertificateAuthoritySelector';
 import { CertificateSelector } from '@/components/shared/CertificateSelector';
+import { SpecForm } from '@/components/shared/SpecForm';
+import { SettingsGroups } from './extras/SettingsGroups';
+import type { FormValues } from '@/api/modules/openui';
+import { OPENVPN_SERVER_SPECS, cipherSpecs, formFields, readSettings, settingsProblem, writeSettings } from '@/api/modules/vpnFields';
 import type { OpenVpnAuthDigest, OpenVpnCipher, OpenVpnServer } from '@/api/modules/vpn';
 import {
   AUTH_DIGEST_OPTIONS,
-  CIPHER_OPTIONS,
   PROTOCOL_OPTIONS,
   TUNNEL_NETWORK_HINT,
   TUNNEL_NETWORK_PATTERN,
@@ -51,7 +55,10 @@ const openVpnServerSchema = z.object({
   message: 'Interface is required',
 });
 
-export type OpenVpnServerFormData = z.infer<typeof openVpnServerSchema>;
+export type OpenVpnServerFormData = z.infer<typeof openVpnServerSchema> & {
+  /** The other settings, in wire form. */
+  extra?: Record<string, unknown>;
+};
 
 interface OpenVpnServerFormProps {
   initialData?: OpenVpnServer | null;
@@ -78,7 +85,7 @@ export function OpenVpnServerForm({
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<OpenVpnServerFormData>({
+  } = useForm<z.infer<typeof openVpnServerSchema>>({
     resolver: zodResolver(openVpnServerSchema),
     defaultValues: {
       mode: 'server_tls',
@@ -97,6 +104,13 @@ export function OpenVpnServerForm({
       server: '',
     },
   });
+
+  const [ciphers] = useState(() => cipherSpecs(initialData?.data_ciphers ?? []));
+  const [extra, setExtra] = useState<FormValues>(() => {
+    const all = [...cipherSpecs([]), ...OPENVPN_SERVER_SPECS];
+    return { ...readSettings(all), ...initialData?.settings };
+  });
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
     if (initialData) {
@@ -120,9 +134,21 @@ export function OpenVpnServerForm({
   }, [initialData, reset]);
 
   const protocol = useWatch({ control, name: 'protocol' });
+  const mode = useWatch({ control, name: 'mode' });
+  const tlsauth_enable = useWatch({ control, name: 'tlsauth_enable' });
+  const context = { mode, tlsauth_enable };
+
+  const submit = (data: z.infer<typeof openVpnServerSchema>) => {
+    const all = [...ciphers, ...OPENVPN_SERVER_SPECS];
+    const found = settingsProblem(all, extra, context);
+    setProblem(found);
+    if (found) return;
+    const [first] = extra.data_ciphers as string[];
+    onSubmit({ ...data, cipher: first as OpenVpnCipher, extra: writeSettings(all, extra, context) });
+  };
 
   return (
-    <Box component="form" onSubmit={handleSubmit(onSubmit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+    <Box component="form" onSubmit={handleSubmit(submit)} noValidate sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <FormControlLabel
         control={
           <Controller name="enabled" control={control} render={({ field }) => <Switch checked={field.value} onChange={field.onChange} />} />
@@ -185,19 +211,10 @@ export function OpenVpnServerForm({
         )}
       />
 
-      <Controller
-        name="cipher"
-        control={control}
-        render={({ field }) => (
-          <FormControl fullWidth>
-            <InputLabel>Cipher</InputLabel>
-            <Select {...field} label="Cipher">
-              {withCurrent(CIPHER_OPTIONS, field.value).map((opt) => (
-                <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        )}
+      <SpecForm
+        fields={formFields(ciphers, 'Ciphers', {})}
+        values={extra}
+        onChange={setExtra}
       />
 
       <Controller
@@ -281,6 +298,9 @@ export function OpenVpnServerForm({
           />
         )}
       />
+
+      <SettingsGroups specs={OPENVPN_SERVER_SPECS} values={extra} context={context} onChange={setExtra} />
+      {problem && <Alert severity="error">{problem}</Alert>}
 
       <Box sx={{ display: 'flex', justifyContent: 'flex-end', gap: 1, mt: 2 }}>
         <Button onClick={onCancel} disabled={isSubmitting}>Cancel</Button>

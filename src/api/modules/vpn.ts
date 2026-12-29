@@ -3,6 +3,8 @@ import type { ApiResponse } from '@/api/types';
 import { adviseOnBlank, blankFields, clearBlanks } from '@/api/blankStored';
 import { changedFields } from '@/api/wireDiff';
 import { derivePublicKey } from '@/utils/wireguard';
+import type { FormValues } from './openui';
+import { OPENVPN_CLIENT_SPECS, OPENVPN_SERVER_SPECS, PHASE1_SPECS, cipherSpecs, phase2Specs, readSettings, writeSettings } from './vpnFields';
 
 // --- Certificates ---
 
@@ -46,6 +48,8 @@ export interface OpenVpnServer {
   topology?: 'subnet' | 'net30';
   server?: string;
   remote_network?: string;
+  /** The remaining settings as form values, keyed by the API's field names. */
+  settings?: FormValues;
   created_at?: string;
   updated_at?: string;
 }
@@ -67,6 +71,8 @@ export interface OpenVpnServerCreateInput {
   topology?: 'subnet' | 'net30';
   server?: string;
   remote_network?: string;
+  /** Wire values of the other settings; they win over the fields above. */
+  extra?: Raw;
 }
 
 export interface OpenVpnServerUpdateInput extends Partial<OpenVpnServerCreateInput> {}
@@ -97,6 +103,7 @@ export interface OpenVpnClient {
   caref?: string;
   auth_user?: string;
   tunnel_network?: string;
+  settings?: FormValues;
   /** API fields stored as `''` that the API refuses to save again; see `updateOpenVpnClient`. */
   blank_fields: string[];
   created_at?: string;
@@ -123,6 +130,7 @@ export interface OpenVpnClientCreateInput {
   /** Never returned by the API. Blank on an edit means "keep the current password". */
   auth_pass?: string;
   tunnel_network?: string;
+  extra?: Raw;
 }
 
 export interface OpenVpnClientUpdateInput extends Partial<OpenVpnClientCreateInput> {}
@@ -246,8 +254,19 @@ export interface IpsecPhase1 {
   disabled?: boolean;
   nattport?: number;
   nat_traversal?: boolean;
+  settings?: FormValues;
   created_at?: string;
   updated_at?: string;
+}
+
+/** One entry of a phase 1's proposal list. */
+export interface IpsecProposal {
+  encryption_algorithm: IpsecEncryption;
+  /** AES-CBC key bits, or the ICV length of AES-GCM; none for ChaCha20. */
+  keylen?: number;
+  hash_algorithm: IpsecHash;
+  dhgroup: IpsecDhGroup;
+  prf_algorithm: IpsecHash;
 }
 
 export interface IpsecPhase1CreateInput {
@@ -268,6 +287,9 @@ export interface IpsecPhase1CreateInput {
   enabled?: boolean;
   nattport?: number;
   nat_traversal?: boolean;
+  /** The whole proposal list; replaces the three single algorithm fields. */
+  proposals?: IpsecProposal[];
+  extra?: Raw;
 }
 
 export interface IpsecPhase1UpdateInput extends Partial<IpsecPhase1CreateInput> {}
@@ -295,6 +317,7 @@ export interface IpsecPhase2 {
   description: string;
   enabled: boolean;
   disabled?: boolean;
+  settings?: FormValues;
   created_at?: string;
   updated_at?: string;
 }
@@ -313,6 +336,10 @@ export interface IpsecPhase2CreateInput {
   remoteid_address?: string;
   description: string;
   enabled?: boolean;
+  /** Every encryption algorithm and hash offered; replace the single fields. */
+  ciphers?: { name: IpsecEncryption; keylen?: number }[];
+  hashes?: IpsecHash[];
+  extra?: Raw;
 }
 
 export interface IpsecPhase2UpdateInput extends Partial<IpsecPhase2CreateInput> {}
@@ -386,15 +413,35 @@ export function normalizeIpsecPhase1(raw: Raw): IpsecPhase1 {
     disabled: Boolean(raw.disabled),
     nattport: raw.nattport != null ? Number(raw.nattport) : undefined,
     nat_traversal: raw.nat_traversal === 'on' || raw.nat_traversal === 'force',
+    settings: readSettings(PHASE1_SPECS, raw),
   };
 }
+
+export const readProposals = (encryption: Raw[]): IpsecProposal[] =>
+  encryption.map((e) => ({
+    encryption_algorithm: String(e.encryption_algorithm_name ?? 'aes') as IpsecEncryption,
+    keylen: e.encryption_algorithm_keylen == null || e.encryption_algorithm_keylen === '' ? undefined : Number(e.encryption_algorithm_keylen),
+    hash_algorithm: String(e.hash_algorithm ?? 'sha256') as IpsecHash,
+    dhgroup: String(e.dhgroup ?? 14) as IpsecDhGroup,
+    prf_algorithm: String(e.prf_algorithm || e.hash_algorithm || 'sha256') as IpsecHash,
+  }));
+
+const wireProposal = (p: IpsecProposal): Raw => ({
+  encryption_algorithm_name: p.encryption_algorithm,
+  ...(p.encryption_algorithm !== 'chacha20poly1305' && p.keylen ? { encryption_algorithm_keylen: p.keylen } : {}),
+  hash_algorithm: p.hash_algorithm,
+  dhgroup: Number(p.dhgroup),
+  prf_algorithm: p.prf_algorithm,
+});
 
 /**
  * pfSense refuses a lifetime that is not longer than the rekey and reauthentication times, which the
  * form does not show. Pull them down with it, in the proportions of the API's defaults.
  */
-function fitTimers(wire: Raw, rekeyTime = 25920, reauthTime = 0, lifetime = Number(wire.lifetime)): Raw {
+function fitTimers(wire: Raw, storedRekey = 25920, storedReauth = 0, lifetime = Number(wire.lifetime)): Raw {
   if (!lifetime) return wire;
+  const rekeyTime = wire.rekey_time != null ? Number(wire.rekey_time) : storedRekey;
+  const reauthTime = wire.reauth_time != null ? Number(wire.reauth_time) : storedReauth;
   if (rekeyTime >= lifetime) {
     wire.rekey_time = Math.floor(lifetime * 0.9);
     wire.rand_time = Math.floor(lifetime * 0.1);
@@ -435,6 +482,8 @@ export function toWireIpsecPhase1(input: Partial<IpsecPhase1CreateInput>): Raw {
       },
     ];
   }
+  if (input.proposals) wire.encryption = input.proposals.map(wireProposal);
+  Object.assign(wire, input.extra);
   return wire;
 }
 
@@ -472,6 +521,7 @@ export function normalizeIpsecPhase2(raw: Raw): IpsecPhase2 {
     description: String(raw.descr ?? ''),
     enabled: !raw.disabled,
     disabled: Boolean(raw.disabled),
+    settings: readSettings(phase2Specs([]), raw),
   };
 }
 
@@ -498,6 +548,11 @@ export function toWireIpsecPhase2(input: Partial<IpsecPhase2CreateInput>): Raw {
     Object.assign(wire, phase2Side('localid', input.localid_type, input.localid_address));
     Object.assign(wire, phase2Side('remoteid', input.remoteid_type, input.remoteid_address));
   }
+  if (input.ciphers && input.protocol !== 'ah') {
+    wire.encryption_algorithm_option = input.ciphers.map(({ name, keylen }) => (name === 'chacha20poly1305' || !keylen ? { name } : { name, keylen }));
+  }
+  if (input.hashes) wire.hash_algorithm_option = input.hashes.map((h) => (h === 'aesxcbc' ? h : `hmac_${h}`));
+  Object.assign(wire, input.extra);
   return wire;
 }
 
@@ -541,6 +596,7 @@ export function normalizeOpenVpnServer(raw: Raw): OpenVpnServer {
     topology: raw.topology === 'net30' ? 'net30' : 'subnet',
     server: optStr(raw.tunnel_network),
     remote_network: asList(raw.remote_network).join(', ') || undefined,
+    settings: readSettings([...cipherSpecs([]), ...OPENVPN_SERVER_SPECS], raw),
   };
 }
 
@@ -560,6 +616,7 @@ export function normalizeOpenVpnClient(raw: Raw): OpenVpnClient {
     remote_port: Number(raw.server_port ?? 1194),
     auth_user: optStr(raw.auth_user),
     tunnel_network: optStr(raw.tunnel_network),
+    settings: readSettings([...cipherSpecs([]), ...OPENVPN_CLIENT_SPECS], raw),
     blank_fields: blankFields(raw, OPENVPN_CLIENT_NULLABLE),
   };
 }
@@ -595,6 +652,7 @@ export function toWireOpenVpnServer(input: Partial<OpenVpnServerCreateInput>): R
   if (input.remote_network !== undefined) {
     wire.remote_network = input.remote_network.split(',').map((x) => x.trim()).filter(Boolean);
   }
+  Object.assign(wire, input.extra);
   return wire;
 }
 
@@ -614,6 +672,7 @@ export function toWireOpenVpnClient(input: Partial<OpenVpnClientCreateInput>): R
     wire.tls_type = input.tls_type ?? 'auth';
   }
   if (input.tunnel_network !== undefined) wire.tunnel_network = input.tunnel_network;
+  Object.assign(wire, input.extra);
   return wire;
 }
 
@@ -741,15 +800,23 @@ export async function fetchCertificateAuthorities(): Promise<ApiResponse<Certifi
 }
 
 /** What an edit changes on the wire. The cipher the form shows is the first of a list; the rest of it stays. */
-function openVpnChanges(stored: { data_ciphers: string[] }, before: Raw, after: Raw): Raw {
+function openVpnChanges(stored: { data_ciphers: string[] }, before: Raw, after: Raw, wholeList: boolean): Raw {
   const changes = changedFields(before, after);
+  // A form that shows both cipher fields sends them as they are.
+  if (wholeList) return changes;
   if (changes.data_ciphers) {
     changes.data_ciphers = [...new Set([...(changes.data_ciphers as string[]), ...stored.data_ciphers.slice(1)])];
   }
-  // The form has no input for the fallback cipher; it only gets a value on create.
+  // Without an input for the fallback cipher it only gets a value on create.
   delete changes.data_ciphers_fallback;
   return changes;
 }
+
+/** The stored object with its other settings in wire form, to compare an edit that carries them against. */
+const stored = <T extends { settings?: FormValues }>(object: T, specs: Parameters<typeof writeSettings>[0], context: object) => ({
+  ...object,
+  extra: object.settings && writeSettings([...cipherSpecs([]), ...specs], object.settings, context as FormValues),
+});
 
 // --- OpenVPN Server API ---
 
@@ -785,7 +852,7 @@ export async function updateOpenVpnServer(
 ): Promise<ApiResponse<OpenVpnServer>> {
   const request = patch<ApiResponse<OpenVpnServer>>('/vpn/openvpn/server', {
     id: server.id,
-    ...openVpnChanges(server, toWireOpenVpnServer(server), toWireOpenVpnServer(input)),
+    ...openVpnChanges(server, toWireOpenVpnServer(input.extra ? stored(server, OPENVPN_SERVER_SPECS, server) : server), toWireOpenVpnServer(input), Boolean(input.extra?.data_ciphers)),
   });
   return adviseOnBlank(request, { serverbridge_dhcp_start: BRIDGE_RANGE_ADVICE, serverbridge_dhcp_end: BRIDGE_RANGE_ADVICE });
 }
@@ -824,14 +891,14 @@ export async function updateOpenVpnClient(
   client: OpenVpnClient,
   input: OpenVpnClientUpdateInput,
 ): Promise<ApiResponse<OpenVpnClient>> {
-  const stored = toWireOpenVpnClient(client);
+  const before = toWireOpenVpnClient(input.extra ? stored(client, OPENVPN_CLIENT_SPECS, client) : client);
   // The stored key is not known here; it only has to differ from null for "off" to count as a change.
-  if (client.tlsauth_enable) stored.tls = 'stored';
+  if (client.tlsauth_enable) before.tls = 'stored';
   const request = patch<ApiResponse<Raw>>('/vpn/openvpn/client', {
     id: client.id,
     // Besides the pfSense web interface, the API itself writes `''` for a client without TLS key.
     ...clearBlanks(client.blank_fields),
-    ...openVpnChanges(client, stored, toWireOpenVpnClient(input)),
+    ...openVpnChanges(client, before, toWireOpenVpnClient(input), Boolean(input.extra?.data_ciphers)),
   });
   return savedOpenVpnClient(
     await adviseOnBlank(request, {
@@ -975,8 +1042,13 @@ export async function updateIpsecPhase1(
   phase1: IpsecPhase1,
   input: IpsecPhase1UpdateInput,
 ): Promise<ApiResponse<IpsecPhase1>> {
-  const changes = changedFields(toWireIpsecPhase1(phase1), toWireIpsecPhase1(input));
-  if (changes.encryption) {
+  const before = toWireIpsecPhase1({
+    ...phase1,
+    proposals: input.proposals && readProposals(phase1.encryption),
+    extra: input.extra && phase1.settings && writeSettings(PHASE1_SPECS, phase1.settings),
+  });
+  const changes = changedFields(before, toWireIpsecPhase1(input));
+  if (changes.encryption && !input.proposals) {
     changes.encryption = replaceFirstProposal(phase1.encryption, (changes.encryption as Raw[])[0]);
   }
   fitTimers(changes, phase1.rekey_time, phase1.reauth_time);
@@ -1008,23 +1080,30 @@ export async function fetchIpsecPhase2(id: number): Promise<ApiResponse<IpsecPha
 export async function createIpsecPhase2(
   input: IpsecPhase2CreateInput,
 ): Promise<ApiResponse<IpsecPhase2>> {
-  return post<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', fitTimers(toWireIpsecPhase2(input), PHASE2_REKEY_TIME));
+  // Unset settings are left out of a create; the API's defaults are the same.
+  const extra = Object.fromEntries(Object.entries(input.extra ?? {}).filter(([, v]) => v !== null && v !== '' && v !== false));
+  return post<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', fitTimers(toWireIpsecPhase2({ ...input, extra }), PHASE2_REKEY_TIME));
 }
 
 export async function updateIpsecPhase2(
   phase2: IpsecPhase2,
   input: IpsecPhase2UpdateInput,
 ): Promise<ApiResponse<IpsecPhase2>> {
-  const before = toWireIpsecPhase2(phase2);
+  const before = toWireIpsecPhase2({
+    ...phase2,
+    ciphers: input.ciphers && (phase2.encryption_options ?? []).map((o) => ({ name: o.name as IpsecEncryption, keylen: o.keylen == null ? undefined : Number(o.keylen) })),
+    hashes: input.hashes && (phase2.hash_options ?? []).map((h) => h.replace(/^hmac_/, '') as IpsecHash),
+    extra: input.extra && phase2.settings && writeSettings(phase2Specs([]), phase2.settings, { mode: phase2.mode }),
+  });
   // The stock GUI stores no hash next to a GCM cipher, but the API refuses to save without one.
   if (phase2.hash_options?.length === 0) delete before.hash_algorithm_option;
   const changes = changedFields(before, toWireIpsecPhase2(input));
-  // The form edits the first algorithm of each list; the others stay.
-  if (changes.encryption_algorithm_option) {
+  // Without the whole lists only the first algorithm of each is edited; the others stay.
+  if (changes.encryption_algorithm_option && !input.ciphers) {
     const [first] = changes.encryption_algorithm_option as Raw[];
     changes.encryption_algorithm_option = [first, ...(phase2.encryption_options ?? []).slice(1).filter((o) => o.name !== first.name)];
   }
-  if (changes.hash_algorithm_option) {
+  if (changes.hash_algorithm_option && !input.hashes) {
     const [first] = changes.hash_algorithm_option as string[];
     changes.hash_algorithm_option = [first, ...(phase2.hash_options ?? []).slice(1).filter((h) => h !== first)];
   }
@@ -1034,7 +1113,7 @@ export async function updateIpsecPhase2(
   // PATCH; null means the same and is accepted. Read now, because the list on screen may be from before the last
   // save, and null would also remove NAT that was set in the stock GUI since.
   const { data: stored } = await get<ApiResponse<Raw>>('/vpn/ipsec/phase2', { params: { id: phase2.uniqid } });
-  if (stored.natlocalid_type === '') changes.natlocalid_type = null;
+  if (stored.natlocalid_type === '' && !('natlocalid_type' in changes)) changes.natlocalid_type = null;
   return patch<ApiResponse<IpsecPhase2>>('/vpn/ipsec/phase2', { id: phase2.uniqid, ...changes });
 }
 

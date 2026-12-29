@@ -94,6 +94,10 @@ export function IpsecTab({ config }: IpsecTabProps) {
   const phase2s = phase2sData?.data ?? [];
   const saStatuses = saStatusData?.data ?? [];
 
+  // A phase 1 without a remote gateway is the one for mobile clients, which only its own section can save.
+  const mobileIkeids = new Set(phase1s.filter((p) => p.remotegw === '').map((p) => p.ikeid));
+  const mobileHint = 'Edit under Mobile Clients';
+
   const getSaStatus = (ikeid: number): IpsecSaStatus | undefined =>
     saStatuses.find((s) => s.ikeid === ikeid && s.phase === 1);
 
@@ -262,11 +266,15 @@ export function IpsecTab({ config }: IpsecTabProps) {
                     </TableCell>
                     )}
                     <TableCell>{p1.description || '-'}</TableCell>
-                    <TableCell>{p1.remotegw}</TableCell>
+                    <TableCell>{p1.remotegw || 'Mobile clients'}</TableCell>
                     <TableCell>{p1.iketype.toUpperCase()}</TableCell>
                     <TableCell>{p1.encryption_algorithm.toUpperCase()}</TableCell>
                     <TableCell>{p1.authentication_method.replace(/_/g, ' ')}</TableCell>
                     <TableCell align="right">
+                      {mobileIkeids.has(p1.ikeid) ? (
+                        <Typography variant="caption" color="text.secondary">{mobileHint}</Typography>
+                      ) : (
+                      <>
                       <Tooltip title="Edit">
                         <IconButton size="small" onClick={() => { setEditingPhase1(p1); setDialogOpen(true); }}>
                           <EditIcon fontSize="small" />
@@ -277,6 +285,8 @@ export function IpsecTab({ config }: IpsecTabProps) {
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
+                      </>
+                      )}
                     </TableCell>
                   </TableRow>
                 );
@@ -342,6 +352,10 @@ export function IpsecTab({ config }: IpsecTabProps) {
                     <TableCell>{p2.protocol.toUpperCase()}</TableCell>
                     <TableCell>{p2.protocol === 'ah' ? '-' : p2.encryption_algorithm.toUpperCase()}</TableCell>
                     <TableCell align="right">
+                      {mobileIkeids.has(p2.ikeid) ? (
+                        <Typography variant="caption" color="text.secondary">{mobileHint}</Typography>
+                      ) : (
+                      <>
                       <Tooltip title="Edit">
                         <IconButton size="small" onClick={() => { setEditingPhase2(p2); setPhase2DialogOpen(true); }}>
                           <EditIcon fontSize="small" />
@@ -352,6 +366,8 @@ export function IpsecTab({ config }: IpsecTabProps) {
                           <DeleteIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
+                      </>
+                      )}
                     </TableCell>
                   </TableRow>
                 );
@@ -398,7 +414,7 @@ export function IpsecTab({ config }: IpsecTabProps) {
         <Box sx={{ px: 3, pb: 3 }}>
           <MutationErrorAlert error={createPhase2Mutation.error ?? updatePhase2Mutation.error} sx={{ mb: 2 }} />
           <IpsecPhase2Form
-            phase1s={phase1s}
+            phase1s={phase1s.filter((p) => !mobileIkeids.has(p.ikeid))}
             initialData={editingPhase2}
             onSubmit={handlePhase2Submit}
             onCancel={() => setPhase2DialogOpen(false)}

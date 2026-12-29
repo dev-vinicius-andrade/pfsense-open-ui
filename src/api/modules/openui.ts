@@ -26,6 +26,29 @@ export interface IpsecMobile {
   has_phase1: boolean;
 }
 
+export interface IpsecMobileTunnel {
+  /** Settings by their config names, and `proposals`. */
+  phase1: Record<string, unknown> | null;
+  has_psk: boolean;
+  phase2s: {
+    uniqid: string;
+    descr: string;
+    disabled: boolean;
+    mode: string;
+    localid_type: string;
+    localid_address: string;
+    localid_netbits: string;
+    protocol: string;
+    ciphers: { name: string; keylen: string }[];
+    hashes: string[];
+    pfsgroup: string;
+    lifetime: string;
+  }[];
+  interfaces: { value: string; label: string }[];
+  certificates: { value: string; label: string }[];
+  authorities: { value: string; label: string }[];
+}
+
 export interface IpsecKey {
   id: number;
   ident: string;
