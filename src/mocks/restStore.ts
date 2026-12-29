@@ -17,6 +17,7 @@
 import { createDynamicDns, DYNAMIC_DNS_PATH } from './dynamicDnsStore';
 import { createRecovery } from './restRecovery';
 import { createBindRadius } from './restBindRadius';
+import { createAcmeHaproxy } from './acmeHaproxyStore';
 
 export type Row = Record<string, unknown>;
 
@@ -1961,6 +1962,10 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
   const recovery = createRecovery((status, message) => new ApiFailure(status, message));
   const dhcp6 = createDhcp6Demo();
   const bindRadius = createBindRadius((status, message) => new ApiFailure(status, message));
+  const acmeHaproxy = createAcmeHaproxy(
+    (status, message) => new ApiFailure(status, message),
+    () => rowsOf('/system/packages').map((r) => String(r.name)),
+  );
 
   const run = (method: string, path: string, input: unknown): { status: number; data: unknown } | null => {
     const params = (input ?? {}) as Row;
@@ -1968,7 +1973,7 @@ export function createRestStore({ aliasNames = () => [] }: RestStoreOptions = {}
     if (path === DYNAMIC_DNS_PATH) return { status: 200, data: dynamicDns(method, params) };
     const recovered = recovery(method, path, params);
     if (recovered !== undefined) return { status: 200, data: recovered };
-    const packaged = bindRadius(method, path, params);
+    const packaged = bindRadius(method, path, params) ?? acmeHaproxy(method, path, params);
     if (packaged !== undefined) return { status: 200, data: packaged };
 
     if (applyPaths.has(path)) {

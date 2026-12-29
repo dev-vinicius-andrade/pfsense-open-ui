@@ -16,7 +16,6 @@ Can be built now, like the rest of the UI.
 | Services | Saved Wake-on-LAN devices (the REST API can only send), reordering watched services |
 | Firewall | Traffic shaper queues nested inside other queues (the API keeps one level and drops the rest when the shaper is saved) |
 | Users | expiration date, user certificates, authorized SSH keys, IPsec pre-shared key |
-| Packages | ACME, HAProxy |
 
 ## 2. The REST API does not offer it
 

@@ -24,6 +24,8 @@ interface SectionProps<T extends { id: number }, Input extends object> {
   blank: Input;
   columns: [string, (item: T) => ReactNode][];
   form: (value: Input, onChange: (field: string, next: unknown) => void) => ReactNode;
+  /** For objects whose deletion is not left pending. */
+  deleteMessage?: string;
   /** The change is stored and waits to be applied. */
   onChanged: () => void;
 }
@@ -130,7 +132,7 @@ export function ListSection<T extends { id: number }, Input extends object>(prop
       <ConfirmDialog
         open={deleting !== null}
         title={`Delete ${noun}`}
-        message={`Delete this ${noun.toLowerCase()}? This change will be pending until applied.`}
+        message={props.deleteMessage ?? `Delete this ${noun.toLowerCase()}? This change will be pending until applied.`}
         confirmLabel="Delete"
         destructive
         onConfirm={() => {

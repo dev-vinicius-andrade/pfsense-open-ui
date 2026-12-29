@@ -344,5 +344,35 @@ SERVICES_PANELS.push(
   },
 );
 
+SERVICES_PANELS.push({
+  id: 'acme',
+  title: 'ACME Certificates',
+  description: "Let's Encrypt and other ACME certificates (acme package)",
+  component: lazy(() => import('./panels/AcmePanel').then((m) => ({ default: m.AcmePanel }))),
+  defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+  category: 'services',
+  minWidth: 300,
+  minHeight: 200,
+  componentConfigSchema: [
+    { key: 'showSettings', label: 'Show General Settings', type: 'boolean', defaultValue: true, section: 'Display' },
+    { key: 'showAccountKeys', label: 'Show Account Keys', type: 'boolean', defaultValue: true, section: 'Display' },
+  ],
+});
+
+SERVICES_PANELS.push({
+  id: 'haproxy',
+  title: 'HAProxy',
+  description: 'Load balancer and reverse proxy (haproxy package)',
+  component: lazy(() => import('./panels/HaproxyPanel').then((m) => ({ default: m.HaproxyPanel }))),
+  defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT },
+  category: 'services',
+  minWidth: 300,
+  minHeight: 200,
+  componentConfigSchema: [
+    { key: 'showSettings', label: 'Show General Settings', type: 'boolean', defaultValue: true, section: 'Display' },
+    { key: 'showFiles', label: 'Show Files', type: 'boolean', defaultValue: true, section: 'Display' },
+  ],
+});
+
 // Auto-register on module load
 registerPanels('services', SERVICES_PANELS);
