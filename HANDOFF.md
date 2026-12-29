@@ -659,3 +659,10 @@ each compared with the stock page and the configuration history:
 - VPN: save an OpenVPN server and client and an IPsec phase 1 and 2, then a mobile tunnel and connect a client.
 - Interfaces and users: save a DHCP and a DHCPv6 interface that has switches set and compare `config.xml`; 6rd, General
   Setup DNS, User Manager settings and the LDAP test.
+
+### v1.14.0 on the box (2026-12-29)
+
+v1.14.0 installs the UI but **none of our endpoints**: five models used `PfOpenUIIfTypesTrait` without requiring its
+`.php` file, so the installer removed them all. Fixed in #109 and verified on the lab box with a local build
+(`v1.14.1-rc1`, 58 endpoints, `config.xml` unchanged). Check new companion files by loading each class in its own PHP
+process with only `*.inc` autoloaded; preloading the `.php` files hides this. Pages are still unchecked.
