@@ -153,7 +153,7 @@ export const SYSTEM_PANELS: PanelDefinition[] = [
     minWidth: 300,
     minHeight: 200,
     componentConfigSchema: [
-      { key: 'showChangelog', label: 'Show Changelog', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showBranchSelector', label: 'Show Update Settings', type: 'boolean', defaultValue: true, section: 'Display' },
     ],
   },
   {
@@ -325,6 +325,34 @@ export const PF_TABLES_PANELS: PanelDefinition[] = [
     componentConfigSchema: [],
   },
 ];
+
+SYSTEM_PANELS.push(
+  {
+    id: 'patches',
+    title: 'System Patches',
+    description: 'Recommended and custom patches',
+    component: lazy(() => import('./panels/PatchesPanel').then((m) => ({ default: m.PatchesPanel }))),
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
+    category: 'settings',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [
+      { key: 'showRecommended', label: 'Show Recommended Patches', type: 'boolean', defaultValue: true, section: 'Display' },
+      { key: 'showCustom', label: 'Show Custom Patches', type: 'boolean', defaultValue: true, section: 'Display' },
+    ],
+  },
+  {
+    id: 'setup-wizard',
+    title: 'Setup Wizard',
+    description: 'Guided initial configuration',
+    component: lazy(() => import('./panels/SetupWizardPanel').then((m) => ({ default: m.SetupWizardPanel }))),
+    defaultLayout: { x: 0, y: 0, width: FULL_WIDTH, height: ROW_HEIGHT, visible: false },
+    category: 'settings',
+    minWidth: 300,
+    minHeight: 200,
+    componentConfigSchema: [],
+  },
+);
 
 // Auto-register on module load
 registerPanels('pf-tables', PF_TABLES_PANELS);

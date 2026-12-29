@@ -1,17 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-const get = vi.hoisted(() => vi.fn());
-vi.mock('@/api/client', () => ({ get, post: vi.fn(), put: vi.fn(), patch: vi.fn(), del: vi.fn() }));
+const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), del: vi.fn() }));
+vi.mock('@/api/client', () => api);
 
 import { FirmwareTab } from '../FirmwareTab';
 
-const upToDate = /Your system is up to date/;
+const STATE = {
+  installed_version: '2.9.2-RELEASE', branches: [{ name: '2_9_2', description: 'Stable' }], branch: '2_9_2',
+  disable_check: false, git: false,
+  gitsync: { synconupgrade: false, repositoryurl: '', branch: '', minimal: false, diff: false, show_files: false, show_command: false, dryrun: false },
+  check: null,
+};
+const answer = (check: unknown) => ({ data: { data: JSON.stringify({ ...STATE, check }) } });
 
-function renderWith(check: () => Promise<unknown>) {
-  get.mockImplementation((path: string) =>
-    path === '/system/update' ? check() : Promise.resolve({ data: { version: '2.9.2-RELEASE' } }),
+function renderTab(state: () => Promise<unknown> = () => Promise.resolve(answer(null))) {
+  api.get.mockImplementation((path: string) =>
+    path === '/openui/system/update' ? state() : Promise.resolve({ data: { version: '2.9.2-RELEASE' } }),
   );
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -20,24 +26,41 @@ function renderWith(check: () => Promise<unknown>) {
   );
 }
 
-beforeEach(() => get.mockReset());
+beforeEach(() => {
+  api.get.mockReset();
+  api.patch.mockReset();
+  api.post.mockReset();
+});
 
 describe('FirmwareTab', () => {
-  it.each([404, 405])('does not claim to be up to date when the API has no check (%i)', async (status) => {
-    renderWith(() => Promise.reject(Object.assign(new Error('no'), { response: { status } })));
-    expect(await screen.findByText(/cannot check for updates/)).toBeTruthy();
-    expect(screen.queryByText(upToDate)).toBeNull();
-  });
-
-  it('says the check failed and still shows the version', async () => {
-    renderWith(() => Promise.reject(Object.assign(new Error('boom'), { response: { status: 500 } })));
-    expect(await screen.findByText(/Could not check for updates/)).toBeTruthy();
+  it('says the endpoint is missing instead of claiming to be up to date', async () => {
+    renderTab(() => Promise.reject(Object.assign(new Error('no'), { response: { status: 404 } })));
+    expect(await screen.findByText(/does not have this part installed/)).toBeTruthy();
     expect(screen.getByText('2.9.2-RELEASE')).toBeTruthy();
-    expect(screen.queryByText(upToDate)).toBeNull();
+    expect(screen.queryByText(/up to date\./)).toBeNull();
   });
 
-  it('is up to date only when the API says so', async () => {
-    renderWith(() => Promise.resolve({ data: { update_available: false, current_version: '2.9.2' } }));
-    expect(await screen.findByText(upToDate)).toBeTruthy();
+  it('does not say anything about updates before a check, nor after a failed one', async () => {
+    renderTab();
+    expect(await screen.findByText('Not checked yet.')).toBeTruthy();
+    api.patch.mockResolvedValue(answer({ installed_version: '', version: '', update_available: false, busy: false, error: 'DNS servers not available' }));
+    fireEvent.click(screen.getByText('Check for Updates'));
+    expect(await screen.findByText(/Could not check for updates: DNS/)).toBeTruthy();
+    expect(screen.queryByText(/up to date\./)).toBeNull();
+  });
+
+  it('starts an upgrade only after the word is typed', async () => {
+    renderTab();
+    api.patch.mockResolvedValue(answer({ installed_version: '2.9.2', version: '2.9.3', update_available: true, busy: false, error: '' }));
+    api.post.mockResolvedValue({ data: {} });
+    fireEvent.click(await screen.findByText('Check for Updates'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Upgrade' }));
+    const start = screen.getByRole('button', { name: 'Start upgrade' }) as HTMLButtonElement;
+    expect(start.disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText('Type UPGRADE to confirm'), { target: { value: 'UPGRADE' } });
+    expect(api.post).not.toHaveBeenCalled();
+    fireEvent.click(start);
+    expect(await screen.findByText(/The upgrade has started/)).toBeTruthy();
+    expect(api.post).toHaveBeenCalledWith('/system/update');
   });
 });

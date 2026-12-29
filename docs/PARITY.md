@@ -30,8 +30,8 @@ The UI needs another way to reach these (see below).
 | VPN | Creating the IPsec phase 1 for mobile clients; connect and disconnect on Status > IPsec |
 | Firewall | Traffic shaper wizards |
 | Diagnostics | Limiter info, file editor |
-| System | User manager settings (which server signs users in, session timeout), update settings, patches, setup wizard |
-| Status | Monitoring (RRD) history, NTP GPS data |
+| System | User manager settings (which server signs users in, session timeout) |
+| Status | Monitoring graph types other than lines, saved-view refresh interval; satellites in view of a GPS clock |
 | Packages | FreeRADIUS general settings, XMLRPC sync, certificate wizard, SQL and view-config pages; BIND view-config page |
 
 Also to check field by field: general setup, interface settings. Firewall rules still lack: separators,

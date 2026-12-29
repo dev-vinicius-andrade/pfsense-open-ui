@@ -1,219 +1,124 @@
+/** System > Update: version, update check, branch and settings, and starting the upgrade. */
 import { useState } from 'react';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import {
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Paper,
-  Stack,
-  Typography,
-  Alert,
-  LinearProgress,
-} from '@mui/material';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import SystemUpdateIcon from '@mui/icons-material/SystemUpdate';
-import { ConfirmDialog } from '@/components/shared/ConfirmDialog';
-import {
-  fetchSystemVersion,
-  checkFirmwareUpdate,
-  applyFirmwareUpdate,
-  systemQueryKeys,
-} from '@/api/modules/system';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Alert, Box, Button, Card, CardContent, Paper, Stack, Typography } from '@mui/material';
+import { applyFirmwareUpdate, fetchSystemVersion, systemQueryKeys } from '@/api/modules/system';
+import { readOpenUi, writeOpenUi, type FormValues } from '@/api/modules/openui';
+import type { UpdateState } from '@/api/modules/openuiSystem';
+import { MutationErrorAlert } from '@/components/shared/MutationErrorAlert';
+import { QueryBoundary } from '@/components/shared/QueryBoundary';
+import { SettingsForm } from '@/components/shared/SettingsForm';
+import type { Field } from '@/components/shared/SpecForm';
+import { TypedConfirmDialog } from './TypedConfirmDialog';
 
-interface FirmwareTabProps {
-  config?: Record<string, unknown>;
+const KEY = ['system', 'update'];
+
+function settingsFields(state: UpdateState): Field[] {
+  const fields: Field[] = [
+    { key: 'branch', label: 'Branch', type: 'select', options: state.branches.map((b) => [b.name, b.description || b.name]) },
+    { key: 'disable_check', label: 'Disable the dashboard auto-update check', type: 'check' },
+  ];
+  if (!state.git) return fields;
+  const checks: [string, string][] = [
+    ['synconupgrade', 'Sync with a repository before the reboot'], ['minimal', 'Minimal'], ['diff', 'Diff'],
+    ['show_files', 'Show files'], ['show_command', 'Show command'], ['dryrun', 'Dry run'],
+  ];
+  return [
+    ...fields,
+    { key: 'repositoryurl', label: 'GitSync repository URL' },
+    { key: 'gitbranch', label: 'GitSync branch name' },
+    ...checks.map(([key, label]): Field => ({ key, label, type: 'check' })),
+  ];
 }
 
-export function FirmwareTab({ config }: FirmwareTabProps) {
-  const showChangelog = (config?.showChangelog as boolean) ?? true;
+function initialSettings({ branch, disable_check, gitsync }: UpdateState): FormValues {
+  const { branch: gitbranch, ...git } = gitsync;
+  return { ...git, gitbranch, branch, disable_check };
+}
+
+export function FirmwareTab({ config }: { config?: Record<string, unknown> }) {
+  const showSettings = (config?.showBranchSelector as boolean) ?? true;
   const queryClient = useQueryClient();
-  const [updateConfirmOpen, setUpdateConfirmOpen] = useState(false);
-
-  const versionQuery = useQuery({
-    queryKey: systemQueryKeys.version,
-    queryFn: fetchSystemVersion,
-  });
-
-  const updateCheckQuery = useQuery({
-    queryKey: systemQueryKeys.firmwareUpdate,
-    queryFn: checkFirmwareUpdate,
-  });
-
-  const applyUpdateMutation = useMutation({
-    mutationFn: applyFirmwareUpdate,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: systemQueryKeys.version });
-      void queryClient.invalidateQueries({ queryKey: systemQueryKeys.firmwareUpdate });
-      setUpdateConfirmOpen(false);
-    },
-  });
-
-  const isLoading = versionQuery.isLoading || updateCheckQuery.isLoading;
-  const isError = versionQuery.isError;
-
-  if (isLoading) {
-    return (
-      <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  if (isError) {
-    return (
-      <Alert severity="error" sx={{ mt: 2 }}>
-        Failed to load firmware information. Please try again.
-      </Alert>
-    );
-  }
-
-  const version = versionQuery.data?.data;
-  const updateStatus = updateCheckQuery.data?.data;
+  const [confirming, setConfirming] = useState(false);
+  const version = useQuery({ queryKey: systemQueryKeys.version, queryFn: fetchSystemVersion });
+  const state = useQuery({ queryKey: KEY, queryFn: () => readOpenUi<UpdateState>('system/update') });
+  const check = useMutation({ mutationFn: () => writeOpenUi<UpdateState>('system/update', { action: 'check' }) });
+  const upgrade = useMutation({ mutationFn: applyFirmwareUpdate });
+  const result = check.data?.check;
 
   return (
     <Stack spacing={3}>
-      {/* Current Version Card */}
       <Card>
         <CardContent>
-          <Typography variant="h6" gutterBottom>
-            Current Version
-          </Typography>
-          <Box sx={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Version
-              </Typography>
-              <Typography variant="h4">{version?.version ?? '-'}</Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Platform
-              </Typography>
-              <Typography variant="body1">{version?.platform ?? '-'}</Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Build Date
-              </Typography>
-              <Typography variant="body1">{version?.build_date ?? '-'}</Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
-                Branch
-              </Typography>
-              <Typography variant="body1">{version?.branch ?? '-'}</Typography>
-            </Box>
-          </Box>
+          <Typography variant="h6" gutterBottom>Current Version</Typography>
+          <Typography variant="h4">{version.data?.data.version ?? state.data?.installed_version ?? '-'}</Typography>
+          <MutationErrorAlert error={version.error} />
         </CardContent>
       </Card>
 
-      {/* Update Status Card */}
-      <Paper sx={{ p: 3 }}>
-        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-          <Typography variant="h6">Available Updates</Typography>
-          <Button
-            size="small"
-            onClick={() => void queryClient.invalidateQueries({ queryKey: systemQueryKeys.firmwareUpdate })}
-            disabled={updateCheckQuery.isFetching}
-          >
-            {updateCheckQuery.isFetching ? 'Checking...' : 'Check for Updates'}
-          </Button>
-        </Box>
+      <QueryBoundary query={state} companion>
+        {(current) => (
+          <>
+            <Paper sx={{ p: 3 }}>
+              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+                <Typography variant="h6">Available Updates</Typography>
+                <Button size="small" variant="outlined" disabled={check.isPending} onClick={() => check.mutate()}>
+                  {check.isPending ? 'Checking...' : 'Check for Updates'}
+                </Button>
+              </Box>
+              <MutationErrorAlert error={check.error} sx={{ mb: 1 }} />
+              {!result && !check.error && <Typography color="text.secondary">Not checked yet.</Typography>}
+              {result && (result.busy || result.error ? (
+                <Alert severity="warning">
+                  {result.busy ? 'Another update or package operation is running. Try again later.' : `Could not check for updates: ${result.error}`}
+                </Alert>
+              ) : result.update_available ? (
+                <Alert
+                  severity="info"
+                  action={<Button color="inherit" size="small" disabled={upgrade.isPending || upgrade.isSuccess} onClick={() => setConfirming(true)}>Upgrade</Button>}
+                >
+                  Version {result.version} is available. Installed: {result.installed_version}.
+                </Alert>
+              ) : <Alert severity="success">Your system is up to date.</Alert>)}
+              <MutationErrorAlert error={upgrade.error} sx={{ mt: 1 }} />
+              {upgrade.isSuccess && (
+                <Alert severity="success" sx={{ mt: 1 }}>
+                  The upgrade has started. The firewall reboots when it is done. Do not power it off.
+                </Alert>
+              )}
+            </Paper>
 
-        {updateCheckQuery.isError ? (
-          <Alert severity="error">
-            Could not check for updates. It is not known whether this system is up to date.
-          </Alert>
-        ) : updateStatus?.update_available === undefined ? (
-          <Alert severity="warning">
-            The pfSense REST API cannot check for updates, so it is not known whether this system is up to date.
-            Check in the pfSense web interface, under System &gt; Update.
-          </Alert>
-        ) : updateStatus.update_available ? (
-          <Alert
-            severity="info"
-            icon={<SystemUpdateIcon fontSize="inherit" />}
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                variant="contained"
-                onClick={() => setUpdateConfirmOpen(true)}
-                disabled={applyUpdateMutation.isPending}
-              >
-                Install Update
-              </Button>
-            }
-          >
-            <Typography variant="body1" sx={{ fontWeight: 'bold' }}>
-              Update available: {updateStatus.new_version}
-            </Typography>
-            {updateStatus.release_date && (
-              <Typography variant="body2">
-                Released: {updateStatus.release_date}
-              </Typography>
+            {showSettings && (
+              <Paper sx={{ p: 3 }}>
+                <Typography variant="h6" gutterBottom>Update Settings</Typography>
+                <SettingsForm
+                  fields={settingsFields(current)}
+                  initial={initialSettings(current)}
+                  save={(values) => writeOpenUi('system/update', { ...values, action: 'save' })}
+                  onSaved={() => {
+                    check.reset(); // a result for another branch no longer applies
+                    void queryClient.invalidateQueries({ queryKey: KEY });
+                  }}
+                />
+              </Paper>
             )}
-            {updateStatus.size && (
-              <Typography variant="body2">
-                Size: {updateStatus.size}
-              </Typography>
-            )}
-          </Alert>
-        ) : (
-          <Alert severity="success" icon={<CheckCircleIcon fontSize="inherit" />}>
-            Your system is up to date.
-          </Alert>
+          </>
         )}
+      </QueryBoundary>
 
-        {showChangelog && updateStatus?.changelog && (
-          <Paper variant="outlined" sx={{ mt: 2, p: 2 }}>
-            <Typography variant="subtitle2" gutterBottom>
-              Changelog
-            </Typography>
-            <Typography
-              variant="body2"
-              component="pre"
-              sx={{ whiteSpace: 'pre-wrap', fontFamily: 'monospace', fontSize: '0.8rem' }}
-            >
-              {updateStatus.changelog}
-            </Typography>
-          </Paper>
-        )}
-
-        {applyUpdateMutation.isPending && (
-          <Box sx={{ mt: 2 }}>
-            <Typography variant="body2" sx={{ mb: 1 }}>
-              Installing update... Do not power off the system.
-            </Typography>
-            <LinearProgress />
-          </Box>
-        )}
-
-        {applyUpdateMutation.isSuccess && (
-          <Alert severity="success" sx={{ mt: 2 }}>
-            Update initiated successfully. The system will reboot when complete.
-          </Alert>
-        )}
-
-        {applyUpdateMutation.isError && (
-          <Alert severity="error" sx={{ mt: 2 }}>
-            Failed to apply update. Please try again or update manually.
-          </Alert>
-        )}
-      </Paper>
-
-      {/* Update Confirmation Dialog */}
-      <ConfirmDialog
-        open={updateConfirmOpen}
-        title="Install Firmware Update"
-        message={`Are you sure you want to install version ${updateStatus?.new_version}? The system will reboot automatically after the update completes. This process cannot be interrupted.`}
-        confirmLabel="Install Update"
-        destructive
-        onConfirm={() => applyUpdateMutation.mutate()}
-        onCancel={() => setUpdateConfirmOpen(false)}
-      />
+      {confirming && (
+        <TypedConfirmDialog
+          title="Upgrade the firewall"
+          message={`This installs version ${result?.version ?? ''} and reboots the firewall. It cannot be interrupted or undone, and traffic stops during the reboot. Download a configuration backup first.`}
+          phrase="UPGRADE"
+          confirmLabel="Start upgrade"
+          onCancel={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            upgrade.mutate();
+          }}
+        />
+      )}
     </Stack>
   );
 }
