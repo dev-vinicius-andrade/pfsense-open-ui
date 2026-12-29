@@ -666,3 +666,18 @@ v1.14.0 installs the UI but **none of our endpoints**: five models used `PfOpenU
 `.php` file, so the installer removed them all. Fixed in #109 and verified on the lab box with a local build
 (`v1.14.1-rc1`, 58 endpoints, `config.xml` unchanged). Check new companion files by loading each class in its own PHP
 process with only `*.inc` autoloaded; preloading the `.php` files hides this. Pages are still unchecked.
+
+### Write checks on the box (2026-12-29, v1.14.2)
+
+Saved and compared with `config.xml`: GIF (create, edit, delete), QinQ (create, delete), captive portal zone and MAC
+entry, custom patch (not applied), General Setup, User Manager settings, IPsec advanced settings, TEST_LAN interface
+unchanged. All behaved.
+
+**Found: saving a graph view wrote an invalid `config.xml`** (pfSense restored the previous one; the request answered
+200). Fixed in #113, verified on the box with the patched class, not released yet. Rule: a numbered list may only be
+written under a tag in `listtags()` (`/etc/inc/xmlparse.inc`); check new writes against it. Our models also ignore a
+failing `write_config()`, so such a failure looks like success.
+
+Not checked: PPPs and anything needing a password or key, wireless (no hardware), OpenVPN, IPsec phase 1/2 and mobile,
+the package pages (packages not installed), captive portal vouchers/files/HA, setup wizard, upgrade, restore, factory
+reset.
